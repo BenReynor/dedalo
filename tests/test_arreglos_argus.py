@@ -92,3 +92,11 @@ def test_detecta_muerte_por_memoria_del_proyecto():
     assert murio_por_memoria("ARGUS", lambda: journal)
     assert not murio_por_memoria("POS-Minimarket", lambda: journal)
     assert not murio_por_memoria("ARGUS", lambda: "")
+
+
+def test_sin_espacio_no_se_culpa_a_la_tarea():
+    from dedalo.loop import sin_espacio
+    assert sin_espacio("cp: error: No space left on device", ["/tmp"])
+    assert sin_espacio("", ["/tmp"], libre=lambda r: 10)
+    assert not sin_espacio("", ["/tmp"], libre=lambda r: 10**12)
+    assert not sin_espacio("[GATE] ✗ [rust] cargo test falló", ["/tmp"], libre=lambda r: 10)

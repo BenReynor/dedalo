@@ -825,6 +825,33 @@ def _recuperar_tras_muerte(cfg):
     return True
 
 
+_SIN_ESPACIO = re.compile(r"No space left on device|Disk quota exceeded|"
+                          r"\bENOSPC\b|\bEDQUOT\b", re.I)
+MINIMO_LIBRE = 100 * 1024 * 1024
+
+
+def sin_espacio(salida_gate, rutas, libre=None):
+    """Why the gate could not run for lack of space, or "" if that is not it.
+
+    A space error in the gate output counts; an EMPTY gate output only counts
+    when one of `rutas` has less than MINIMO_LIBRE free. `libre(ruta)` returns
+    free bytes (injectable for tests).
+    """
+    m = _SIN_ESPACIO.search(salida_gate or "")
+    if m:
+        return m.group(0)
+    if (salida_gate or "").strip():
+        return ""
+    libre = libre or (lambda r: shutil.disk_usage(r).free)
+    for ruta in rutas:
+        try:
+            if libre(ruta) < MINIMO_LIBRE:
+                return f"{ruta} con menos de {MINIMO_LIBRE // (1024 * 1024)} MB libres"
+        except OSError:
+            continue
+    return ""
+
+
 def murio_por_memoria(nombre, leer_journal=None):
     """Did systemd kill this project's engine scope for memory in the last day?
 
@@ -1667,10 +1694,23 @@ def _run(cfg):
                            "siguiente intento. ")
                     logx(cfg.log, "REVISIÓN MANUAL RECHAZADO, reintentando...")
             else:
+                fb = _leer(gate_out)
+                lleno = sin_espacio(fb, [tempfile.gettempdir(), cfg.proyecto])
+                if lleno:
+                    # A full /tmp or disk is not the task's fault (POS #225:
+                    # «gate falló sin detalle» blocked a finished task).
+                    mensaje(cfg, f"[dedalo] ✗ sin espacio en disco ({lleno}) — "
+                                 "deteniendo loop; libera espacio y relanza")
+                    cfg.verificar_al_reanudar = True
+                    _guardar_gate_ultimo(cfg, fb)
+                    logx(cfg.log, f"ABORTADO: sin espacio en disco ({lleno})")
+                    _notificar(cfg, "error", detalle=f"sin espacio en disco: {lleno}")
+                    _incidencia(cfg, "aborto_sin_espacio", lleno, tarea=tarea,
+                                iteracion=iteracion, rama=rama_tarea)
+                    return 10
                 logx(cfg.log, f"GATE FALLÓ tras el agente (intento {intento})")
                 print(f"[dedalo] ✗ la tarea no pasó el gate "
                       f"(intento {intento}/{cfg.max_reintentos})")
-                fb = _leer(gate_out)
                 _append_log(cfg, fb)
                 resumen_gate = _resumen_gate(fb)
                 fallos_gate += [li for li in fb.splitlines()
