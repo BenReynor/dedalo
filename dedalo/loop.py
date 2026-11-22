@@ -2086,13 +2086,14 @@ _LOCK = {"handle": None}
 
 
 _RESETEO = re.compile(
-    r"resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?", re.I)
+    r"(?:resets?|try\s+again)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?", re.I)
 ESPERAS_CUOTA = (300, 600, 1200, 2400, 3600)  # without a reset time
 MARGEN_CUOTA = 120
 
 
 def segundos_hasta_reseteo(texto, ahora=None):
-    """Seconds until the time in "resets 3:40am (America/Lima)"; None if absent."""
+    """Seconds until the time in "resets 3:40am (America/Lima)" (claude) or
+    "try again at 2:02 PM" (codex); None if absent."""
     m = _RESETEO.search(texto or "")
     if not m or not (m.group(2) or m.group(3)):
         return None

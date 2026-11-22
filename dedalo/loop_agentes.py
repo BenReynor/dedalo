@@ -350,6 +350,12 @@ def sin_autenticacion(stderr_file, stdout_file, corroborar):
     detectado = (_detecta(stderr_file, cola=None)  # full stderr
                  or (stdout_file and os.path.exists(stdout_file)
                      and _detecta(stdout_file, cola=40)))
+    # A usage limit ("You've hit your 5-hour limit · resets 6:20am") is a
+    # quota stop, not a missing login: the loop must wait for the reset
+    # instead of aborting and asking the user to log in again.
+    if detectado and (tokens_agotados(stderr_file)
+                      or (stdout_file and tokens_agotados(stdout_file))):
+        return False
     return detectado and bool(corroborar)
 
 
