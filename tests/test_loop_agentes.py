@@ -278,15 +278,26 @@ def test_revisar_diff_fail_devuelve_feedback(tmp_path):
     assert "falta arreglar" in fb
 
 
-def test_revisar_diff_sin_veredicto_como_fail(tmp_path):
-    """Output without VERDICT: the reviewer could not evaluate → FAIL (not
-    sin_auth because there is no auth pattern either)."""
+def test_revisar_diff_sin_veredicto_no_es_rechazo(tmp_path):
+    """Output without VERDICT, twice: the reviewer could not evaluate. It is
+    neither a PASS nor a rejection (POS #116): the loop keeps the work the
+    gate already accepted and records an incident."""
     bin_ = _revisor_falso(tmp_path, "no se que paso")
     cfg = _config(tmp_path, {"CLI_CLAUDE": str(bin_)})
     cfg.timeout_por_tarea = 30
     resultado, fb = revisar_diff(cfg, "claude", "t1", "diff")
-    assert resultado == "fail"
+    assert resultado == "sin_respuesta"
     assert fb
+    with open(cfg.log, encoding="utf-8") as f:
+        assert "reintentando con el diff recortado" in f.read()
+
+
+def test_recortar_diff_quita_binarios_y_limita():
+    from dedalo.loop_agentes import _recortar_diff
+    diff = "Binary files a/x.png and b/x.png differ\n+" + "a" * 100
+    corto = _recortar_diff(diff, maximo=50)
+    assert "Binary files" not in corto
+    assert corto.endswith("[... diff recortado para el revisor ...]")
 
 
 def test_revisar_diff_auth_sin_veredicto(tmp_path):

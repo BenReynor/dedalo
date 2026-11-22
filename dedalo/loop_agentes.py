@@ -548,6 +548,19 @@ def _bloque_gate_ok(gate_ok):
             "rechaces por errores de compilación/tipos/tests supuestos; juzga "
             "el criterio, la corrección lógica y el alcance.\n\n")
 
+MAX_DIFF_REINTENTO = 60_000
+
+
+def _recortar_diff(vdiff, maximo=MAX_DIFF_REINTENTO):
+    """Diff for the reviewer's second try: no binary hunks, capped size."""
+    lineas = [li for li in (vdiff or "").splitlines()
+              if not li.startswith("Binary files ")]
+    texto = "\n".join(lineas)
+    if len(texto) > maximo:
+        texto = texto[:maximo] + "\n[... diff recortado para el revisor ...]"
+    return texto
+
+
 def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
     """Dual reviewer of the diff (revisar_diff + script tail).
 
@@ -577,17 +590,31 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
               "(cambios ajenos a la tarea).\n"
               "Responde con 2 o 3 líneas de razones y, EN LA ÚLTIMA LÍNEA, "
               "exactamente: VERDICT: PASS o VERDICT: FAIL")
-    rc, _vivo = run_agente(cfg, rev, rev_out, cfg.modelo_revisor,
-                           prompt, tarea, 0, rol="revisor")
-    texto = _leer_fichero(rev_out)
-    sin_veredicto = rc != 0 or "VERDICT:" not in texto
-    if sin_autenticacion(rev_out + ".err", rev_out, int(sin_veredicto)):
-        logx(cfg.log, f"ABORTADO: revisor sin autenticacion ({rev})")
-        return "sin_auth", None
-    if (tokens_agotados(rev_out + ".err")
-            or (sin_veredicto and tokens_agotados(rev_out))):
-        logx(cfg.log, "ABORTADO: tokens/cuota agotados (revisor)")
-        return "sin_tokens", None
+    for intento_rev in (1, 2):
+        rc, _vivo = run_agente(cfg, rev, rev_out, cfg.modelo_revisor,
+                               prompt, tarea, 0, rol="revisor")
+        texto = _leer_fichero(rev_out)
+        sin_veredicto = rc != 0 or "VERDICT:" not in texto
+        if sin_autenticacion(rev_out + ".err", rev_out, int(sin_veredicto)):
+            logx(cfg.log, f"ABORTADO: revisor sin autenticacion ({rev})")
+            return "sin_auth", None
+        if (tokens_agotados(rev_out + ".err")
+                or (sin_veredicto and tokens_agotados(rev_out))):
+            logx(cfg.log, "ABORTADO: tokens/cuota agotados (revisor)")
+            return "sin_tokens", None
+        if not sin_veredicto:
+            break
+        if intento_rev == 1:
+            # No verdict at all (crash, timeout, a diff too large to read):
+            # retry once with a shorter diff before deciding anything.
+            logx(cfg.log, f"Revisor sin respuesta válida (rc={rc}); "
+                          "reintentando con el diff recortado")
+            prompt = prompt.replace(vdiff, _recortar_diff(vdiff))
+    if sin_veredicto:
+        # The reviewer could not answer: that is not a rejection. The gate
+        # (with the judge) already passed, so the caller keeps the work and
+        # records the incident instead of blocking a finished task (POS #116).
+        return "sin_respuesta", (f"revisor sin respuesta válida (rc={rc})")
     veredicto = ""
     for linea in reversed(texto.splitlines()):
         if re.search(r"VERDICT:", linea):

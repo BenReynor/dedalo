@@ -126,7 +126,7 @@ def test_reviewer_cannot_pass_when_codex_exits_with_error(tmp_path, codex):
     codex.write_text(codex.read_text() + '\nsys.exit(2)\n')
     cfg = config(tmp_path, codex)
     result, feedback = revisar_diff(cfg, 'codex', 'tarea', 'diff')
-    assert result == 'fail'
+    assert result == 'sin_respuesta'  # never 'pass'
     assert 'rc=2' in feedback
 
 

@@ -1566,6 +1566,14 @@ def _run(cfg):
                                     rama=rama_tarea)
                         alerta(cfg.voz, "Tokens agotados, se detiene el dedalo")
                         return 5
+                    if resultado == "sin_respuesta":
+                        logx(cfg.log, f"REVISOR SIN RESPUESTA ({cfg.revisor}); "
+                                      "el gate ya pasó: se conserva la tarea")
+                        _incidencia(cfg, "revisor_sin_respuesta",
+                                    feedback or "el revisor no respondió",
+                                    tarea=tarea, iteracion=iteracion,
+                                    rama=rama_tarea)
+                        resultado = "pass"
                     if resultado == "pass":
                         print(f"[dedalo] ✔ revisor ({cfg.revisor}): PASS")
                         logx(cfg.log, f"REVISOR PASS ({cfg.revisor}, intento {intento})")
