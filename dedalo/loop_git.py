@@ -96,6 +96,8 @@ def cambios_entre(before_path, after_path, control=CONTROL):
 
 # stderr of the last failed commit_tarea(), for the loop to log it.
 ULTIMO_ERROR = {"git": ""}
+# New paths the last commit_tarea() skipped because .gitignore covers them.
+OMITIDAS_IGNORADAS = []
 
 
 def commit_tarea(proyecto, archivos, subject, cuerpo):
@@ -109,18 +111,33 @@ def commit_tarea(proyecto, archivos, subject, cuerpo):
     With no files it does nothing (same as the bash `[ -n ]` guard).
     """
     ULTIMO_ERROR["git"] = ""
-    rutas = []
+    OMITIDAS_IGNORADAS.clear()
+    versionadas, nuevas = [], []
     for a in archivos:
         ruta = a.strip().strip('"')
-        if ruta and (os.path.lexists(os.path.join(proyecto, ruta))
-                     or _ok(proyecto, "ls-files", "--error-unmatch", "--", ruta)):
-            rutas.append(ruta)
-    if not rutas:
+        if not ruta:
+            continue
+        if _ok(proyecto, "ls-files", "--error-unmatch", "--", ruta):
+            versionadas.append(ruta)
+        elif os.path.lexists(os.path.join(proyecto, ruta)):
+            # A new path under .gitignore made `git add` fail for the whole
+            # commit (POS #160): skip it and let the loop report it.
+            if _ok(proyecto, "check-ignore", "-q", "--", ruta):
+                OMITIDAS_IGNORADAS.append(ruta)
+            else:
+                nuevas.append(ruta)
+    if not versionadas and not nuevas:
         return 0
-    rc, _, err = run_git(proyecto, "add", "-A", "--", *rutas)
-    if rc != 0:
-        ULTIMO_ERROR["git"] = err.strip()
-        return rc
+    # Tracked paths go through `add -u`: it records changes and deletions
+    # even when the path is now in .gitignore, where `add -A` refuses.
+    for args, rutas in ((("add", "-u", "--"), versionadas),
+                        (("add", "-A", "--"), nuevas)):
+        if not rutas:
+            continue
+        rc, _, err = run_git(proyecto, *args, *rutas)
+        if rc != 0:
+            ULTIMO_ERROR["git"] = err.strip()
+            return rc
     rc, _, err = run_git(proyecto, "commit", "-q", "-m", subject, "-m", cuerpo)
     ULTIMO_ERROR["git"] = err.strip() if rc else ""
     return rc

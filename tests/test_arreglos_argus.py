@@ -45,3 +45,40 @@ def test_security_md_se_permite_si_la_tarea_lo_pide():
     assert "SECURITY.md" in archivos_protegidos("Mejorar la UI", "tests de la vista")
     libre = archivos_protegidos("Documentación de seguridad", "SECURITY.md en la raíz")
     assert "SECURITY.md" not in libre and ".env" in libre
+
+
+def test_commit_con_rutas_versionadas_que_ahora_estan_ignoradas(tmp_path):
+    """POS #160: captures were tracked, then added to .gitignore and regenerated."""
+    import subprocess
+    from dedalo import loop_git
+
+    def git(*a):
+        subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    (tmp_path / "caps").mkdir()
+    (tmp_path / "caps" / "a.png").write_text("1")
+    (tmp_path / "caps" / "b.png").write_text("1")
+    (tmp_path / "app.txt").write_text("1")
+    git("add", ".")
+    git("commit", "-qm", "init")
+    (tmp_path / ".gitignore").write_text("caps/\n")
+    git("add", ".gitignore")
+    git("commit", "-qm", "ignore")
+    (tmp_path / "caps" / "a.png").write_text("2")
+    (tmp_path / "caps" / "b.png").unlink()
+    (tmp_path / "caps" / "nueva.png").write_text("3")
+    (tmp_path / "app.txt").write_text("2")
+    (tmp_path / "nuevo.txt").write_text("n")
+    rc = loop_git.commit_tarea(str(tmp_path), [
+        "caps/a.png", "caps/b.png", "caps/nueva.png", "app.txt", "nuevo.txt"],
+        "dedalo: tarea", "cuerpo")
+    assert rc == 0, loop_git.ULTIMO_ERROR
+    assert loop_git.OMITIDAS_IGNORADAS == ["caps/nueva.png"]
+    hecho = subprocess.run(["git", "show", "--name-status", "--format=", "HEAD"],
+                           cwd=tmp_path, capture_output=True, text=True).stdout
+    assert "M\tcaps/a.png" in hecho and "D\tcaps/b.png" in hecho
+    assert "M\tapp.txt" in hecho and "A\tnuevo.txt" in hecho
+    assert "nueva.png" not in hecho

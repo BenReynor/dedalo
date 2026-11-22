@@ -1670,6 +1670,10 @@ def _run(cfg):
                     commit_hash = head.strip()
                     logx(cfg.log, f"commit en {rama_tarea}: {subj}")
                     print(f"[dedalo] ✔ commit: {subj}")
+                    if loop_git.OMITIDAS_IGNORADAS:
+                        omitidas = ", ".join(loop_git.OMITIDAS_IGNORADAS[:8])
+                        logx(cfg.log, f"AVISO: no se commitean rutas nuevas "
+                                      f"ignoradas por .gitignore: {omitidas}")
                 else:
                     # Never mark a task done whose work is not committed: it
                     # stayed loose in the tree and leaked into later tasks.
