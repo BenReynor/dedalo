@@ -82,3 +82,13 @@ def test_commit_con_rutas_versionadas_que_ahora_estan_ignoradas(tmp_path):
     assert "M\tcaps/a.png" in hecho and "D\tcaps/b.png" in hecho
     assert "M\tapp.txt" in hecho and "A\tnuevo.txt" in hecho
     assert "nueva.png" not in hecho
+
+
+def test_detecta_muerte_por_memoria_del_proyecto():
+    from dedalo.loop import murio_por_memoria
+    journal = ("dedalo-ARGUS-386179-1795299920.scope: systemd-oomd killed 27 "
+               "process(es) in this unit.\n"
+               "dedalo-ARGUS-386179-1795299920.scope: Failed with result 'oom-kill'.\n")
+    assert murio_por_memoria("ARGUS", lambda: journal)
+    assert not murio_por_memoria("POS-Minimarket", lambda: journal)
+    assert not murio_por_memoria("ARGUS", lambda: "")

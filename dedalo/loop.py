@@ -812,7 +812,37 @@ def _recuperar_tras_muerte(cfg):
                   + (f"; trabajo en {stash.split(':', 1)[0]}" if stash else ""))
     _incidencia(cfg, "recuperado_tras_muerte", stash or "sin trabajo a medias",
                 rama=rama_tarea)
+    if murio_por_memoria(cfg.nombre or os.path.basename(cfg.proyecto)):
+        # systemd-oomd kills the whole scope without a word in progreso.log;
+        # say it, or the user only sees a loop that silently stopped.
+        logx(cfg.log, "AVISO: el motor anterior probablemente murió por falta "
+                      "de memoria (systemd registró un oom-kill de este "
+                      "proyecto en las últimas 24 h). Cierra programas pesados o limita la "
+                      "compilación (p. ej. CARGO_BUILD_JOBS=2)")
+        _incidencia(cfg, "muerte_por_memoria", "systemd-oomd mató el motor",
+                    rama=rama_tarea)
+        _notificar(cfg, "error", detalle="el loop murió por falta de memoria")
     return True
+
+
+def murio_por_memoria(nombre, leer_journal=None):
+    """Did systemd kill this project's engine scope for memory in the last day?
+
+    `leer_journal` returns the user journal text (injectable for tests).
+    False when the journal is unavailable.
+    """
+    unidad = "dedalo-" + re.sub(r"[^A-Za-z0-9_-]", "-", str(nombre or "loop")) + "-"
+    if leer_journal is None:
+        def leer_journal():
+            try:
+                p = subprocess.run(["journalctl", "--user", "-q", "-o", "cat",
+                                    "--since", "-24h"],
+                                   capture_output=True, text=True, timeout=20)
+            except (OSError, subprocess.TimeoutExpired):
+                return ""
+            return p.stdout if p.returncode == 0 else ""
+    return any(unidad in li and "oom" in li.lower()
+               for li in (leer_journal() or "").splitlines())
 
 
 def _ruta_verificacion(cfg):
