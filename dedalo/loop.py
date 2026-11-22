@@ -1321,7 +1321,7 @@ def _run(cfg):
                       "script gestiona git.\n"
                       f"NO edites {rel_scripts}/*, plan.md, {rel_log}, "
                       "lecciones.md, CONTEXTO.md, "
-                      "endpoints.txt, .env ni SECURITY.md.\n"
+                      f"{archivos_protegidos(tarea, criterio)}.\n"
                       "Al terminar, responde con un resumen conciso de qué "
                       "cambiaste y qué tests corriste.")
 
@@ -2089,6 +2089,19 @@ _RESETEO = re.compile(
     r"(?:resets?|try\s+again)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?", re.I)
 ESPERAS_CUOTA = (300, 600, 1200, 2400, 3600)  # without a reset time
 MARGEN_CUOTA = 120
+
+
+def archivos_protegidos(tarea, criterio):
+    """Tail of the prompt's "do not edit" list.
+
+    SECURITY.md is not a secret: when the task or its criterion asks for it,
+    forbidding it made the agent write it elsewhere and the judge rejected the
+    task twice (ARGUS, 2026-11-17). .env and endpoints.txt stay protected.
+    """
+    pedido = f"{tarea or ''} {criterio or ''}".lower()
+    if "security.md" in pedido:
+        return "endpoints.txt ni .env"
+    return "endpoints.txt, .env ni SECURITY.md"
 
 
 def segundos_hasta_reseteo(texto, ahora=None):

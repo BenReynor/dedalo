@@ -38,3 +38,10 @@ def test_hora_de_reintento_de_codex():
 def test_formato_de_claude_sigue_funcionando():
     ahora = datetime.datetime(2026, 11, 22, 5, 0, tzinfo=datetime.timezone.utc)
     assert segundos_hasta_reseteo("resets 6:20am (UTC)", ahora) == 80 * 60
+
+
+def test_security_md_se_permite_si_la_tarea_lo_pide():
+    from dedalo.loop import archivos_protegidos
+    assert "SECURITY.md" in archivos_protegidos("Mejorar la UI", "tests de la vista")
+    libre = archivos_protegidos("Documentación de seguridad", "SECURITY.md en la raíz")
+    assert "SECURITY.md" not in libre and ".env" in libre
