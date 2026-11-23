@@ -161,7 +161,8 @@ def test_limpiar_sesiones_corre_en_el_proyecto(tmp_path):
         'echo "[]"\n', encoding="utf-8")
     binario.chmod(0o755)
     limpiar_sesiones(str(binario), str(proy), 0, None)
-    assert cwd_log.read_text(encoding="utf-8").split() == [str(proy)]
+    # Every call (the `run --help` probe for --standalone included) runs there.
+    assert set(cwd_log.read_text(encoding="utf-8").split()) == {str(proy)}
 
 
 def test_hijo_no_hereda_stdin_del_padre(tmp_path):

@@ -107,9 +107,12 @@ def limpiar_sesiones(binario, proyecto, desde_ms, log, log_resultado=None):
     if not proyecto or not os.path.isdir(str(proyecto)):
         return 0
 
+    from .loop_agentes import flags_standalone
+    extra = flags_standalone(binario, str(proyecto))
+
     def _session_list():
         rc, salida, _t = run_con_timeout(
-            [binario, "session", "list", "--format", "json"], 20,
+            [binario, "session", "list", "--format", "json", *extra], 20,
             cwd=str(proyecto),
             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if rc != 0 and not salida[0]:
@@ -131,7 +134,8 @@ def limpiar_sesiones(binario, proyecto, desde_ms, log, log_resultado=None):
             sid = sesion.get("id")
             if not sid:
                 continue
-            run_con_timeout([binario, "session", "delete", str(sid)], 20,
+            run_con_timeout([binario, "session", "delete", str(sid), *extra],
+                            20,
                             cwd=str(proyecto),
                             stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)

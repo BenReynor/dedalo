@@ -1063,10 +1063,13 @@ class Ventana(QMainWindow):
         if not binario:
             return 0
 
+        from .loop_agentes import flags_standalone
+        extra = flags_standalone(binario, ruta_proyecto)
+
         def _ejecutar(*args):
             try:
                 return subprocess.run(
-                    [binario, *args],
+                    [binario, *args, *extra],
                     capture_output=True, text=True, timeout=120,
                     cwd=ruta_proyecto,
                 )

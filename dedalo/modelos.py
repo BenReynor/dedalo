@@ -321,7 +321,9 @@ def sesion_agente(nombre):
         return _sesiones[nombre]
     args, timeout = SONDA_SESION[nombre]
     try:
-        r = subprocess.run([ruta_binario(nombre)] + args, capture_output=True,
+        cli = ruta_binario(nombre)
+        extra = _standalone(cli) if nombre == "opencode" else []
+        r = subprocess.run([cli] + args + extra, capture_output=True,
                            text=True, timeout=timeout)
     except (subprocess.TimeoutExpired, OSError):
         return _sesiones[nombre]

@@ -168,6 +168,30 @@ def agente_opencode(cfg, rol):
     return cfg.environ.get("OPENCODE_AGENT_LECTURA") or OPENCODE_AGENTE_LECTURA
 
 
+def _nombres_mcp(datos):
+    """MCP server names in `opencode debug config` output, old or new shape.
+
+    Up to 2.1 it printed one merged config: {"mcp": {name: {...}}}.
+    2.2 prints a list of sources, each {"type": "document", "info": {"mcp":
+    {"servers": {name: {...}}}}}, and a file may still use the old shape."""
+    fuentes = datos if isinstance(datos, list) else [datos]
+    nombres = set()
+    for fuente in fuentes:
+        if not isinstance(fuente, dict):
+            continue
+        conf = fuente.get("info") if isinstance(fuente.get("info"), dict) \
+            else fuente
+        mcp = conf.get("mcp")
+        if not isinstance(mcp, dict):
+            continue
+        servidores = mcp.get("servers")
+        if isinstance(servidores, dict):
+            nombres.update(servidores)
+            mcp = {k: v for k, v in mcp.items() if k != "servers"}
+        nombres.update(k for k, v in mcp.items() if isinstance(v, dict))
+    return sorted(nombres)
+
+
 def mcp_de_opencode(binario, directorio=None):
     """Names of the MCP servers in the resolved opencode config (cached).
 
@@ -185,14 +209,14 @@ def mcp_de_opencode(binario, directorio=None):
                                capture_output=True, text=True, timeout=30,
                                cwd=directorio or None, stdin=subprocess.DEVNULL)
             texto = p.stdout or ""
-            if p.returncode != 0 or "{" not in texto:
+            inicio = min((i for i in (texto.find("{"), texto.find("["))
+                          if i >= 0), default=-1)
+            if p.returncode != 0 or inicio < 0:
                 continue
-            datos = json.loads(texto[texto.index("{"):])
+            datos = json.loads(texto[inicio:])
         except (OSError, subprocess.TimeoutExpired, ValueError):
             continue
-        mcp = datos.get("mcp") if isinstance(datos, dict) else None
-        if isinstance(mcp, dict):
-            nombres = sorted(mcp)
+        nombres = _nombres_mcp(datos)
         break
     _MCP_OPENCODE[clave] = nombres
     return nombres
@@ -215,6 +239,12 @@ def entorno_opencode(binario, env, directorio=None):
     mcp = conf.get("mcp") if isinstance(conf.get("mcp"), dict) else {}
     for nombre in mcp_de_opencode(binario, directorio):
         actual = mcp.get(nombre) if isinstance(mcp.get(nombre), dict) else {}
+        # opencode 2.2 drops an "enabled-only" entry as incomplete, so the
+        # server stayed on: give it a harmless full definition (no copy of the
+        # user's headers or env, which the agent could read back) and turn it
+        # off. Older builds accept the same shape.
+        if "type" not in actual:
+            actual = {**actual, "type": "local", "command": ["true"]}
         mcp[nombre] = {**actual, "enabled": False}
     conf["mcp"] = mcp
     nuevo = dict(env)

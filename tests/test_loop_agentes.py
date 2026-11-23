@@ -424,8 +424,8 @@ def test_opencode_revisor_es_de_solo_lectura(tmp_path):
 def test_opencode_anidado_no_carga_los_mcp_del_usuario(tmp_path):
     """Like --strict-mcp-config: every MCP the user's config declares is off."""
     _argv, conf = _correr_opencode(tmp_path, "tarea")
-    assert conf["mcp"] == {"discord": {"enabled": False},
-                           "github": {"enabled": False}}
+    apagado = {"type": "local", "command": ["true"], "enabled": False}
+    assert conf["mcp"] == {"discord": apagado, "github": apagado}
 
 
 def test_opencode_respeta_agente_y_config_del_usuario(tmp_path):
@@ -436,7 +436,37 @@ def test_opencode_respeta_agente_y_config_del_usuario(tmp_path):
         "OPENCODE_CONFIG_CONTENT": previa})
     assert argv[argv.index("--agent") + 1] == "mi-revisor"
     assert conf["model"] == "opencode/x"
-    assert conf["mcp"]["github"] == {"timeout": 5, "enabled": False}
+    assert conf["mcp"]["github"] == {"timeout": 5, "type": "local",
+                                     "command": ["true"], "enabled": False}
+
+
+def _debug_config(tmp_path, salida):
+    binario = tmp_path / "opencode"
+    binario.write_text("#!/usr/bin/env bash\ncat <<'JSON'\n" + salida
+                       + "\nJSON\n", encoding="utf-8")
+    binario.chmod(0o755)
+    la._MCP_OPENCODE.clear()
+    return str(binario)
+
+
+def test_mcp_de_opencode_lee_el_formato_de_opencode_2_2(tmp_path):
+    """2.2 prints a list of sources; a file may keep the old shape."""
+    salida = json.dumps([
+        {"type": "document", "path": "/c/opencode.json",
+         "info": {"mcp": {"servers": {"github": {"type": "remote"},
+                                      "dedalo": {"type": "local"}}}}},
+        {"type": "document", "path": "/c/opencode.jsonc",
+         "info": {"mcp": {"discord": {"type": "local"}}}},
+        {"type": "directory", "path": "/c", "info": {}},
+        {"type": "document", "info": {}},
+    ])
+    assert la.mcp_de_opencode(_debug_config(tmp_path, salida)) == [
+        "dedalo", "discord", "github"]
+
+
+def test_mcp_de_opencode_sigue_leyendo_el_formato_antiguo(tmp_path):
+    salida = json.dumps({"mcp": {"github": {"type": "local"}}})
+    assert la.mcp_de_opencode(_debug_config(tmp_path, salida)) == ["github"]
 
 
 def test_mcp_de_opencode_sin_config_legible_no_desactiva_nada(tmp_path):
