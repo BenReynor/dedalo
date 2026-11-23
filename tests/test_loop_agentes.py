@@ -350,12 +350,13 @@ def test_revisar_diff_incluye_contexto_del_proyecto(tmp_path):
 # edit the wrong repository. `--dir <proyecto>` pins it back to our project.
 
 
-def _opencode_falso(tmp_path, soporta=True, veredicto=""):
+def _opencode_falso(tmp_path, soporta=True, veredicto="", standalone=False):
     """Fake opencode: answers `run --help` advertising `--dir` (or not) and
     writes its argv to $CAPTURA on a real run."""
     ayuda = ("Usage: opencode run [options] [message..]\n"
              "  --agent    agent to use\n"
-             + ("  --dir      directory to run in\n" if soporta else ""))
+             + ("  --dir      directory to run in\n" if soporta else "")
+             + ("  --standalone  Run with a private server\n" if standalone else ""))
     cuerpo = ("#!/usr/bin/env bash\n"
               "if [ \"${1:-}\" = \"run\" ] && [ \"${2:-}\" = \"--help\" ]; then\n"
               "  cat <<'AYUDA'\n" + ayuda + "AYUDA\n"
@@ -380,9 +381,13 @@ def _opencode_falso(tmp_path, soporta=True, veredicto=""):
 @pytest.fixture(autouse=True)
 def _limpiar_cache_dir():
     la._DIR_SOPORTADO.clear()
+    la._AYUDA_RUN.clear()
+    la._STANDALONE_SOPORTADO.clear()
     la._MCP_OPENCODE.clear()
     yield
     la._DIR_SOPORTADO.clear()
+    la._AYUDA_RUN.clear()
+    la._STANDALONE_SOPORTADO.clear()
     la._MCP_OPENCODE.clear()
 
 

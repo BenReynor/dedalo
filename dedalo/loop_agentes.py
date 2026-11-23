@@ -90,15 +90,50 @@ def soporta_dir(binario, cwd=None):
     """
     if binario in _DIR_SOPORTADO:
         return _DIR_SOPORTADO[binario]
-    soportado = False
+    soportado = "--dir" in _ayuda_run(binario, cwd)
+    _DIR_SOPORTADO[binario] = soportado
+    return soportado
+
+
+# `opencode run --help` per binary: probed once for every capability check.
+_AYUDA_RUN = {}
+
+
+def _ayuda_run(binario, cwd=None):
+    if binario in _AYUDA_RUN:
+        return _AYUDA_RUN[binario]
     try:
         p = subprocess.run([binario, "run", "--help"], capture_output=True,
                            text=True, timeout=20, cwd=cwd or None)
-        soportado = "--dir" in (p.stdout or "") + (p.stderr or "")
+        texto = (p.stdout or "") + (p.stderr or "")
     except (OSError, subprocess.TimeoutExpired):
-        soportado = False
-    _DIR_SOPORTADO[binario] = soportado
+        texto = ""
+    _AYUDA_RUN[binario] = texto
+    return texto
+
+
+_STANDALONE_SOPORTADO = {}
+
+
+def soporta_standalone(binario, cwd=None):
+    """Does this opencode accept `--standalone`? Probed once and cached.
+
+    Since opencode 2.x any command that needs a server (`run`, `models`,
+    `debug config`) starts `opencode serve --service` in the background and
+    leaves it running after exiting; it outlives Dédalo and slows the machine.
+    `--standalone` uses a private server that ends with the command. Older
+    builds lack the flag, so it is only added when `run --help` lists it.
+    """
+    if binario in _STANDALONE_SOPORTADO:
+        return _STANDALONE_SOPORTADO[binario]
+    soportado = "--standalone" in _ayuda_run(binario, cwd)
+    _STANDALONE_SOPORTADO[binario] = soportado
     return soportado
+
+
+def flags_standalone(binario, cwd=None):
+    """`["--standalone"]` when supported, else `[]`."""
+    return ["--standalone"] if soporta_standalone(binario, cwd) else []
 
 
 # opencode counterpart of flags_claude(): agents Dédalo defines itself through
@@ -142,17 +177,23 @@ def mcp_de_opencode(binario, directorio=None):
     if clave in _MCP_OPENCODE:
         return _MCP_OPENCODE[clave]
     nombres = []
-    try:
-        p = subprocess.run([binario, "debug", "config"], capture_output=True,
-                           text=True, timeout=30, cwd=directorio or None,
-                           stdin=subprocess.DEVNULL)
-        texto = p.stdout or ""
-        datos = json.loads(texto[texto.index("{"):]) if "{" in texto else {}
+    # `--standalone` first (no background server left behind); builds that
+    # do not know the flag fail, so retry plain instead of probing `run`.
+    for extra in (["--standalone"], []):
+        try:
+            p = subprocess.run([binario, "debug", "config", *extra],
+                               capture_output=True, text=True, timeout=30,
+                               cwd=directorio or None, stdin=subprocess.DEVNULL)
+            texto = p.stdout or ""
+            if p.returncode != 0 or "{" not in texto:
+                continue
+            datos = json.loads(texto[texto.index("{"):])
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            continue
         mcp = datos.get("mcp") if isinstance(datos, dict) else None
         if isinstance(mcp, dict):
             nombres = sorted(mcp)
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        nombres = []
+        break
     _MCP_OPENCODE[clave] = nombres
     return nombres
 
@@ -189,7 +230,8 @@ def _argv_opencode(binario, cfg, subagente, modelo, prompt, dir_trabajo=None):
     observer run in an isolated temporary directory instead of the repo.
     """
     directorio = dir_trabajo or cfg.proyecto
-    args = [binario, "run", "--agent", subagente]
+    args = [binario, "run", *flags_standalone(binario, directorio or None),
+            "--agent", subagente]
     if soporta_dir(binario, directorio or None):
         args += ["--dir", directorio]
     if modelo:

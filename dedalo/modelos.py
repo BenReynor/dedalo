@@ -72,9 +72,17 @@ def _cli_opencode():
     return "opencode"
 
 
+def _standalone(cli):
+    """`--standalone` if this opencode supports it (see loop_agentes)."""
+    from .loop_agentes import flags_standalone
+    return flags_standalone(cli)
+
+
 def _consultar_modelos():
     try:
-        out = subprocess.run([_cli_opencode(), "models"], capture_output=True,
+        cli = _cli_opencode()
+        out = subprocess.run([cli, "models", *_standalone(cli)],
+                             capture_output=True,
                              text=True, timeout=cfg.TIMEOUT_OPENCODE)
     except (OSError, subprocess.TimeoutExpired):
         return []
@@ -171,7 +179,8 @@ def nombres_proveedores(forzar=False):
 
 def _consultar_proveedor(proveedor):
     try:
-        out = subprocess.run([_cli_opencode(), "models", proveedor],
+        cli = _cli_opencode()
+        out = subprocess.run([cli, "models", proveedor, *_standalone(cli)],
                              capture_output=True, text=True,
                              timeout=cfg.TIMEOUT_OPENCODE)
         if out.returncode == 0:

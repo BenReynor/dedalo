@@ -100,3 +100,36 @@ def test_sin_espacio_no_se_culpa_a_la_tarea():
     assert sin_espacio("", ["/tmp"], libre=lambda r: 10)
     assert not sin_espacio("", ["/tmp"], libre=lambda r: 10**12)
     assert not sin_espacio("[GATE] ✗ [rust] cargo test falló", ["/tmp"], libre=lambda r: 10)
+
+
+# --- opencode deja `opencode serve --service` encendido sin --standalone ---
+
+def test_standalone_se_añade_solo_si_opencode_lo_admite(tmp_path):
+    from dedalo import loop_agentes as la
+    from tests.test_loop_agentes import _opencode_falso
+    nuevo = str(_opencode_falso(tmp_path / "nuevo", standalone=True))
+    viejo = str(_opencode_falso(tmp_path / "viejo", standalone=False))
+    assert la.flags_standalone(nuevo) == ["--standalone"]
+    assert la.flags_standalone(viejo) == []
+
+
+def test_run_y_debug_config_usan_standalone(tmp_path, monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+    from dedalo import loop_agentes as la
+    from tests.test_loop_agentes import _opencode_falso
+    binario = str(_opencode_falso(tmp_path, standalone=True))
+    cfg = SimpleNamespace(proyecto=str(tmp_path), environ={})
+    argv = la._argv_opencode(binario, cfg, "build", "", "hola")
+    assert argv[:3] == [binario, "run", "--standalone"]
+    llamadas = []
+    real = subprocess.run
+
+    def espia(cmd, *a, **k):
+        llamadas.append(cmd)
+        return real(cmd, *a, **k)
+
+    monkeypatch.setattr(la.subprocess, "run", espia)
+    la._MCP_OPENCODE.clear()
+    la.mcp_de_opencode(binario, str(tmp_path))
+    assert [binario, "debug", "config", "--standalone"] in llamadas
