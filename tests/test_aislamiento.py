@@ -195,3 +195,9 @@ def test_ningun_montaje_vuelve_a_mostrar_el_home(tmp_path, monkeypatch):
     pos_home = argv.index("--tmpfs", argv.index(str(binario.parent)))
     assert argv[pos_home + 1] == str(home)
     assert argv.index(str(home / ".cargo")) > pos_home
+
+
+def test_lista_de_hosts_escrita_en_la_gui():
+    from dedalo.paneles import lista_hosts
+    assert lista_hosts("") is None and lista_hosts(" , ") is None
+    assert lista_hosts("pypi.org, *.npmjs.org; bad host, x/y") == ["pypi.org", "*.npmjs.org"]
