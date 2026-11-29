@@ -8,7 +8,7 @@ server imports this module without dragging in Qt.
 
 The environment contract is that of dedalo.sh / loop.Config: same variables
 MAX_ITER, AGENTE_TAREA, AGENTES_PREFERIDOS, MODELO_*, NAVEGADOR, REVISION_DUAL,
-VOZ, MAX_COSTO, COSTO_POR_ITER, REVISION_MANUAL and CLI_<AGENTE>.
+MAX_COSTO, COSTO_POR_ITER, REVISION_MANUAL and CLI_<AGENTE>.
 
 For security, the engine environment is not the caller's full environment: only
 an allowlist of names crosses over (`filtrar_entorno`), so unrelated secrets
@@ -253,7 +253,6 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     env["NAVEGADOR"] = "1" if nav.get("activo") else "0"
     env["MODELO_NAVEGADOR"] = (nav.get("modelo") or "") if nav.get("activo") else ""
     env["REVISION_DUAL"] = "1" if conf.get("dual", True) else "0"
-    env["VOZ"] = "1" if conf.get("voz", False) else "0"
     env["MAX_COSTO"] = str(conf.get("costo_max", 0))
     env["COSTO_POR_ITER"] = str(
         conf.get("costo_iter", cfg.LAUNCH_DEFECTO["costo_iter"]))

@@ -77,7 +77,7 @@ from .loop_git import (
     snapshot,
 )
 from .loop_proceso import limpiar_sesiones, matar_grupo, run_con_timeout
-from .loop_util import ahora_ms, alerta, hora_limite, incidencia, logx, suma_coste
+from .loop_util import ahora_ms, hora_limite, incidencia, logx, suma_coste
 from .plan import Plan
 
 GATE_TIMEOUT = 43200  # 12 h: the bash gate has no cap of its own (like the script)
@@ -268,7 +268,6 @@ class Config:
             fichas_dir = os.path.join(self.proyecto, fichas_dir)
         self.fichas_dir = fichas_dir
         self.fichas_index = os.path.join(fichas_dir, "index.jsonl")
-        self.voz = env.get("VOZ", "0")
         self.max_costo = float(env.get("MAX_COSTO", "0") or 0)
         self.costo_por_iter = env.get("COSTO_POR_ITER", "0.50")
         self.rama_base = args.padre or env.get("RAMA_BASE", "master") or "master"
@@ -1292,7 +1291,6 @@ def _run(cfg):
         logx(cfg.log, "ABORTADO: sin internet")
         _notificar(cfg, "error", detalle="sin conexión a internet")
         _incidencia(cfg, "aborto_internet", "sin conexión a internet")
-        alerta(cfg.voz, "Sin internet, se aborta el dedalo")
         return 4
     logx(cfg.log, "Internet OK")
 
@@ -1382,7 +1380,6 @@ def _run(cfg):
             _notificar(cfg, "error",
                        detalle=f"el repo no pasa el gate baseline: {detalle}")
             _incidencia(cfg, "aborto_baseline", f"baseline falló: {detalle}")
-            alerta(cfg.voz, "Baseline falló, el dedalo no arranca")
             return 1
     else:
         logx(cfg.log, "Baseline GATE OK")
@@ -1427,14 +1424,12 @@ def _run(cfg):
         if hora_limite(cfg.hasta):
             logx(cfg.log, f"Hora límite ({cfg.hasta}) alcanzada.")
             print("[dedalo] ⏰ Hora límite alcanzada.")
-            alerta(cfg.voz, "Hora límite alcanzada")
             break
         if cfg.max_costo > 0 and float(costo_total) >= cfg.max_costo:
             logx(cfg.log, f"Presupuesto agotado ({costo_total}/"
                           f"{cfg.max_costo} USD).")
             print(f"[dedalo] 💸 Presupuesto agotado ({costo_total}/"
                   f"{cfg.max_costo} USD).")
-            alerta(cfg.voz, "Presupuesto agotado")
             _notificar(cfg, "error", detalle="presupuesto agotado")
             break
         if not net.hay_internet():
@@ -1442,7 +1437,6 @@ def _run(cfg):
                           "sin modelo disponible.")
             print("[dedalo] ✗ SIN INTERNET. Deteniendo el loop "
                   "(los modelos IA no responden).")
-            alerta(cfg.voz, "Sin internet, se detiene el dedalo")
             _notificar(cfg, "error", detalle="sin internet (loop detenido)")
             break
 
@@ -1631,7 +1625,6 @@ def _run(cfg):
             if rc == 124:
                 mensaje(cfg, f"[dedalo] ⚠ timeout: {cfg.agente_tarea} tardó "
                              f"más de {cfg.timeout_por_tarea}s")
-                alerta(cfg.voz, "Tiempo agotado en una tarea")
             elif rc in (126, 127):
                 mensaje(cfg, f"[dedalo] ✗✗ {cfg.agente_tarea} no se pudo "
                              f"ejecutar (rc={rc}): binario no encontrado o sin "
@@ -1641,7 +1634,6 @@ def _run(cfg):
                 _incidencia(cfg, "aborto_agente_ejecucion",
                             f"{cfg.agente_tarea} no ejecutable (rc={rc})",
                             tarea=tarea, iteracion=iteracion, rama=rama_tarea)
-                alerta(cfg.voz, "El agente no se pudo ejecutar; revisa PATH/instalación")
                 return 6
             elif rc != 0:
                 mensaje(cfg, f"[dedalo] ⚠ {cfg.agente_tarea} salió con rc={rc}")
@@ -1691,7 +1683,6 @@ def _run(cfg):
                 _incidencia(cfg, "aborto_autenticacion",
                             f"{cfg.agente_tarea} sin sesión iniciada",
                             tarea=tarea, iteracion=iteracion, rama=rama_tarea)
-                alerta(cfg.voz, "El agente no está autenticado; revisa su login")
                 return 7
             # stdout is the agent's own narrative: only trust a quota match there
             # when the call actually failed or did nothing.
@@ -1703,7 +1694,6 @@ def _run(cfg):
                 _notificar(cfg, "tokens")
                 _incidencia(cfg, "aborto_tokens", "tokens/cuota agotados",
                             tarea=tarea, iteracion=iteracion, rama=rama_tarea)
-                alerta(cfg.voz, "Tokens agotados, se detiene el dedalo")
                 return 5
 
             if (cfg.agente_tarea == "codex"
@@ -1748,7 +1738,6 @@ def _run(cfg):
                                 f"{cfg.agente_tarea} falló {fallos_agente} veces "
                                 f"sin cambios (rc={rc}); tarea sin bloquear",
                                 tarea=tarea, iteracion=iteracion, rama=rama_tarea)
-                    alerta(cfg.voz, "El agente falla sin hacer nada, se detiene el dedalo")
                     return 6
                 pre = (f"Tu ejecución anterior terminó con error (rc={rc}) sin "
                        "cambiar nada. Completa la tarea. ")
@@ -1764,7 +1753,6 @@ def _run(cfg):
                 _incidencia(cfg, "aborto_rama_agente",
                             "el agente cambió de rama (requiere revisión humana)",
                             tarea=tarea, iteracion=iteracion, rama=rama_tarea)
-                alerta(cfg.voz, "El agente cambió de rama, se aborta el run")
                 return 3
 
             if not gate_intacto(dir_gate, cfg):
@@ -1823,7 +1811,6 @@ def _run(cfg):
                 _notificar(cfg, "error", detalle=f"juez no disponible: {motivo}")
                 _incidencia(cfg, "aborto_juez", f"juez no disponible: {motivo}",
                             tarea=tarea, iteracion=iteracion, rama=rama_tarea)
-                alerta(cfg.voz, "El juez no responde, se detiene el dedalo")
                 return 8
             if rc_gate == 0:
                 # The gate must judge what will be committed: a new file kept
@@ -1884,7 +1871,6 @@ def _run(cfg):
                                     f"revisor {cfg.revisor} sin sesión iniciada",
                                     tarea=tarea, iteracion=iteracion,
                                     rama=rama_tarea)
-                        alerta(cfg.voz, "El revisor no está autenticado")
                         return 7
                     if resultado == "sin_tokens":
                         mensaje(cfg, "[dedalo] ✗ Tokens/cuota agotados del "
@@ -1896,7 +1882,6 @@ def _run(cfg):
                                     "tokens/cuota agotados (revisor)",
                                     tarea=tarea, iteracion=iteracion,
                                     rama=rama_tarea)
-                        alerta(cfg.voz, "Tokens agotados, se detiene el dedalo")
                         return 5
                     if resultado == "sin_respuesta":
                         logx(cfg.log, f"REVISOR SIN RESPUESTA ({cfg.revisor}); "
@@ -2124,7 +2109,6 @@ def _run(cfg):
                              else f"(rama {rama_tarea} sin cambios)"))
             print(f"[dedalo] ✗ tarea bloqueada tras {cfg.max_reintentos} "
                   "intentos. Marcada [B] en plan.md")
-            alerta(cfg.voz, f"Tarea bloqueada: {tarea}")
             motivo = cfg.ultimo_motivo or {}
             detalle = (
                 f"{motivo.get('tipo', 'fallo')} en la iteración {iteracion}: "
@@ -2249,7 +2233,6 @@ def _run(cfg):
         _notificar(cfg, "fin", hechas=hechas, total=pend + hechas + bloqueadas,
                    coste=float(costo_total),
                    duracion_min=(time.time() - inicio_run) / 60.0)
-    alerta(cfg.voz, "Dédalo finalizado")
     return 0
 
 
@@ -2389,7 +2372,6 @@ def _esperar_revision_manual(cfg, tarea):
                              "manual: abortando.")
                 logx(cfg.log, "ABORTADO: sin internet durante revisión manual")
                 _notificar(cfg, "error", detalle="sin internet durante la revisión manual")
-                alerta(cfg.voz, "Sin internet, se aborta el dedalo")
                 for f in ("waiting", "decision"):
                     try:
                         os.unlink(os.path.join(dir_rev, f))
@@ -2402,8 +2384,6 @@ def _esperar_revision_manual(cfg, tarea):
                              f"({cfg.timeout_revision_manual}s): tarea "
                              f"bloqueada.")
                 logx(cfg.log, "REVISIÓN MANUAL: timeout sin respuesta")
-                alerta(cfg.voz, "Revisión manual sin respuesta, tarea marcada "
-                                "como bloqueada")
                 for f in ("waiting", "decision"):
                     try:
                         os.unlink(os.path.join(dir_rev, f))

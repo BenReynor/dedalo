@@ -299,8 +299,6 @@ _ES: dict[str, str] = {
     "Undoes the change (creates a new commit)":
         "Deshace el cambio (crea un commit nuevo)",
     "Until (HH:MM, empty = no limit):": "Hasta (HH:MM, vacío = sin límite):",
-    "Voice alerts on block/finish (notify-send/spd-say)":
-        "Avisos de voz al bloquear/terminar (notify-send/spd-say)",
     "Webhook URL (from Server Settings → Integrations)":
         "Webhook URL (desde Ajustes del servidor → Integraciones)",
     "Webhook URL:": "Webhook URL:",

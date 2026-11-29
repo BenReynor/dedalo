@@ -1274,11 +1274,6 @@ class PanelEjecucion(QWidget):
         self.chk_dual.setChecked(cfg.LAUNCH_DEFECTO["dual"])
         g.addWidget(self.chk_dual, 11, 0, 1, 2)
 
-        self.chk_voz = QCheckBox(t(
-            "Voice alerts on block/finish (notify-send/spd-say)"))
-        self.chk_voz.setChecked(cfg.LAUNCH_DEFECTO["voz"])
-        g.addWidget(self.chk_voz, 12, 0, 1, 2)
-
         add_field(13, t("Max budget (USD, 0 = no limit):"),
                   self._crear_lineedit(str(cfg.LAUNCH_DEFECTO["costo_max"])))
         self.txt_costo_max = g.itemAtPosition(13, 1).widget()
@@ -1493,7 +1488,6 @@ class PanelEjecucion(QWidget):
             "revisor_cli": self.cmb_revisor_cli.currentData() or "auto",
             "revisor": self.cmb_revisor.currentText(),
             "dual": self.chk_dual.isChecked(),
-            "voz": self.chk_voz.isChecked(),
             "revision_manual": self.chk_revision_manual.isChecked(),
             "fichas": self.chk_fichas.isChecked(),
             "costo_max": _numero(self.txt_costo_max.text(),
@@ -1526,7 +1520,6 @@ class PanelEjecucion(QWidget):
         self.cmb_nav.setCurrentText(c.get("nav_modelo") or "")
         self.chk_nav.setChecked(bool(c.get("nav")))
         self.chk_dual.setChecked(bool(c.get("dual")))
-        self.chk_voz.setChecked(bool(c.get("voz")))
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
         self.chk_fichas.setChecked(bool(c.get("fichas")))

@@ -10,7 +10,6 @@ also by hand with `python -m dedalo.loop`).
 
 import json
 import os
-import subprocess
 import time
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -47,19 +46,6 @@ def logx(log, mensaje):
         os.makedirs(directorio, exist_ok=True)
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {mensaje}\n")
-
-
-def alerta(voz, mensaje):
-    """Desktop notice if VOZ=1 (notify-send + spd-say), without breaking
-    anything if they are missing (same as the script's alerta())."""
-    if str(voz) != "1":
-        return
-    for cmd in (("notify-send", "Dédalo", mensaje),
-                ("spd-say", f"Dédalo: {mensaje}")):
-        try:
-            subprocess.run(cmd, capture_output=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            pass
 
 
 def _dec(valor):
