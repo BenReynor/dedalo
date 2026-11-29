@@ -103,7 +103,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [x] Un solo gate para el usuario y para el loop
   criterio: (ya hecho en 821eaaf: `--solo` y el lanzador del agente) `gate.sh` ejecutado a mano corre exactamente los mismos checks que el loop (incluidos los `gate_checks/*.py`), o delega en `python -m dedalo.gate`; README explica cómo correr el gate a mano; test que compara la lista de checks de las dos vías
 
-- [ ] Sin procesos huérfanos al acabar la iteración
+- [x] Sin procesos huérfanos al acabar la iteración
   criterio: al cerrar cada iteración se listan y terminan los procesos que quedan en el cgroup o scope del motor (salvo el motor), incluidos los que abrieron su propia sesión; sin cgroup se hace lo posible por grupo; tests con un proceso que se desliga (21)
 
 - [ ] Revisor medido y modo estricto

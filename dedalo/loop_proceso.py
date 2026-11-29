@@ -13,6 +13,7 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import time
 
 _POSIX = os.name == "posix"
@@ -153,3 +154,96 @@ def limpiar_sesiones(binario, proyecto, desde_ms, log, log_resultado=None):
             except OSError:
                 pass
     return borradas
+
+
+def _cgroup_propio(leer=None):
+    """cgroup v2 path of this process, or ""."""
+    try:
+        texto = leer("/proc/self/cgroup") if leer else open("/proc/self/cgroup",
+                                                             encoding="utf-8").read()
+    except OSError:
+        return ""
+    for linea in texto.splitlines():
+        if linea.startswith("0::"):
+            return linea[3:].strip()
+    return ""
+
+
+def _descendientes(raiz, listar=None):
+    """Pids below `raiz` by parent pid (Linux /proc)."""
+    if listar is None:
+        def listar():
+            hijos = {}
+            for nombre in os.listdir("/proc"):
+                if not nombre.isdigit():
+                    continue
+                try:
+                    with open(f"/proc/{nombre}/stat", encoding="utf-8") as f:
+                        campos = f.read().rsplit(")", 1)[1].split()
+                    hijos.setdefault(int(campos[1]), []).append(int(nombre))
+                except (OSError, IndexError, ValueError):
+                    continue
+            return hijos
+    hijos = listar()
+    vistos, pila = [], [raiz]
+    while pila:
+        for h in hijos.get(pila.pop(), []):
+            if h not in vistos:
+                vistos.append(h)
+                pila.append(h)
+    return vistos
+
+
+def procesos_sobrantes(propio=None, leer=None, listar=None):
+    """Processes left behind by an iteration (never the engine itself).
+
+    In the engine's own systemd scope (`dedalo-*.scope`) that is every other
+    process of the scope, including those that opened their own session and
+    were reparented. Outside such a scope only the engine's descendants count:
+    the cgroup there is the user's terminal or session and must not be touched.
+    """
+    propio = os.getpid() if propio is None else propio
+    grupo = _cgroup_propio(leer)
+    nombre = grupo.rsplit("/", 1)[-1]
+    if nombre.startswith("dedalo-") and nombre.endswith(".scope"):
+        try:
+            ruta = "/sys/fs/cgroup" + grupo + "/cgroup.procs"
+            texto = leer(ruta) if leer else open(ruta, encoding="utf-8").read()
+            return [int(p) for p in texto.split() if p.isdigit() and int(p) != propio]
+        except OSError:
+            pass
+    if not sys.platform.startswith("linux"):
+        return []
+    return _descendientes(propio, listar)
+
+
+def limpiar_procesos_sobrantes(log=None, espera=3, matar=os.kill, sobrantes=None):
+    """TERM, then KILL, the processes an iteration left running. Returns them."""
+    pids = procesos_sobrantes() if sobrantes is None else sobrantes
+    if not pids:
+        return []
+    for pid in pids:
+        try:
+            matar(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            pass
+    limite = time.time() + espera
+    vivos = list(pids)
+    while vivos and time.time() < limite:
+        time.sleep(0.2)
+        vivos = [p for p in vivos if _vive(p)]
+    for pid in vivos:
+        try:
+            matar(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    return pids
+
+
+def _vive(pid):
+    try:
+        os.kill(pid, 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True
+

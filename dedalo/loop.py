@@ -39,6 +39,7 @@ from . import (
     loop_agentes,
     loop_git,
     loop_launch,
+    loop_proceso,
     loops_estado,
     mapeo,
     net,
@@ -1346,6 +1347,14 @@ def _run(cfg):
             _notificar(cfg, "error", detalle="sin internet (loop detenido)")
             break
 
+        if iteracion and sys.platform.startswith("linux"):
+            # Dev servers, watchers or daemons an agent left running (some open
+            # their own session) kept eating memory into the next iteration.
+            sobrantes = loop_proceso.limpiar_procesos_sobrantes()
+            if sobrantes:
+                logx(cfg.log, f"Procesos sobrantes de la iteración {iteracion} "
+                              f"terminados: {len(sobrantes)} (pids "
+                              f"{', '.join(map(str, sobrantes[:10]))})")
         if incorporar_tareas_nuevas(cfg):
             _commit_memoria(cfg, "tareas añadidas", iteracion)
         pausa = _pausa_pendiente(cfg.plan_md)
