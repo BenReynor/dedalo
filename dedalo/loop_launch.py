@@ -270,6 +270,8 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     extra = conf.get("comandos_extra")
     if extra:
         env["COMANDOS_EXTRA"] = " ".join(extra) if isinstance(extra, list) else str(extra)
+    if conf.get("trabajo_aislado"):
+        env["TRABAJO_AISLADO"] = "1"
     if conf.get("protegidos"):
         env["PROTEGIDOS"] = ",".join(conf["protegidos"]) if isinstance(
             conf["protegidos"], list) else str(conf["protegidos"])

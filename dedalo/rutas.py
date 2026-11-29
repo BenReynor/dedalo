@@ -36,21 +36,35 @@ REVIEW_LEGACY = ".dedalo_review"
 PROYECTO = ("plan.md", "lecciones.md", "CONTEXTO.md")
 
 
+def carpeta_real(proyecto):
+    """The user's folder when `proyecto` is the loop's own working copy
+    (`.dedalo/trabajo/run`, option trabajo_aislado); else `proyecto`.
+
+    The copy holds the code; Dédalo's state, scripts and reviews stay in the
+    user's `.dedalo/`, where the GUI and the MCP read them.
+    """
+    copia = os.environ.get("DEDALO_COPIA", "")
+    original = os.environ.get("DEDALO_CARPETA_USUARIO", "")
+    if copia and original and os.path.realpath(proyecto) == os.path.realpath(copia):
+        return original
+    return proyecto
+
+
 def dir_dedalo(proyecto):
-    return os.path.join(proyecto, DIR)
+    return os.path.join(carpeta_real(proyecto), DIR)
 
 
 def dir_scripts(proyecto):
-    return os.path.join(proyecto, DIR, SCRIPTS)
+    return os.path.join(carpeta_real(proyecto), DIR, SCRIPTS)
 
 
 def dir_estado(proyecto):
-    return os.path.join(proyecto, DIR, ESTADO)
+    return os.path.join(carpeta_real(proyecto), DIR, ESTADO)
 
 
 def dir_review(proyecto):
     if es_nuevo(proyecto):
-        return os.path.join(proyecto, DIR, REVIEW)
+        return os.path.join(carpeta_real(proyecto), DIR, REVIEW)
     return os.path.join(proyecto, REVIEW_LEGACY)
 
 

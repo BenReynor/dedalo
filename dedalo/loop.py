@@ -2481,8 +2481,12 @@ def _run(cfg):
     # --- Integrate work into the destination branch (--trabajo different from run) ---
     if cfg.rama_trabajo and cfg.rama_trabajo != rama_run:
         print(f"[dedalo] Integrando {rama_run} -> {cfg.rama_trabajo}")
-        if (checkout(cfg.proyecto, cfg.rama_trabajo) == 0 and
-                run_git(cfg.proyecto, "merge", "-q", "--no-ff", rama_run,
+        donde = _destino_integracion(cfg)
+        if donde != cfg.proyecto and loop_git.cambios_pendientes(donde):
+            mensaje(cfg, f"[dedalo] ⚠ tu carpeta tiene cambios sin commitear: el trabajo "
+                         f"queda en {rama_run}; intégralo con integrar_run")
+        elif ((donde != cfg.proyecto or checkout(cfg.proyecto, cfg.rama_trabajo) == 0) and
+                run_git(donde, "merge", "-q", "--no-ff", rama_run,
                         "-m", f"dedalo: integrar {rama_run}")[0] == 0):
             logx(cfg.log, f"integrado {rama_run} -> {cfg.rama_trabajo}")
         else:
@@ -2894,9 +2898,72 @@ def _correr_reanudando(cfg, nueva_cfg):
         cfg = nueva_cfg()
 
 
+COPIA = os.path.join(rutas.DIR, "trabajo", "run")
+# Untracked dependency folders the copy borrows from the user's folder.
+DEPENDENCIAS = ("node_modules", ".venv", "venv", "target", "src-tauri/target")
+
+
+def preparar_copia(original, base, correr_git=None):
+    """Path of the loop's own git worktree (.dedalo/trabajo/run) on `base`,
+    created or reused, with the user's dependency folders linked in; or ""
+    when it cannot be used (then the loop works in the user's folder).
+
+    With it, the user can open, test and edit their folder while the loop
+    runs; branches and results are the same.
+    """
+    correr_git = correr_git or (lambda *a: run_git(original, *a))
+    copia = os.path.join(original, COPIA)
+    if os.path.isdir(os.path.join(copia, ".git")) or os.path.isfile(os.path.join(copia, ".git")):
+        rc, sucio, _ = run_git(copia, "status", "--porcelain")
+        if rc != 0 or sucio.strip():
+            return ""
+        if run_git(copia, "checkout", "-q", "--detach", base)[0] != 0:
+            return ""
+    else:
+        os.makedirs(os.path.dirname(copia), exist_ok=True)
+        correr_git("worktree", "prune")
+        if correr_git("worktree", "add", "-q", "--detach", copia, base)[0] != 0:
+            return ""
+    for dep in DEPENDENCIAS:
+        origen, destino = os.path.join(original, dep), os.path.join(copia, dep)
+        if os.path.isdir(origen) and not os.path.lexists(destino):
+            try:
+                os.symlink(origen, destino, target_is_directory=True)
+            except OSError:
+                pass
+    return copia
+
+
+def _destino_integracion(cfg):
+    """Where to integrate the run: the user's folder when the work branch is
+    checked out there (git does not allow it in two worktrees), else the copy."""
+    original = rutas.carpeta_real(cfg.proyecto)
+    if original == cfg.proyecto:
+        return cfg.proyecto
+    _rc, actual, _ = run_git(original, "rev-parse", "--abbrev-ref", "HEAD")
+    return original if actual.strip() == cfg.rama_trabajo else cfg.proyecto
+
+
 def main(argv=None):
     args = parse_args(argv)
-    cfg = Config(args)
+    proyecto = None
+    if os.environ.get("TRABAJO_AISLADO") == "1" and rutas.es_nuevo(os.getcwd()):
+        original = os.getcwd()
+        base = args.padre or os.environ.get("RAMA_BASE", "master") or "master"
+        copia = preparar_copia(original, base)
+        if copia:
+            os.environ["DEDALO_COPIA"] = copia
+            os.environ["DEDALO_CARPETA_USUARIO"] = original
+            if os.path.isabs(args.plan or "") and os.path.realpath(args.plan).startswith(
+                    os.path.realpath(original) + os.sep):
+                args.plan = os.path.join(copia, os.path.relpath(args.plan, original))
+            proyecto = copia
+        else:
+            print("[dedalo] ⚠ no se pudo preparar la copia de trabajo propia "
+                  f"({COPIA}); el loop trabaja en tu carpeta")
+    cfg = Config(args, proyecto=proyecto)
+    if proyecto:
+        logx(cfg.log, f"COPIA DE TRABAJO: el loop trabaja en {COPIA}; tu carpeta queda libre")
     if cfg.nombre:
         # Single-run guard: an exclusive lock held for the whole run. A second
         # engine for the same project (another GUI click, an MCP call or a
@@ -2910,7 +2977,7 @@ def main(argv=None):
         _LOCK["handle"] = handle
         loops_estado.registrar(cfg.nombre, os.getpid(), origen=cfg.origen)
     try:
-        return _correr_reanudando(cfg, lambda: Config(args))
+        return _correr_reanudando(cfg, lambda: Config(args, proyecto=proyecto))
     finally:
         if cfg.nombre:
             loops_estado.olvidar(cfg.nombre)
