@@ -227,6 +227,7 @@ class Config:
 
         self.max_iter = iteraciones_para(env.get("MAX_ITER", "0"), args.plan)
         self.pausa_por_fase = env.get("PAUSA_POR_FASE", "0") == "1"
+        self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.timeout_por_tarea = int(env.get("TIMEOUT_POR_TAREA", "900"))
         self.timeout_navegador = int(env.get("TIMEOUT_NAVEGADOR", "60"))
         self.max_reintentos = 2  # hardcoded in the script (not passed via env)
@@ -1843,6 +1844,10 @@ def _run(cfg):
                             if li.startswith("[GATE] ✓")))
                     resultado_revision = resultado or "fail"
                     feedback_revision = feedback or ""
+                    if resultado in ("pass", "fail", "sin_respuesta"):
+                        loop_agentes.registrar_revision(
+                            cfg, iteracion, tarea, resultado,
+                            feedback if resultado == "pass" else "", gate_salida)
                     if resultado in ("pass", "fail", None, ""):
                         cfg.vivo.resultado(
                             "Revisor", resultado == "pass",

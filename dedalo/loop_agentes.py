@@ -643,6 +643,32 @@ def _recortar_diff(vdiff, maximo=MAX_DIFF_REINTENTO):
     return texto
 
 
+REVISOR_ESTRICTO = (
+    "MODO ESTRICTO: comprueba el criterio punto por punto y nombra cada punto; "
+    "exige tests nuevos que fallarían sin el cambio; los textos visibles de la "
+    "interfaz deben estar traducidos (i18n) y sin duplicados. Si falta algo de "
+    "esto, VERDICT: FAIL.\n")
+
+
+def registrar_revision(cfg, iteracion, tarea, resultado, notas, gate_salida):
+    """«revision» line in metrics.jsonl: reviewer and judge verdicts."""
+    juez = ""
+    for li in (gate_salida or "").splitlines():
+        if li.startswith("[GATE] ✓ juez"):
+            juez = "cumple"
+        elif li.startswith("[GATE] ✗ juez"):
+            juez = "no_cumple"
+    datos = {"tipo": "revision",
+             "ts": datetime.datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+             "iter": int(iteracion), "tarea": tarea, "revisor": resultado or "",
+             "notas": bool(notas), "juez": juez}
+    try:
+        with open(cfg.metrics, "a", encoding="utf-8") as f:
+            f.write(json.dumps(datos, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 def notas_revisor(texto):
     """«NOTA:» lines of a reviewer answer (non-blocking remarks)."""
     return [m.strip() for m in re.findall(r"^\s*NOTA:\s*(.+)$", texto or "", re.M)
@@ -678,6 +704,7 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
               "nada obvio del proyecto,\n(3) sin secretos, (4) sin scope creep "
               "(cambios ajenos a la tarea).\n"
               f"{REGLA_PROPORCION}"
+              f"{REVISOR_ESTRICTO if getattr(cfg, 'revisor_estricto', False) else ''}"
               "Responde con 2 o 3 líneas de razones y, EN LA ÚLTIMA LÍNEA, "
               "exactamente: VERDICT: PASS o VERDICT: FAIL")
     for intento_rev in (1, 2):

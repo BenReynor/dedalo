@@ -273,6 +273,8 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     extra = conf.get("comandos_extra")
     if extra:
         env["COMANDOS_EXTRA"] = " ".join(extra) if isinstance(extra, list) else str(extra)
+    if conf.get("revisor_estricto"):
+        env["REVISOR_ESTRICTO"] = "1"
     if conf.get("pausa_por_fase"):
         env["PAUSA_POR_FASE"] = "1"
     if conf.get("pausar_si_crece"):
