@@ -157,16 +157,42 @@ def _lenguaje_de(nombre):
 
 
 def _filtrar(grupos, solo):
-    """Checks whose number or name matches `solo` (e.g. "07", "7", "reglas")."""
-    solo = (solo or "").strip()
-    if not solo:
-        return grupos
+    """Checks whose number or name matches `solo` (e.g. "07", "7", "reglas");
+    a comma-separated list selects the union («rust, i18n»)."""
     elegidos = {}
-    for (num, base), grupo in grupos.items():
-        if (solo.isdigit() and int(solo) == num) or solo == base or (
-                not solo.isdigit() and solo in base):
-            elegidos[(num, base)] = grupo
-    return elegidos
+    for nombre in (solo or "").split(","):
+        nombre = nombre.strip()
+        if not nombre:
+            continue
+        for (num, base), grupo in grupos.items():
+            if (nombre.isdigit() and int(nombre) == num) or nombre == base or (
+                    not nombre.isdigit() and nombre in base):
+                elegidos[(num, base)] = grupo
+    return elegidos if (solo or "").strip() else grupos
+
+
+def nombres_sin_check(proyecto, seleccion):
+    """Names of a «gate:» selection that match no check of the project."""
+    grupos = _grupos(proyecto) or {}
+    return [n.strip() for n in (seleccion or "").split(",")
+            if n.strip() and not _filtrar(grupos, n.strip())]
+
+
+def _correr_extra(proyecto, comando):
+    """«gate+:» extra command of a task or phase; rc 0 = OK."""
+    import shlex
+    try:
+        p = subprocess.run(shlex.split(comando), cwd=proyecto, capture_output=True,
+                           text=True, timeout=1800)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        print(f"[GATE] ✗ gate+: {comando} ({e})")
+        return 1
+    salida = (p.stdout + p.stderr).strip()
+    if salida:
+        print("\n".join(salida.splitlines()[-40:]))
+    print(f"[GATE] {'✓' if p.returncode == 0 else '✗'} gate+: {comando}"
+          + ("" if p.returncode == 0 else f" (rc={p.returncode})"))
+    return p.returncode
 
 
 def correr(proyecto, bash=None, solo=""):
@@ -187,6 +213,14 @@ def correr(proyecto, bash=None, solo=""):
     if not grupos:
         print("[GATE] ⚠ Sin checks — se asume OK")
         return 0
+    seleccion = os.environ.get("DEDALO_GATE_SELECCION", "").strip()
+    if seleccion and not solo:
+        # A task's or phase's «gate:»: those checks, plus the judge.
+        elegidos = _filtrar(grupos, seleccion)
+        elegidos.update({k: v for k, v in grupos.items() if k[1] == "98_criterio"})
+        print("[GATE] ℹ checks de esta tarea: "
+              + ", ".join(b for _n, b in sorted(elegidos)))
+        grupos = elegidos
     if solo:
         disponibles = ", ".join(b for _n, b in sorted(grupos))
         grupos = _filtrar(grupos, solo)
@@ -228,6 +262,11 @@ def correr(proyecto, bash=None, solo=""):
                            os.path.basename(usado), rc))
         else:
             pasados.append(os.path.basename(usado))
+    extra = os.environ.get("DEDALO_GATE_EXTRA", "").strip()
+    if extra and not solo:
+        rc = _correr_extra(proyecto, extra)
+        if rc != 0:
+            fallos.append(("custom", "gate+", rc))
     if fallos:
         print()
         for lenguaje, check, _rc in fallos:

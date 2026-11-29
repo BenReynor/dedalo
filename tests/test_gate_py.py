@@ -281,3 +281,17 @@ def test_gate_sh_a_mano_corre_el_mismo_gate_que_el_loop(tmp_path):
     (estado / "gate").unlink()
     p = subprocess.run([bash, str(scripts / "gate.sh")], capture_output=True, text=True)
     assert "checks .py que este script no ejecuta" in p.stdout
+
+
+def test_gate_de_tarea_selecciona_checks_mas_juez_y_extra(tmp_path, capsys, monkeypatch):
+    juez = "def run(env):\n    print('JUEZ')\n    return 0\n"
+    rust = "def run(env):\n    print('RUST')\n    return 0\n"
+    proyecto = _escenario(tmp_path, {"01_ok.py": CHECK_OK, "03_test_rust.py": rust,
+                                     "98_criterio.py": juez})
+    monkeypatch.setenv("DEDALO_GATE_SELECCION", "rust")
+    monkeypatch.setenv("DEDALO_GATE_EXTRA", "false")
+    assert gate.correr(str(proyecto), bash="") != 0
+    salida = capsys.readouterr().out
+    assert "checks de esta tarea: 03_test_rust, 98_criterio" in salida
+    assert "RUST" in salida and "JUEZ" in salida and "✗ gate+: false" in salida
+    assert gate.nombres_sin_check(str(proyecto), "rust, i18n") == ["i18n"]
