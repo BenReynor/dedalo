@@ -1,0 +1,1 @@
+Error: authentication_error: Please run opencode auth login

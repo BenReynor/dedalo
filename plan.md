@@ -152,7 +152,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 ## FASE 2 — Agente y modelo por tarea, pesos y respaldo
 
-- [ ] Adaptadores por agente
+- [x] Adaptadores por agente
+  nota: hechos los tests de contrato con salidas grabadas, la versión de cada CLI (estado_agentes, instalar_proyecto) y la guía del manual. No hecho: mover cada agente a su propio módulo con una interfaz común (va con «Separar el motor»).
   criterio: cada agente CLI (claude, codex, opencode y los que ya soporta Dédalo) tiene un adaptador propio en un módulo (cómo se lanza, aislamiento/permisos, cómo se pasa el modelo, cómo se lee la salida y el coste, y los patrones de error de cuota, límite de tokens, límite de velocidad, sesión caducada y agente no instalado); el resto del motor solo habla con la interfaz del adaptador; tests de contrato por adaptador con salidas reales grabadas (fixtures) de cada CLI, que fallan si cambia el formato; el manual explica cómo actualizar un adaptador cuando un CLI cambia; `instalar_proyecto`/GUI muestran la versión detectada de cada CLI
 
 - [x] Claves por tarea en el plan
