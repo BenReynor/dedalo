@@ -112,7 +112,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Capturas de la interfaz para el revisor
   criterio: check opcional que, en las tareas cuyo título empieza por «UI:», hace capturas de las pantallas clave (Xvfb o Playwright) y se las pasa al revisor, para que vea fallos visibles que hoy pasan el gate y el revisor (textos duplicados, etiquetas cortadas, barras que se desplazan, textos sin traducir); configurable por proyecto y sin efecto si no se activa; tests con un proyecto de ejemplo (1)
 
-- [ ] Integrar el run en la rama padre al terminar
+- [x] Integrar el run en la rama padre al terminar
+  nota: MCP `integrar_run` + aviso `run_sin_integrar` en estado_proyecto; integrar siempre al terminar = poner la rama de trabajo igual a la padre (ya existía). El botón de la GUI queda para la FASE 3B.
   criterio: opción del proyecto «integrar en la rama padre» que al terminar o parar el run hace fast-forward (si no es posible, avisa sin tocar nada); comando en GUI y tool MCP `integrar_run(nombre)`; GUI y MCP avisan cuando hay trabajo de un run sin integrar; tests con repo temporal: integración limpia y base divergente (4)
 
 - [ ] Log por ejecución y texto del agente aparte
