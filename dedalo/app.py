@@ -457,6 +457,7 @@ class Ventana(QMainWindow):
         self.pan_git.revertir_commit.connect(self._ejecutar_revert)
         self.pan_git.limpiar_git.connect(self._limpiar_git_framework)
         self.pan_logs = PanelLogs()
+        self.pan_logs.abrir_detalle.connect(self._abrir_detalle_iter)
         self.pan_mapa = PanelMapa()
         self.pan_metricas = PanelMetricas()
         self.pan_seg = PanelSeguridad(self.seguridad, self.webhooks_config)
@@ -1257,6 +1258,23 @@ class Ventana(QMainWindow):
         if corriendo:
             total = int(self._lanzamiento.get("iteraciones") or 0)
             self._set_fase_loop(self._iter_actual, total, corriendo=True)
+
+    def _abrir_detalle_iter(self):
+        """Opens the newest .dedalo/estado/iter_*.md of the selected project."""
+        p = self._proyecto_actual() if hasattr(self, "_proyecto_actual") else None
+        ruta = p[1] if p else ""
+        carpeta = rutas.dir_estado(ruta) if ruta else ""
+        try:
+            ficheros = [os.path.join(carpeta, f) for f in os.listdir(carpeta)
+                        if f.startswith("iter_") and f.endswith(".md")]
+        except OSError:
+            ficheros = []
+        if not ficheros:
+            self.pan_logs.panel_loop.appendPlainText(t("No iteration detail yet"))
+            return
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl.fromLocalFile(max(ficheros, key=os.path.getmtime)))
 
     def _procesar_eventos_log(self, texto):
         """Triggers webhooks/notifications from a NEW fragment of the log."""

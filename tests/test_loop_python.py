@@ -410,3 +410,19 @@ def test_pausa_al_terminar_una_fase(tmp_path):
     # inside a phase (a pending task right after a done one) there is no pause
     plan.write_text("## FASE 1 | pausa\n- [x] a\n- [ ] b\n", encoding="utf-8")
     assert _loop._pausa_de_fase(str(plan)) is None
+
+
+def test_el_texto_del_agente_va_a_su_fichero_y_no_al_log(tmp_path):
+    from types import SimpleNamespace
+
+    from dedalo import loop as _loop
+    from dedalo import rutas
+    (tmp_path / ".dedalo" / "estado").mkdir(parents=True)
+    log = tmp_path / "progreso.log"
+    cfg = SimpleNamespace(proyecto=str(tmp_path), log=str(log),
+                          rama_run="dedalo/2026-11-29_10-00-00")
+    _loop._detalle_iter(cfg, 3, "agente, intento 1", "He llegado al limit.\nfin del trabajo\n")
+    detalle = rutas.estado(str(tmp_path), "iter_2026-11-29_10-00-00_3.md")
+    assert "He llegado al limit." in open(detalle, encoding="utf-8").read()
+    texto = log.read_text(encoding="utf-8")
+    assert "limit" not in texto and "DETALLE (agente, intento 1)" in texto

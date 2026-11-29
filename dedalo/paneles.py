@@ -1943,6 +1943,8 @@ class PanelSeguridad(QWidget):
 class PanelLogs(QWidget):
     """Dedicated logs tab: Loop + Gate in a vertical splitter with headers."""
 
+    abrir_detalle = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         v = QVBoxLayout(self)
@@ -1978,6 +1980,10 @@ class PanelLogs(QWidget):
         # Initial 70/30 proportion
         self.splitter.setSizes([500, 200])
         v.addWidget(self.splitter, 1)
+        # The agent's full text lives in .dedalo/estado/iter_<run>_<n>.md.
+        self.b_detalle = QPushButton(t("📄 Open the last iteration's detail"))
+        self.b_detalle.clicked.connect(self.abrir_detalle.emit)
+        v.addWidget(self.b_detalle, 0, Qt.AlignLeft)
 
     def _crear_panel_log(self, titulo, tipo):
         """Creates a container with header + log widget."""

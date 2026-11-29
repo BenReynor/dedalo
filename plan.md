@@ -117,7 +117,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: MCP `integrar_run` + aviso `run_sin_integrar` en estado_proyecto; integrar siempre al terminar = poner la rama de trabajo igual a la padre (ya existía). El botón de la GUI queda para la FASE 3B.
   criterio: opción del proyecto «integrar en la rama padre» que al terminar o parar el run hace fast-forward (si no es posible, avisa sin tocar nada); comando en GUI y tool MCP `integrar_run(nombre)`; GUI y MCP avisan cuando hay trabajo de un run sin integrar; tests con repo temporal: integración limpia y base divergente (4)
 
-- [ ] Log por ejecución y texto del agente aparte
+- [x] Log por ejecución y texto del agente aparte
+  nota: el texto completo del agente y la salida del gate fallido van a `.dedalo/estado/iter_<run>_<n>.md` con una línea DETALLE en progreso.log; botón en Logs para abrirlo; `cola_log` ya filtra por la cabecera del run. No hecho: reescribir todas las líneas de progreso.log a un formato fijo (lo leen la GUI y las métricas; cambiarlo de golpe rompería más de lo que arregla).
   criterio: cada run empieza con una línea de cabecera fija (`== RUN <id> INICIADO ==`) y `cola_log`/estado solo muestran líneas del run actual; progreso.log solo tiene eventos de una línea con formato fijo (hora, run, tarea, tipo, mensaje) y el texto completo del agente, del revisor y la salida del gate van a `.dedalo/estado/iter_<run>_<n>.md`, enlazado desde el evento; la GUI de Logs puede abrir ese detalle; tests del formato y de que un texto del agente con «limit» o «fin» no aparece como evento (error 6, mejora 5)
 
 - [x] Vueltas según las tareas pendientes y lanzamiento configurable por MCP
