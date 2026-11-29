@@ -80,16 +80,17 @@ CONCEPTS
 - "manual review": loop pause awaiting diff approval.
 - "task agent" / "reviewer agent": CLIs assigned to execute and to review.
 
-TYPICAL FLOW WITH THESE TOOLS
-1. listar_proyectos / estado_proyecto: what's there and in what state.
-2. leer_plan / leer_contexto / leer_lecciones / cola_log: context.
-3. instalar_proyecto: create and register a new project (optional).
-4. confiar_gate: approve the gate of a repo whose checks you trust. Required
-   before `correr_gate` or `iniciar_loop` can run the gate.
-5. iniciar_loop: start the loop in background (returns pid).
-6. estado_loop / cola_log: follow progress.
-7. resolver_revision(APPROVE|REJECT): resolve a pending review.
-8. correr_gate: validate manually; detener_loop: stop the loop.
+TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
+1. resumen_proyecto: state in a few lines (start here, not with the log).
+2. validar_plan / grafo: is the plan valid, what runs in which order.
+3. instalar_proyecto + confiar_gate for a new project (the gate needs consent).
+4. configurar_lanzamiento, then iniciar_loop (returns pid and baseline).
+5. esperar_evento: one long call per event instead of polling; then
+   cola_log with few lines only if you need detail.
+6. añadir_tareas while it runs; pista_tarea before retrying a blocked task.
+7. resolver_revision(APPROVE|REJECT) for a pending manual review.
+8. integrar_run / limpiar / deshacer_run after the run; detener_loop to stop.
+Optional skills with this guidance: instalar_skills.
 
 The full text of this manual is in the resource `dedalo://manual`.
 """
@@ -361,9 +362,16 @@ def _leer_fichero(nombre, fichero):
         return f.read()
 
 
-def leer_incidencias(nombre: str, limite: int = 50) -> str:
-    """Latest structured incidents (incidencias.jsonl) of the project."""
+def leer_incidencias(nombre: str, limite: int = 10, completo: bool = False) -> str:
+    """Latest structured incidents (incidencias.jsonl) of the project.
+
+    Short by default: the last 10 with their reason cut to 300 characters;
+    `completo=true` returns them whole (and `limite` raises the count).
+    """
     datos = _leer_incidencias(nombre, limite)
+    if not completo and isinstance(datos, list):
+        datos = [{**d, "motivo": str(d.get("motivo", ""))[:300]} if isinstance(d, dict) else d
+                 for d in datos]
     return json.dumps(datos, ensure_ascii=False, indent=2)
 
 
@@ -375,8 +383,9 @@ def _leer_incidencias(nombre, limite):
     return incidencias[-max(1, int(limite)):]
 
 
-def resumen_metricas(nombre: str) -> str:
-    """Project metrics summary (progreso.log + metrics.jsonl)."""
+def resumen_metricas(nombre: str, iteraciones: int = 5) -> str:
+    """Project metrics summary (progreso.log + metrics.jsonl); the last
+    `iteraciones` iterations (5 by default, up to 100)."""
     from .metricas import parsear_log as _parsear
     ruta = _ruta_de_fichero(nombre, "progreso.log")
     datos = _parsear(ruta)
@@ -386,11 +395,11 @@ def resumen_metricas(nombre: str) -> str:
         "resumen": datos.get("resumen", {}),
         "acumulado": coste_acumulado(proyecto, rutas.proyecto_archivo(proyecto, "plan.md"), ruta),
         "revisor": resumen_revisor(proyecto),
-        "iteraciones": datos.get("iteraciones", [])[-25:],
+        "iteraciones": datos.get("iteraciones", [])[-max(0, min(int(iteraciones), 100)):],
     }, ensure_ascii=False, indent=2)
 
 
-def cola_log(nombre: str, lineas: int = 60, solo_ultimo_run: bool = True) -> str:
+def cola_log(nombre: str, lineas: int = 30, solo_ultimo_run: bool = True) -> str:
     """Last `lineas` lines of progreso.log.
 
     By default only lines of the latest run (from its `== DEDALO INICIADO`
@@ -810,6 +819,71 @@ def esperar_evento(nombre: str, tipos: list[str] | None = None, timeout: int = 3
         time.sleep(2)
 
 
+def resumen_proyecto(nombre: str) -> str:
+    """The project in a few lines: loop state, current task, last failure and
+    what it needs from the user. Start here instead of reading the log."""
+    from .plan import Plan
+    ruta = _ruta_de(nombre)
+    est = _estado_loop(nombre)
+    p = Plan(rutas.proyecto_archivo(ruta, "plan.md"))
+    p.cargar()
+    pend, hechas, bloq = p.conteo()
+    texto = _leer_texto(rutas.log(ruta)) or ""
+    run = texto[texto.rfind("== DEDALO INICIADO"):] if "== DEDALO INICIADO" in texto else ""
+    ultima = lambda marca: next((li for li in reversed(run.splitlines()) if marca in li), "")  # noqa: E731
+    actual = ultima("== Iteración")
+    estado = ("corriendo" if est["corriendo"] else "parado")
+    if est["corriendo"] and ultima("ESPERANDO CUOTA") and ultima("ESPERANDO CUOTA") == run.strip().splitlines()[-1]:
+        estado = "esperando cuota"
+    necesita = []
+    if est.get("revision_pendiente"):
+        necesita.append("aprobar o rechazar la revisión manual")
+    if est.get("baseline", {}).get("estado") == "fallo":
+        necesita.append("arreglar el baseline: " + est["baseline"].get("checks", ""))
+    if bloq:
+        necesita.append(f"{bloq} tarea(s) bloqueada(s)")
+    lineas = [f"{nombre}: {estado}; plan {hechas} hechas, {pend} pendientes, {bloq} bloqueadas",
+              "tarea: " + (actual.split("== Iteración", 1)[1].split("(rama")[0].strip(" :")
+                           if actual else "—"),
+              "último fallo: " + (ultima("BLOQUEADA") or ultima("ABORTADO") or ultima("FALLÓ")
+                                  or "—")[22:][:200],
+              "necesita: " + ("; ".join(necesita) or "nada")]
+    return "\n".join(lineas)
+
+
+def grafo(nombre: str) -> str:
+    """Tasks with id, level (piso), state and what each needs (dependencies)."""
+    from . import grafo as _grafo
+    texto = _leer_texto(rutas.proyecto_archivo(_ruta_de(nombre), "plan.md"))
+    v = _grafo.validar(texto)
+    return json.dumps({"errores": v["errores"],
+                       "modo": "dependencias" if _grafo.con_dependencias(texto) else "en fila",
+                       "tareas": [{"id": t["id"], "piso": v["pisos"].get(t["id"]),
+                                   "estado": t["estado"], "fase": t["fase"],
+                                   "necesita": sorted(v["necesita"].get(t["id"], ()))}
+                                  for t in v["tareas"]]}, ensure_ascii=False, indent=2)
+
+
+def instalar_skills(destino: str = "") -> str:
+    """Copies Dédalo's four short skills (dedalo-piloto, dedalo-plan,
+    dedalo-diagnostico, dedalo-reglas) to `destino` (default ~/.claude/skills).
+    Optional; an existing skill of the user with the same name is never
+    overwritten."""
+    import shutil as _sh
+    origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plantillas_data", "skills")
+    destino = os.path.expanduser(destino or "~/.claude/skills")
+    copiadas, existian = [], []
+    for nombre in sorted(os.listdir(origen)):
+        dst = os.path.join(destino, nombre)
+        if os.path.exists(dst):
+            existian.append(nombre)
+            continue
+        _sh.copytree(os.path.join(origen, nombre), dst)
+        copiadas.append(nombre)
+    return json.dumps({"destino": destino, "copiadas": copiadas, "ya_existian": existian},
+                      ensure_ascii=False, indent=2)
+
+
 def validar_plan(nombre: str) -> str:
     """Validates plan.md (duplicate ids, unknown dependencies, cycles, invalid
     task keys) and returns a dry run: pending tasks by level with their agent
@@ -1097,7 +1171,8 @@ def manual() -> str:
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
-               pista_tarea, deshacer_run, validar_plan,
+               pista_tarea, deshacer_run, validar_plan, resumen_proyecto, grafo,
+               instalar_skills,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,
