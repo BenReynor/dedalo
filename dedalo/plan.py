@@ -164,3 +164,54 @@ class Plan:
             raise
         self.texto = "".join(lineas)
         return True
+
+
+def ensayo(texto, metricas=()):
+    """Dry run of a graph plan: tasks by level with agent/model and an estimate
+    from past metrics of that agent («sin datos» when there is none)."""
+    from . import grafo
+    v = grafo.validar(texto)
+    medias = {}
+    for m in metricas:
+        if "tipo" in m:
+            continue
+        a = medias.setdefault(m.get("agente", ""), [0.0, 0, 0])
+        a[0] += float(m.get("costo_usd") or 0)
+        a[1] += int(m.get("dur_ms") or 0)
+        a[2] += 1
+    lineas = texto.splitlines()
+    filas = []
+    for t in sorted((t for t in v["tareas"] if t["estado"] == "pendiente"),
+                    key=lambda t: (v["pisos"].get(t["id"], 0), t["linea"])):
+        claves = claves_de(lineas, t["linea"] - 1)
+        agente = claves.get("agente", "proyecto")
+        dato = medias.get(agente)
+        filas.append({"piso": v["pisos"].get(t["id"]), "id": t["id"], "tarea": t["titulo"],
+                      "agente": agente, "modelo": claves.get("modelo", ""),
+                      "estimacion": (f"~{dato[0] / dato[2]:.2f} USD, ~{dato[1] / dato[2] / 60000:.0f} min"
+                                     if dato and dato[2] else "sin datos")})
+    return {"errores": v["errores"] + validar_claves(texto), "pisos": max(v["pisos"].values(), default=-1) + 1,
+            "orden": filas}
+
+
+def main(argv=None):
+    """python -m dedalo.plan check <plan.md>: validates the graph; rc 1 if invalid."""
+    import json
+    import sys
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 2 or args[0] != "check":
+        print("uso: python -m dedalo.plan check <ruta/plan.md>")
+        return 2
+    try:
+        with open(args[1], encoding="utf-8") as f:
+            texto = f.read()
+    except OSError as e:
+        print(f"no se pudo leer {args[1]}: {e}")
+        return 2
+    datos = ensayo(texto)
+    print(json.dumps(datos, ensure_ascii=False, indent=2))
+    return 1 if datos["errores"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

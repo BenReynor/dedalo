@@ -190,13 +190,14 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Separar el motor en coordinador y ejecutor de tarea
   criterio: refactor sin cambios de comportamiento: `loop.py` se divide en un **coordinador** (elige tareas, escribe plan/lecciones/mapeo/logs/métricas, integra) y un **ejecutor de tarea** (prepara la rama, lanza agente, gate, revisor y devuelve un resultado estructurado: estado, coste, informe, motivo), con una interfaz que más adelante permita varios ejecutores a la vez; coordinador, ejecutor y adaptadores llevan anotaciones de tipos completas y `mypy` (modo estricto solo para esos módulos) corre en el CI; todos los tests actuales pasan sin cambiarlos y se añaden tests del ejecutor con agentes falsos
 
-- [ ] Ids y dependencias en el plan
+- [x] Ids y dependencias en el plan
   criterio: cada tarea tiene `id:` explícito o uno automático (slug del título, único); `depende: id1, id2` en una tarea y `| depende: FASE 1, FASE 3` en la cabecera de una fase (la fase entera espera; las tareas heredan la dependencia); sin ninguna clave `depende` en todo el plan, cada tarea depende de la anterior (comportamiento actual); tests del parser y de la herencia de fase
 
-- [ ] Validar el grafo
+- [x] Validar el grafo
+  nota: CLI `python -m dedalo.plan check`, MCP `validar_plan` con ensayo y validación antes de arrancar; el ensayo en la GUI va con la FASE 3B; el gate por tarea del ensayo llega con «Gate por tarea o por fase».
   criterio: `python -m dedalo.plan check <ruta>` y el MCP `validar_plan(nombre)` detectan ids duplicados, dependencias a ids o fases inexistentes y ciclos (indicando el ciclo completo), y calculan los pisos; además muestran un **ensayo** del run (orden por pisos, agente/modelo y gate de cada tarea y una estimación de coste y tiempo a partir del historial de metrics.jsonl de ese agente/modelo, o «sin datos») visible también en la GUI antes de pulsar Iniciar; el loop valida antes de empezar y no arranca con un plan inválido (motivo visible); tests con ciclos, ids inexistentes y un grafo correcto de 3 pisos
 
-- [ ] Planificador por grafo
+- [x] Planificador por grafo
   criterio: el loop elige la siguiente tarea entre las «listas» (todas sus dependencias hechas `[x]`), por piso y luego por orden del plan; si una tarea queda bloqueada `[B]`, todas las que dependen de ella (directa o indirectamente) se marcan «esperando a <id>» y el resto sigue; el run termina cuando no quedan tareas listas, informando de las que esperan y por qué; tests de orden, de propagación de bloqueos y de fin de run
 
 - [ ] Gate por tarea o por fase

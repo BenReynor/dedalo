@@ -670,3 +670,25 @@ def test_claves_de_tarea_llegan_al_loop_y_un_valor_malo_aborta(tmp_path):
     rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
     log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
     assert rc == 1 and "ABORTADO: plan inválido: línea 4: peso" in log
+
+
+def test_el_planificador_por_grafo_elige_la_tarea_lista(tmp_path):
+    proyecto = _escenario(tmp_path, "#!/usr/bin/env bash\nexit 0\n")
+    plan = proyecto / "plan.md"
+    plan.write_text("# PLAN\n\n- [ ] t2: usa el modulo\n      depende: t1\n"
+                    "- [ ] t1: crear modulo nuevo\n      id: t1\n"
+                    "      criterio: existe src/nuevo.py\n", encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "grafo", cwd=proyecto)
+    rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
+    texto = plan.read_text(encoding="utf-8")
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert "- [x] t1: crear modulo nuevo" in texto and "- [ ] t2" in texto, log[-1500:]
+    assert "criterio: existe src/nuevo.py" in log
+    plan.write_text(texto.replace("- [ ] t2: usa el modulo\n      depende: t1",
+                                  "- [ ] t2: usa el modulo\n      depende: t9"), encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "malo", cwd=proyecto)
+    rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert rc == 1 and "«t9», que no existe" in log

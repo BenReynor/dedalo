@@ -810,6 +810,18 @@ def esperar_evento(nombre: str, tipos: list[str] | None = None, timeout: int = 3
         time.sleep(2)
 
 
+def validar_plan(nombre: str) -> str:
+    """Validates plan.md (duplicate ids, unknown dependencies, cycles, invalid
+    task keys) and returns a dry run: pending tasks by level with their agent
+    and a cost/time estimate from this project's metrics («sin datos» if none).
+    """
+    from .metricas import _leer_metrics_jsonl
+    from .plan import ensayo
+    ruta = _ruta_de(nombre)
+    texto = _leer_texto(rutas.proyecto_archivo(ruta, "plan.md"))
+    return json.dumps(ensayo(texto, _leer_metrics_jsonl(ruta)), ensure_ascii=False, indent=2)
+
+
 def deshacer_run(nombre: str, confirmar: bool = False) -> str:
     """Takes the parent branch back to how it was before the last integrated
     run, without needing git. Without `confirmar` it only shows what would go
@@ -1085,7 +1097,7 @@ def manual() -> str:
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
-               pista_tarea, deshacer_run,
+               pista_tarea, deshacer_run, validar_plan,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,

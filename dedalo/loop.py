@@ -36,6 +36,7 @@ from . import (
     codex_cli,
     consentimiento,
     estado_loop,
+    grafo,
     loop_agentes,
     loop_git,
     loop_launch,
@@ -885,15 +886,29 @@ def tomar_pista(proyecto, tarea):
     return texto
 
 
-def claves_tarea(plan_md):
+def claves_tarea(plan_md, titulo=None):
     """Per-task keys (agente, modelo, peso, revisor, modelo_revisor) of the
-    first pending task."""
+    first pending task, or of the pending task `titulo`."""
     from .plan import claves_de
     lineas = _leer(plan_md).splitlines()
     for i, linea in enumerate(lineas):
-        if linea.startswith("- [ ] "):
+        if linea.startswith("- [ ] ") and (titulo is None
+                                           or linea[len("- [ ] "):].strip() == titulo.strip()):
             return claves_de(lineas, i)
     return {}
+
+
+def siguiente_tarea(cfg):
+    """Next task title: the first pending one, or in graph mode (plan with
+    `depende`) the first ready one by level; logs what is waiting and why."""
+    texto = _leer(cfg.plan_md)
+    if not grafo.con_dependencias(texto):
+        return proxima_tarea(cfg.plan_md)
+    elegida, esperando = grafo.siguiente(texto)
+    if elegida is None and esperando:
+        for tid, culpable in sorted(esperando.items()):
+            logx(cfg.log, f"ESPERANDO: «{tid}» espera a «{culpable}» (bloqueada o manual)")
+    return elegida["titulo"] if elegida else None
 
 
 def pesos_del_proyecto(environ):
@@ -923,8 +938,9 @@ def agente_para(claves, proyecto, pesos):
     return agente, modelo
 
 
-def criterio_tarea(plan_md):
-    """Criterion of the FIRST pending task (inline or indented), port of
+def criterio_tarea(plan_md, titulo=None):
+    """Criterion of the FIRST pending task (or of the pending task `titulo`,
+    chosen by the graph scheduler), inline or indented, port of
     criterio_tarea(): `- [ ] ` box with an inline criterion, or an indented line
     under the first pending one; cut when seeing `- [x]`/`- [B]` or a line with no
     indent."""
@@ -932,7 +948,8 @@ def criterio_tarea(plan_md):
     rx_inline = re.compile(r"criterio:[ \t]+(.*)$")
     rx_indent = re.compile(r"criterio:[ \t]*(.*)$")
     for linea in _leer(plan_md).splitlines():
-        if linea.startswith("- [ ] "):
+        if linea.startswith("- [ ] ") and (titulo is None or not en_tarea and
+                                           linea[len("- [ ] "):].strip() == titulo.strip()):
             m = rx_inline.search(linea)
             if m:
                 return m.group(1).strip()
@@ -1440,6 +1457,8 @@ def _run(cfg):
     dir_gate = backup_gate(cfg)
     from .plan import validar_claves
     errores_plan = validar_claves(_leer(cfg.plan_md))
+    if grafo.con_dependencias(_leer(cfg.plan_md)):
+        errores_plan += grafo.validar(_leer(cfg.plan_md))["errores"]
     if errores_plan:
         mensaje(cfg, "[dedalo] ✗ plan.md tiene claves de tarea no válidas:\n  "
                      + "\n  ".join(errores_plan))
@@ -1580,7 +1599,7 @@ def _run(cfg):
             _notificar(cfg, "fin", detalle=f"pausa del plan: {pausa}")
             break
 
-        tarea = proxima_tarea(cfg.plan_md)
+        tarea = siguiente_tarea(cfg)
         if tarea is None:
             logx(cfg.log, f"No quedan tareas pendientes en "
                           f"{os.path.basename(cfg.plan_md)}.")
@@ -1595,7 +1614,7 @@ def _run(cfg):
             cfg._por_defecto = (cfg.agente_tarea, cfg.modelo_tarea, cfg.revisor,
                                 cfg.modelo_revisor)
         cfg.agente_tarea, cfg.modelo_tarea, cfg.revisor, cfg.modelo_revisor = cfg._por_defecto
-        claves = claves_tarea(cfg.plan_md)
+        claves = claves_tarea(cfg.plan_md, tarea)
         if claves:
             cfg.agente_tarea, cfg.modelo_tarea = agente_para(
                 claves, (cfg.agente_tarea, cfg.modelo_tarea), pesos_del_proyecto(cfg.environ))
@@ -1617,7 +1636,7 @@ def _run(cfg):
                 logx(cfg.log, nota)
         fecha_run = rama_run.split("/")[1]
         rama_tarea = f"dedalo/tareas/{fecha_run}/t{iteracion}"
-        criterio = criterio_tarea(cfg.plan_md) or ""
+        criterio = criterio_tarea(cfg.plan_md, tarea) or ""
         logx(cfg.log, f"== Iteración {iteracion}: {tarea} (rama {rama_tarea})"
                       + (f" | criterio: {criterio}" if criterio else "") + " ==")
         print(f"[dedalo] [{iteracion}/{cfg.max_iter}] {tarea} -> {rama_tarea}")

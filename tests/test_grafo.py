@@ -1,0 +1,67 @@
+"""Task graph: ids, dependencies, phase inheritance, validation, scheduling."""
+
+from dedalo import grafo
+from dedalo.plan import main as plan_main
+
+PLAN = """# PLAN
+## FASE 1 — Base
+- [x] Crear esqueleto
+  id: esqueleto
+- [ ] API de usuarios
+  depende: esqueleto
+- [ ] Pantalla de login
+  depende: api-de-usuarios
+## FASE 2 — Extras | depende: FASE 1
+- [ ] Informes
+"""
+
+
+def test_ids_automaticos_y_unicos():
+    tareas, _ = grafo.leer("- [ ] Hacer algo\n- [ ] Hacer algo\n- [ ] Ñandú rápido\n")
+    assert [t["id"] for t in tareas] == ["hacer-algo", "hacer-algo-2", "nandu-rapido"]
+
+
+def test_grafo_correcto_de_tres_pisos_y_herencia_de_fase():
+    v = grafo.validar(PLAN)
+    assert v["errores"] == []
+    assert v["pisos"] == {"esqueleto": 0, "api-de-usuarios": 1, "pantalla-de-login": 2,
+                          "informes": 3}
+    assert v["necesita"]["informes"] == {"esqueleto", "api-de-usuarios", "pantalla-de-login"}
+
+
+def test_ciclos_ids_inexistentes_y_repetidos():
+    texto = ("- [ ] a\n  id: a\n  depende: c\n- [ ] b\n  id: b\n  depende: a\n"
+             "- [ ] c\n  id: c\n  depende: b, zeta\n- [ ] d\n  id: a\n"
+             "## FASE 9 | depende: FASE 7\n- [ ] e\n")
+    errores = grafo.validar(texto)["errores"]
+    assert any("«zeta», que no existe" in e for e in errores)
+    assert any("id «a» repetido" in e for e in errores)
+    assert any(e.startswith("ciclo de dependencias: ") and "→" in e for e in errores)
+    assert any("«FASE 7», que no existe" in e for e in errores)
+
+
+def test_planificador_orden_bloqueos_y_fin():
+    t, esperando = grafo.siguiente(PLAN)
+    assert t["id"] == "api-de-usuarios" and esperando == {}
+    bloqueado = PLAN.replace("- [ ] API de usuarios", "- [B] API de usuarios")
+    t, esperando = grafo.siguiente(bloqueado)
+    assert t is None
+    assert esperando == {"pantalla-de-login": "api-de-usuarios", "informes": "api-de-usuarios"}
+    paralelo = "- [ ] a\n  id: a\n- [ ] b\n  id: b\n  depende: a\n- [ ] c\n  id: c\n"
+    assert grafo.siguiente(paralelo)[0]["id"] == "a"
+    assert grafo.siguiente(paralelo.replace("- [ ] a", "- [B] a"))[0]["id"] == "c"
+
+
+def test_sin_depende_es_el_plan_clasico():
+    assert not grafo.con_dependencias("- [ ] a\n  criterio: x\n- [ ] b\n")
+    assert grafo.con_dependencias(PLAN)
+
+
+def test_cli_check(tmp_path, capsys):
+    ok = tmp_path / "ok.md"
+    ok.write_text(PLAN, encoding="utf-8")
+    assert plan_main(["check", str(ok)]) == 0
+    assert '"pisos": 4' in capsys.readouterr().out
+    malo = tmp_path / "malo.md"
+    malo.write_text("- [ ] a\n  depende: nada\n", encoding="utf-8")
+    assert plan_main(["check", str(malo)]) == 1
