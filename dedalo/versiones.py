@@ -10,6 +10,8 @@ import os
 import re
 import time
 import urllib.request
+from collections.abc import Callable
+from typing import Any
 
 from . import __version__
 from . import configuracion as cfg
@@ -18,22 +20,24 @@ URL = "https://api.github.com/repos/BenReynor/dedalo/releases/latest"
 UN_DIA = 24 * 3600
 
 
-def _ruta_cache():
+def _ruta_cache() -> str:
     return os.path.join(cfg.CONFIG_DIR, "ultima_version.json")
 
 
-def _num(version):
+def _num(version: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", version or "")[:3]) or (0,)
 
 
-def _pedir(url=URL, timeout=5):
+def _pedir(url: str = URL, timeout: int = 5) -> dict[str, Any]:
     req = urllib.request.Request(url, headers={"User-Agent": "dedalo",
                                                "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - fixed https URL
-        return json.loads(r.read().decode("utf-8"))
+        datos: dict[str, Any] = json.loads(r.read().decode("utf-8"))
+        return datos
 
 
-def comprobar(actual=__version__, pedir=_pedir, ahora=None, activo=True):
+def comprobar(actual: str = __version__, pedir: Callable[[], dict[str, Any]] = _pedir,
+              ahora: float | None = None, activo: bool = True) -> dict[str, str] | None:
     """{"version", "notas", "url"} when a newer release exists, else None.
 
     Checks the network at most once a day (cached in the config dir).
@@ -42,9 +46,10 @@ def comprobar(actual=__version__, pedir=_pedir, ahora=None, activo=True):
         return None
     ahora = time.time() if ahora is None else ahora
     ruta = _ruta_cache()
+    cache: dict[str, Any] = {}
     try:
         with open(ruta, encoding="utf-8") as f:
-            cache = json.load(f)
+            cache = dict(json.load(f))
     except (OSError, ValueError):
         cache = {}
     if not cache or ahora - float(cache.get("ts", 0)) >= UN_DIA:
