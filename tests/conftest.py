@@ -62,6 +62,8 @@ def config_aislada(tmp_path, monkeypatch):
     # Child processes (the gate, `main` re-execs) do not see the module globals
     # patched below; the env var carries the isolation across `subprocess`.
     monkeypatch.setenv("DEDALO_CONFIG_DIR", aislado)
+    # The loop's working copies (trabajo_aislado) never go to the real cache.
+    monkeypatch.setenv("DEDALO_COPIAS_DIR", os.path.join(aislado, "copias"))
     catalogo = os.path.join(real, "models_dev.json")
     if os.path.exists(catalogo):
         try:

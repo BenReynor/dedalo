@@ -2935,13 +2935,12 @@ def _correr_reanudando(cfg, nueva_cfg):
         cfg = nueva_cfg()
 
 
-COPIA = os.path.join(rutas.DIR, "trabajo", "run")
 # Untracked dependency folders the copy borrows from the user's folder.
 DEPENDENCIAS = ("node_modules", ".venv", "venv", "target", "src-tauri/target")
 
 
 def preparar_copia(original, base, correr_git=None):
-    """Path of the loop's own git worktree (.dedalo/trabajo/run) on `base`,
+    """Path of the loop's own git worktree (`rutas.dir_copia`) on `base`,
     created or reused, with the user's dependency folders linked in; or ""
     when it cannot be used (then the loop works in the user's folder).
 
@@ -2949,7 +2948,7 @@ def preparar_copia(original, base, correr_git=None):
     runs; branches and results are the same.
     """
     correr_git = correr_git or (lambda *a: run_git(original, *a))
-    copia = os.path.join(original, COPIA)
+    copia = rutas.dir_copia(original)
     if os.path.isdir(os.path.join(copia, ".git")) or os.path.isfile(os.path.join(copia, ".git")):
         rc, sucio, _ = run_git(copia, "status", "--porcelain")
         if rc != 0 or sucio.strip():
@@ -2967,8 +2966,40 @@ def preparar_copia(original, base, correr_git=None):
             try:
                 os.symlink(origen, destino, target_is_directory=True)
             except OSError:
-                pass
+                continue
+            _excluir_enlace(copia, dep)
     return copia
+
+
+def _excluir_enlace(copia, dep):
+    """Keeps a borrowed dependency link out of git.
+
+    `.gitignore` rules like `node_modules/` only match directories and git
+    sees a symlink as a file, so the link would show up untracked, could end
+    up in a task commit and would make the copy look dirty on the next run.
+    A slash-less `/<dep>` line in the shared info/exclude matches the link
+    (and the user's real folder, already ignored there).
+    """
+    if run_git(copia, "check-ignore", "-q", dep)[0] == 0:
+        return
+    rc, comun, _ = run_git(copia, "rev-parse", "--git-common-dir")
+    if rc != 0:
+        return
+    comun = comun.strip()
+    if not os.path.isabs(comun):
+        comun = os.path.join(copia, comun)
+    exclude = os.path.join(comun, "info", "exclude")
+    os.makedirs(os.path.dirname(exclude), exist_ok=True)
+    try:
+        with open(exclude, encoding="utf-8") as f:
+            actual = f.read()
+    except OSError:
+        actual = ""
+    linea = "/" + dep
+    if linea not in actual.splitlines():
+        with open(exclude, "a", encoding="utf-8") as f:
+            f.write(("" if not actual or actual.endswith("\n") else "\n")
+                    + f"# dedalo: dependency borrowed by the working copy\n{linea}\n")
 
 
 def _destino_integracion(cfg):
@@ -2997,10 +3028,10 @@ def main(argv=None):
             proyecto = copia
         else:
             print("[dedalo] ⚠ no se pudo preparar la copia de trabajo propia "
-                  f"({COPIA}); el loop trabaja en tu carpeta")
+                  f"({rutas.dir_copia(original)}); el loop trabaja en tu carpeta")
     cfg = Config(args, proyecto=proyecto)
     if proyecto:
-        logx(cfg.log, f"COPIA DE TRABAJO: el loop trabaja en {COPIA}; tu carpeta queda libre")
+        logx(cfg.log, f"COPIA DE TRABAJO: el loop trabaja en {proyecto}; tu carpeta queda libre")
     if cfg.nombre:
         # Single-run guard: an exclusive lock held for the whole run. A second
         # engine for the same project (another GUI click, an MCP call or a
