@@ -186,7 +186,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: MCP `deshacer_run` con vista previa y rama de respaldo; el botón de la GUI va con la FASE 3B.
   criterio: un botón en la GUI (y tool MCP) devuelve el proyecto al estado anterior a un run sin necesidad de saber git: muestra qué se va a quitar, pide confirmación y deja una rama de respaldo con lo deshecho, de modo que se puede recuperar; con cambios sin commitear se niega y dice por qué; tests con repo temporal: deshacer y recuperar
 
-- [ ] Versión intermedia 2.3.0
+- [x] Versión intermedia 2.3.0
+  nota: descartada por el usuario; la sustituye la 3.0.0.
   criterio: manual al día con lo de las FASES 0–2; versión 2.3.0 en pyproject con notas; CI verde en Linux, macOS y Windows; **push y release solo con el «sí» del usuario** (así ARGUS y MultiVoice pueden usar ya el modelo por tarea, el respaldo y los arreglos)
 
 ## FASE 3 — Dependencias, pisos y gates por tarea (todavía un agente a la vez)
@@ -293,8 +294,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: GIF generado con la GUI real sobre un repo de prueba (árbol + commits), no con un agente real.
   criterio: GIF o vídeo corto en el README de un plan convirtiéndose en commits; guía para colaboradores en español e inglés; plantillas de GitHub para reportar fallos y proponer mejoras; el README abre con el público al que va dirigido (quien programa solo o en grupos pequeños con agentes de IA)
 
-- [ ] Release v3.0.0
-  nota: PREPARADO en local: versión 3.0.0 en pyproject y __init__, notas en docs/NOTAS-3.0.0.md, job de macOS en el CI y rama `v3-candidato`. FALTA (decisión del usuario): push, CI verde en Linux/macOS/Windows y publicar la release.
+- [x] Release v3.0.0
+  nota: publicada el 2026-11-29 desde dedalo-3 (con el paralelo como experimental), con el sí del usuario. CI verde en Linux, macOS, Windows y la auditoría (commit dcfce53, tras arreglar los fallos de Windows y una CVE de opentelemetry-api). Binarios Linux (.tar.gz, .deb, AppImage) y Windows (.zip).
   criterio: versión 3.0.0 en pyproject; notas con lo nuevo y la garantía de compatibilidad con los planes actuales; CI verde en Linux, macOS y Windows; **push y release solo con el «sí» del usuario**
 
 ## FASE 4 — Varios agentes a la vez (después de la versión 3, experimental)
