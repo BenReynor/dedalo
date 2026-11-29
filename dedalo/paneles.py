@@ -10,7 +10,7 @@ import re
 import subprocess
 
 from PySide6.QtCore import QPropertyAnimation, Qt, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QSyntaxHighlighter, QTextCharFormat
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSpinBox,
     QSplitter,
     QTabWidget,
     QTreeWidget,
@@ -50,6 +51,19 @@ from .paneles_webhooks import PanelWebhooks
 from .proceso import PanelTarea, Trabajo
 from .selector_modelo import SelectorModelo
 
+
+class ColoresCarril(QSyntaxHighlighter):
+    """Logs: one colour per lane for the lines tagged «[carril N]»."""
+
+    COLORES = ("#60a5fa", "#f472b6", "#34d399", "#fbbf24", "#a78bfa", "#f87171",
+               "#22d3ee", "#a3e635")
+
+    def highlightBlock(self, texto):  # noqa: N802 - Qt API
+        m = re.search(r"\[carril (\d+)\]", texto)
+        if m:
+            formato = QTextCharFormat()
+            formato.setForeground(QColor(self.COLORES[(int(m.group(1)) - 1) % len(self.COLORES)]))
+            self.setFormat(0, len(texto), formato)
 
 def lista_hosts(texto):
     """Allowed hosts typed in the GUI, or None (= the default registries)."""
@@ -1309,6 +1323,20 @@ class PanelEjecucion(QWidget):
         g.addWidget(QLabel(t("Isolated network:")), 18, 0)
         g.addWidget(self.txt_red_permitida, 18, 1)
 
+        self.spin_agentes = QSpinBox()
+        self.spin_agentes.setRange(1, 8)
+        self.spin_agentes.setValue(1)
+        self.spin_agentes.setToolTip(t(
+            "Experimental: ready tasks run at once, each in its own copy. 1 = in a row "
+            "(as always). Plans without depende: always run in a row."))
+        g.addWidget(QLabel(t("Agents at once (experimental):")), 19, 0)
+        g.addWidget(self.spin_agentes, 19, 1)
+        self.cmb_compilacion = QComboBox()
+        self.cmb_compilacion.addItem(t("shared build dir"), "compartida")
+        self.cmb_compilacion.addItem(t("build dir per lane"), "propia")
+        g.addWidget(QLabel(t("Builds:")), 20, 0)
+        g.addWidget(self.cmb_compilacion, 20, 1)
+
 
         v.addWidget(grupo)
 
@@ -1511,6 +1539,8 @@ class PanelEjecucion(QWidget):
             "dual": self.chk_dual.isChecked(),
             "revision_manual": self.chk_revision_manual.isChecked(),
             "aislar": self.chk_aislar.isChecked(),
+            "max_agentes": self.spin_agentes.value(),
+            "compilacion": self.cmb_compilacion.currentData() or "compartida",
             "red_permitida": lista_hosts(self.txt_red_permitida.text()),
             "costo_max": _numero(self.txt_costo_max.text(),
                                  cfg.LAUNCH_DEFECTO["costo_max"], float),
@@ -1541,6 +1571,12 @@ class PanelEjecucion(QWidget):
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
         self.chk_aislar.setChecked(bool(c.get("aislar")))
+        try:
+            self.spin_agentes.setValue(max(1, min(8, int(c.get("max_agentes") or 1))))
+        except (TypeError, ValueError):
+            self.spin_agentes.setValue(1)
+        i = self.cmb_compilacion.findData(c.get("compilacion") or "compartida")
+        self.cmb_compilacion.setCurrentIndex(max(0, i))
         red = c.get("red_permitida")
         self.txt_red_permitida.setText(", ".join(red) if isinstance(red, list) else "")
         self.txt_costo_max.setText(
@@ -1837,6 +1873,7 @@ class PanelLogs(QWidget):
         """Creates a container with header + log widget."""
         container = QWidget()
         container.log_widget = PanelTarea()
+        container.log_widget._colores_carril = ColoresCarril(container.log_widget.document())
         _fuente_monospace(container.log_widget)
         container.log_widget.setLineWrapMode(QPlainTextEdit.NoWrap)
 

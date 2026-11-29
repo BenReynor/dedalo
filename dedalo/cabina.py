@@ -595,6 +595,10 @@ class CabinaLoop(QFrame):
         self.lbl_reloj = _Etiqueta(rol="cabina_tenue")
         fila.addWidget(self.lbl_estado)
         fila.addWidget(self.lbl_reloj)
+        # Parallel mode (experimental): «N lanes active», hidden in a row.
+        self.lbl_carriles = _Etiqueta(rol="cabina_tenue")
+        self.lbl_carriles.setVisible(False)
+        fila.addWidget(self.lbl_carriles)
         fila.addStretch(1)
         for b in botones:
             fila.addWidget(b)

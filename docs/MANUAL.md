@@ -184,6 +184,7 @@ level; a task waiting for a blocked one is logged as waiting. Without
 | `revisor:` / `modelo_revisor:` | Reviewer for this task. | the project's reviewer | `revisor: claude` |
 | `gate:` | Run only these checks (the judge always runs). | all checks | `gate: rust, i18n` |
 | `gate+:` | Extra command after the checks. | none | `gate+: npm run e2e` |
+| `zona:` | Area of the repo the task works in (parallel mode): tasks of one zone never run at once; files outside it are flagged. | none | `zona: src/api` |
 
 | In a phase header (`## …`) | Meaning | Example |
 |---|---|---|
@@ -234,6 +235,7 @@ csharp, cpp, dart, php, ruby, swift, shell, generic and the optional **e2e**
   fallback chain it goes on with the next agent at once.
 - **Costs**: an estimate (attempts × cost per iteration) unless the CLI
   reports tokens; set a budget before leaving it unattended.
+- **Parallel agents** (⚠ experimental; Run → «Agents at once», `max_agentes`): ready tasks of a graph plan run at once, each in its own copy. Logs colour each lane, the cockpit shows «N lanes active», the task list adds floor, depends-on and lane. `zona: src/api` keeps tasks of one zone apart and flags files outside it in the change log (`registro_cambios`).
 - **Isolated mode** (`aislar`, Run panel «Isolate agents and gate»): agents and gate run in a sandbox (bubblewrap on Linux, Podman/Docker with an image) that only sees the repo copy, with the network closed except the model provider and package registries. See [SEGURIDAD.md](SEGURIDAD.md).
 - **Your folder stays free** (`trabajo_aislado`, on for new projects): the loop works in its own copy in `~/.cache/dedalo/copias/` (a git worktree, outside your repo so linters and test runners in your folder never see it, that borrows `node_modules`, `.venv` and `target` from your folder), so you can open, test and edit your folder while it runs. At the end it integrates into your work branch; if your folder has uncommitted changes it leaves the work on `dedalo/<run>` for `integrar_run`.
 - **Undo a run**: `deshacer_run` (MCP) previews and then moves the branch back,

@@ -311,10 +311,14 @@ claves, con sus valores por defecto, está en el [manual](docs/MANUAL.es.md#4-c�
   sigue; si sigue agotada, las esperas crecen. `estado_loop` dice hasta cuándo.
 - **Revisión cruzada** (`revision_cruzada`): el revisor es de otra empresa que
   el agente que hizo la tarea (claude ↔ codex).
-- **Agentes en paralelo y `zona:`** están previstos para después de la 3.0
-  (experimental): varias tareas listas a la vez, cada una en su copia, con el
-  límite de la memoria de tu equipo y de la cuota del proveedor, que comparten
-  todos los carriles. Hoy las tareas corren de una en una.
+- **Agentes en paralelo** (⚠ **experimental**, `max_agentes` de 2 a 8; por
+  defecto 1 = en fila): las tareas listas de un plan con grafo corren a la vez,
+  cada una en su copia (carril) con su ranura, sus puertos y, si quieres, su
+  carpeta de compilación; el coordinador las integra de una en una, rehace la
+  tarea que choca (dos veces y luego `[B]`) y no junta tareas de la misma
+  `zona:`. Límites: la memoria de tu equipo (Dédalo avisa y sugiere cuántos) y
+  la cuota del proveedor, que comparten todos los carriles. Los planes sin
+  `depende` corren siempre en fila.
 
 ### Costes y presupuesto
 

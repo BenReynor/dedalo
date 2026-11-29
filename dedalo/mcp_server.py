@@ -283,12 +283,8 @@ def _en_curso(ruta, corriendo):
     run = _ultimo_run(ruta)
     if not corriendo or not run:
         return []
-    todas = list(re.finditer(r"== Iteración (\d+): (.*?) \(rama ([^)]*)\)", run))
-    m = todas[-1] if todas else None
-    if not m or re.search(r"== DEDALO FINALIZADO|ABORTADO:", run[m.end():]):
-        return []
-    return [{"carril": 1, "iteracion": int(m.group(1)), "tarea": m.group(2),
-             "rama": m.group(3)}]
+    from .carriles import en_curso_del_log
+    return en_curso_del_log(run)
 
 
 def _espera_y_pausa(ruta, corriendo):
@@ -1028,6 +1024,20 @@ def tareas_en_curso(nombre: str) -> str:
                        "tareas": _en_curso(ruta, corriendo)}, ensure_ascii=False, indent=2)
 
 
+def registro_cambios(nombre: str, ultimos: int = 10) -> str:
+    """Change report of the latest integrated tasks (parallel mode): files with
+    +/- lines, what each task did and files outside its `zona:`."""
+    ruta = rutas.estado(_ruta_de(nombre), "registro_cambios.jsonl")
+    lineas = (_leer_texto(ruta) or "").splitlines()
+    datos = []
+    for linea in lineas[-max(1, min(ultimos, 100)):]:
+        try:
+            datos.append(json.loads(linea))
+        except ValueError:
+            continue
+    return json.dumps({"cambios": datos}, ensure_ascii=False, indent=2)
+
+
 def continuar_fase(nombre: str) -> str:
     """Goes on after a phase pause: relaunches the loop with the same settings.
 
@@ -1177,7 +1187,9 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            propuestas_con_aprobacion: bool | None = None,
                            revision_manual: bool | None = None,
                            red_agente: bool | None = None,
-                           aislar: bool | None = None) -> str:
+                           aislar: bool | None = None,
+                           max_agentes: int | None = None,
+                           compilacion: str | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -1223,6 +1235,16 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
             cambios["revision_manual"] = True
         else:
             errores.append("revision_manual: solo se puede activar por MCP; apagarla es desde la GUI")
+    if max_agentes is not None:
+        if not isinstance(max_agentes, int) or not 1 <= max_agentes <= 8:
+            errores.append("max_agentes: entero de 1 (en fila) a 8 (experimental)")
+        else:
+            cambios["max_agentes"] = max_agentes
+    if compilacion is not None:
+        if compilacion not in ("compartida", "propia"):
+            errores.append("compilacion: compartida | propia")
+        else:
+            cambios["compilacion"] = compilacion
     if aislar is not None:
         if aislar:
             cambios["aislar"] = True
@@ -1375,6 +1397,7 @@ def _registrar(server):
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                pista_tarea, deshacer_run, validar_plan, resumen_proyecto, grafo,
                tareas_en_curso, continuar_fase, ensayo, tareas_propuestas,
+               registro_cambios,
                instalar_skills,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,

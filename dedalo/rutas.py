@@ -48,6 +48,11 @@ def carpeta_real(proyecto):
     original = os.environ.get("DEDALO_CARPETA_USUARIO", "")
     if copia and original and os.path.realpath(proyecto) == os.path.realpath(copia):
         return original
+    # Lane copies of the parallel mode (carriles) share the user's .dedalo too.
+    carriles = os.environ.get("DEDALO_CARRILES", "")
+    if carriles and original and os.path.realpath(proyecto).startswith(
+            os.path.realpath(carriles) + os.sep):
+        return original
     return proyecto
 
 

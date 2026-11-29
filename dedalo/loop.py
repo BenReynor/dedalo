@@ -332,6 +332,12 @@ class Config:
         red = env.get("AISLAR_RED")
         self.aislar_red = None if red is None else [h for h in red.split(",") if h.strip()]
         self.aislamiento = None
+        # Several agents at once (experimental): 1 = tasks in a row, as always.
+        try:
+            self.max_agentes = max(1, int(env.get("MAX_AGENTES", "1") or 1))
+        except ValueError:
+            self.max_agentes = 1
+        self.compilacion = env.get("COMPILACION_CARRILES", "compartida")
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.capturas_cmd = env.get("CAPTURAS_CMD", "")
         self.revision_cruzada = env.get("REVISION_CRUZADA", "0") == "1"
@@ -1517,6 +1523,310 @@ def _resumen_bloqueadas(cfg):
     return lineas + extra
 
 
+COMPARTIDOS_CARRIL = ("plan.md", "lecciones.md", "CONTEXTO.md", "mapeo.txt")
+REHACER_CONFLICTO = 2
+
+
+def _claves_en_carril(lane, tarea):
+    """Per-task agent/model/reviewer/gate for a lane (same rules as in a row)."""
+    claves = claves_tarea(lane.plan_md, tarea)
+    if claves:
+        lane.agente_tarea, lane.modelo_tarea = agente_para(
+            claves, (lane.agente_tarea, lane.modelo_tarea), pesos_del_proyecto(lane.environ))
+        if claves.get("revisor") and claves["revisor"] != "auto":
+            lane.revisor, lane.modelo_revisor = claves["revisor"], ""
+        if claves.get("modelo_revisor"):
+            lane.modelo_revisor = claves["modelo_revisor"]
+    if lane.revision_cruzada and lane.revisor and not (claves.get("revisor")
+                                                       or claves.get("modelo_revisor")):
+        revisor, _nota = loop_agentes.revisor_cruzado(
+            lane, lane.agente_tarea, lane.modelo_tarea, lane.revisor, lane.modelo_revisor)
+        if revisor != lane.revisor:
+            lane.revisor, lane.modelo_revisor = revisor, ""
+    lane.gate_sel, lane.gate_extra = gate_de_tarea(lane.plan_md, tarea, claves)
+    lane.gate_parcial = bool(lane.gate_sel or lane.gate_extra)
+
+
+def _correr_carril(lane, st, terminadas, tarea):
+    """Thread body of a lane: the same executor as in a row, on its copy."""
+    rc = None
+    try:
+        rc = ejecutar_tarea(lane, st)
+    except Exception as e:  # noqa: BLE001 - a lane must always report back
+        logx(lane.log, f"CARRIL: error en «{tarea}»: {type(e).__name__}: {e}")
+        st.hecho = 0
+    finally:
+        try:
+            snapshot(lane.proyecto, st.after)
+        except OSError:
+            pass
+        terminadas.put((tarea, rc))
+
+
+def _tareas_nuevas_del_carril(cfg, plan_carril_antes, lane):
+    """Tasks the agent added to its copy of plan.md go to the coordinator's
+    queue (only the coordinator writes plan.md)."""
+    previas = {t for t, _i, _f in _bloques_pendientes(plan_carril_antes)}
+    texto = _leer(lane.plan_md)
+    lineas = texto.split("\n")
+    nuevas = ["\n".join(lineas[i:f]) for t, i, f in _bloques_pendientes(texto) if t not in previas]
+    if nuevas:
+        cola = rutas.estado(cfg.proyecto, TAREAS_NUEVAS)
+        os.makedirs(os.path.dirname(cola), exist_ok=True)
+        with open(cola, "a", encoding="utf-8") as f:
+            f.write("\n".join(nuevas) + "\n")
+    return len(nuevas)
+
+
+def _registrar_cambios(cfg, informe):
+    ruta = rutas.estado(cfg.proyecto, "registro_cambios.jsonl")
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "a", encoding="utf-8") as f:
+        f.write(json.dumps({**informe, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")},
+                           ensure_ascii=False) + "\n")
+
+
+def _bloquear_carril(cfg, lane, d, tarea, motivo_txt):
+    fecha_run = d["rama_run"].split("/")[1]
+    conservada = _conservar_bloqueada(lane, fecha_run, d["iteracion"], tarea)
+    _marcar(cfg, "B", tarea)
+    _notificar(cfg, "bloqueada", tarea=tarea)
+    logx(cfg.log, f"tarea BLOQUEADA [carril {d['slot']}]: {tarea}"
+                  + (f" (trabajo en {conservada})" if conservada else ""))
+    _incidencia(cfg, "bloqueada", motivo_txt, tarea=tarea, iteracion=d["iteracion"],
+                rama=d["rama_tarea"])
+    registrar_leccion(cfg.lecciones, f"Tarea bloqueada: {tarea}",
+                      "No se completó en su carril.", motivo_txt,
+                      "Reformular la tarea, dividirla o revisar el criterio.")
+
+
+def _integrar_carril(cfg, d, tarea, estado):
+    """Coordinator side of a finished lane: commit in its copy, integrate in
+    the run branch (queue), mark plan.md, lessons, map and change report.
+    Returns "hecha", "bloqueada", "rehacer" or "esperar" (it overlaps files
+    another lane in progress is changing)."""
+    from . import carriles
+    lane, st, rama_run, rama_tarea = d["lane"], d["st"], d["rama_run"], d["rama_tarea"]
+    if st.hecho != 1:
+        motivo = (lane.ultimo_motivo or {}).get("motivo") or "no pasó el gate o el revisor"
+        _bloquear_carril(cfg, lane, d, tarea, str(motivo))
+        return "bloqueada"
+    if not d.get("commiteada"):
+        _tareas_nuevas_del_carril(cfg, d["plan_antes"], lane)
+        nuevos, _b = cambios_entre(st.before, st.after)
+        nuevos = [n for n in nuevos if os.path.basename(n) not in COMPARTIDOS_CARRIL
+                  and not n.startswith(".dedalo/")]
+        if nuevos and commit_tarea(lane.proyecto, nuevos, "dedalo: " + tarea[:40], tarea) != 0:
+            _bloquear_carril(cfg, lane, d, tarea, "el commit falló en el carril: "
+                             + (loop_git.ULTIMO_ERROR["git"] or "sin detalle"))
+            return "bloqueada"
+        d["commiteada"] = True
+    mios = carriles.archivos_cambiados(lane.proyecto, rama_run)
+    otros = {t: carriles.archivos_cambiados(x["copia"], rama_run)
+             for t, x in estado["en_curso"].items()}
+    solape = carriles.solapes(mios, otros)
+    if solape:
+        for otra, archivos in solape.items():
+            logx(cfg.log, f"SOLAPE: «{tarea}» toca archivos que está cambiando «{otra}»: "
+                          f"{', '.join(archivos[:6])}; se integra cuando «{otra}» termine")
+        d["espera_a"] = set(solape)
+        return "esperar"
+    zona = carriles.zona_de(_leer(cfg.plan_md), tarea)
+    informe = carriles.informe(cfg.proyecto, rama_run, rama_tarea, tarea, zona)
+    if run_git(cfg.proyecto, "merge", "-q", "--no-ff", rama_tarea,
+               "-m", f"dedalo: integrar {tarea[:60]}")[0] != 0:
+        run_git(cfg.proyecto, "merge", "--abort")
+        veces = estado["rehechas"].get(tarea, 0) + 1
+        estado["rehechas"][tarea] = veces
+        if veces <= REHACER_CONFLICTO:
+            estado["contexto"][tarea] = ("Tu intento anterior chocó al integrarse con el "
+                                         "trabajo de otra tarea. Lo que hiciste: "
+                                         + informe["explicacion"][:600] + ". Rehazlo sobre "
+                                         "el código actual. ")
+            logx(cfg.log, f"CONFLICTO al integrar «{tarea}»: se rehace sobre la rama "
+                          f"actualizada ({veces}/{REHACER_CONFLICTO})")
+            return "rehacer"
+        _marcar(cfg, "B", tarea)
+        logx(cfg.log, f"tarea BLOQUEADA: «{tarea}» chocó {veces} veces al integrarse")
+        _incidencia(cfg, "conflicto", "conflicto de integración repetido", tarea=tarea,
+                    iteracion=d["iteracion"], rama=rama_tarea)
+        registrar_leccion(cfg.lecciones, f"Conflicto repetido: {tarea}",
+                          f"Chocó {veces} veces al integrarse con otras tareas.",
+                          "Toca los mismos archivos que tareas que corren a la vez.",
+                          "Dale una `zona:` o una dependencia con la otra tarea.")
+        return "bloqueada"
+    logx(cfg.log, f"integrada [carril {d['slot']}] {rama_tarea} -> {rama_run}")
+    if informe["fuera_de_zona"]:
+        logx(cfg.log, f"FUERA DE ZONA «{zona}» en «{tarea}»: "
+                      + ", ".join(informe["fuera_de_zona"][:8]))
+    _registrar_cambios(cfg, informe)
+    _mapear(cfg)
+    _marcar(cfg, "x", tarea)
+    if st.fallos_gate:
+        registrar_leccion(cfg.lecciones, f"Corregida en reintento: {tarea}",
+                          "; ".join(st.fallos_gate)[:300], "el gate falló en un intento",
+                          "Correr el gate antes de terminar.")
+    return "hecha"
+
+
+def _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate):
+    """Experimental: up to cfg.max_agentes ready tasks at once, each in its
+    own copy (carril) and thread; the coordinator integrates one by one.
+    Returns None when done, or the exit code that stopped the run."""
+    import copy
+    import queue
+    import threading
+
+    from . import carriles
+    fecha_run = rama_run.split("/")[1]
+    original = rutas.carpeta_real(cfg.proyecto)
+    base = carriles.dir_carriles(original, fecha_run)
+    os.environ["DEDALO_CARRILES"] = os.path.dirname(base)
+    os.environ.setdefault("DEDALO_CARPETA_USUARIO", original)
+    aviso, sugeridos = carriles.aviso_memoria(cfg.max_agentes, carriles.memoria_libre_mb())
+    if aviso:
+        logx(cfg.log, f"AVISO DE MEMORIA: {aviso} (sigue con {cfg.max_agentes})")
+        mensaje(cfg, f"[dedalo] ⚠ memoria: {aviso}")
+    logx(cfg.log, f"MODO PARALELO (experimental): hasta {cfg.max_agentes} carriles")
+    rel_plan = os.path.relpath(cfg.plan_md, cfg.proyecto)
+    terminadas = queue.Queue()
+    estado = {"en_curso": {}, "rehechas": {}, "contexto": {}, "esperan": {}}
+    libres = list(range(1, cfg.max_agentes + 1))
+    iteracion, costo_total, rc_abortar = 0, "0.00", None
+    while True:
+        puede = (rc_abortar is None and not hora_limite(cfg.hasta)
+                 and not (cfg.max_costo > 0 and float(costo_total) >= cfg.max_costo))
+        if puede and libres and iteracion < cfg.max_iter:
+            checkout(cfg.proyecto, rama_run)
+            if incorporar_tareas_nuevas(cfg):
+                _commit_memoria(cfg, "tareas añadidas", iteracion)
+            ocupadas = set(estado["en_curso"]) | set(estado["esperan"])
+            for tarea in carriles.listas(_leer(cfg.plan_md), ocupadas, len(libres)):
+                if iteracion >= cfg.max_iter:
+                    break
+                iteracion += 1
+                slot = libres.pop(0)
+                rama_tarea = f"dedalo/tareas/{fecha_run}/t{iteracion}"
+                try:
+                    copia = carriles.crear_copia(cfg.proyecto, base, f"t{iteracion}",
+                                                 rama_tarea, rama_run)
+                except OSError as e:
+                    logx(cfg.log, f"CARRIL: no se pudo crear la copia: {e}")
+                    libres.append(slot)
+                    rc_abortar = 1
+                    break
+                for dep in DEPENDENCIAS:
+                    origen, destino = os.path.join(original, dep), os.path.join(copia, dep)
+                    if os.path.isdir(origen) and not os.path.lexists(destino):
+                        try:
+                            os.symlink(origen, destino, target_is_directory=True)
+                            _excluir_enlace(copia, dep)
+                        except OSError:
+                            pass
+                lane = copy.copy(cfg)
+                lane.proyecto = copia
+                lane.plan_md = os.path.join(copia, rel_plan)
+                lane.environ = carriles.entorno_carril(cfg.environ, slot, copia,
+                                                       cfg.compilacion, original)
+                lane.vivo = estado_loop.NULO
+                lane.rama_tarea, lane.tarea_actual = rama_tarea, tarea
+                lane.ultimo_motivo, lane.verificar_al_reanudar = None, False
+                if hasattr(cfg, "_por_defecto"):
+                    (lane.agente_tarea, lane.modelo_tarea, lane.revisor,
+                     lane.modelo_revisor) = cfg._por_defecto
+                _claves_en_carril(lane, tarea)
+                criterio = criterio_tarea(cfg.plan_md, tarea) or ""
+                lane.criterio_actual = criterio
+                lane.ultimo_riesgo = ""
+                otros = {estado["en_curso"][t]["iteracion"]: carriles.archivos_cambiados(
+                    x["copia"], rama_run) for t, x in estado["en_curso"].items()}
+                ocupados = sorted({r for v in otros.values() for r in v})
+                zonas = sorted({carriles.zona_de(_leer(cfg.plan_md), t)
+                                for t in estado["en_curso"]} - {""})
+                lane.contexto_carriles = (
+                    "OTRAS TAREAS EN CURSO a la vez (comprueba que este diff NO toca sus "
+                    "archivos ni sus zonas; si los toca, RECHAZA y pide justificarlo o "
+                    "deshacerlo):\n" + "\n".join(f"- {r}" for r in ocupados[:60])
+                    + (f"\nZonas ocupadas: {', '.join(zonas)}" if zonas else "") + "\n\n"
+                    if ocupados or zonas else "")
+                os.makedirs(os.path.join(copia, ".dedalo"), exist_ok=True)
+                lane.mapa = os.path.join(copia, ".dedalo", "mapeo_carril.txt")
+                with open(lane.mapa, "w", encoding="utf-8") as f:
+                    f.write(carriles.mapa_en_obras(
+                        _leer(cfg.mapa), {f"t{k}": v for k, v in otros.items() if v}))
+                logx(cfg.log, f"== Iteración {iteracion}: {tarea} (rama {rama_tarea}) "
+                              f"[carril {slot}]" + (f" | criterio: {criterio}" if criterio else ""))
+                before, after, out = cfg.tmp("before"), cfg.tmp("after"), cfg.tmp("out")
+                snapshot(copia, before)
+                pre = estado["contexto"].pop(tarea, "")
+                pista = tomar_pista(cfg.proyecto, tarea)
+                if pista:
+                    pre += f"PISTA DEL USUARIO (tenla en cuenta antes que nada): {pista} "
+                st = EstadoTarea(
+                    after=after, before=before, checks_gate=[], costo_iter="0.00",
+                    criterio=criterio, detalle_gate="", dir_gate=dir_gate, fallos_agente=0,
+                    fallos_gate=[], gate_out=None, gate_salida="", hecho=0,
+                    ignoradas_antes=loop_git.ignoradas_presentes(copia), iteracion=iteracion,
+                    out=out, pre=pre, rama_run=rama_run, rama_tarea=rama_tarea,
+                    resultado_revision="no_ejecutado", tarea=tarea, usa_codex=usa_codex,
+                    verificacion_restaurada=False)
+                estado["en_curso"][tarea] = {
+                    "slot": slot, "copia": copia, "lane": lane, "st": st,
+                    "iteracion": iteracion, "rama_run": rama_run, "rama_tarea": rama_tarea,
+                    "plan_antes": _leer(lane.plan_md)}
+                threading.Thread(target=_correr_carril, args=(lane, st, terminadas, tarea),
+                                 daemon=True).start()
+            if estado["en_curso"]:
+                logx(cfg.log, f"CARRILES ACTIVOS: {len(estado['en_curso'])}")
+        if not estado["en_curso"] and not estado["esperan"]:
+            break
+        if not estado["en_curso"]:
+            # Only waiting ones left (their blockers finished): integrate them.
+            listos = list(estado["esperan"])
+        else:
+            tarea, rc_lane = terminadas.get()
+            d = estado["en_curso"].pop(tarea)
+            libres.append(d["slot"])
+            libres.sort()
+            costo_total = suma_coste(costo_total, d["st"].costo_iter)
+            if rc_lane is not None and rc_abortar is None:
+                rc_abortar = rc_lane
+                logx(cfg.log, f"CARRIL [{d['slot']}] paró el run (rc={rc_lane}): no se lanzan "
+                              "más tareas; las que corren terminan")
+            if rc_lane is not None:
+                if d["st"].hecho != 1:
+                    _bloquear_carril(cfg, d["lane"], d, tarea, f"el carril paró (rc={rc_lane})")
+                carriles.borrar_copia(cfg.proyecto, d["copia"])
+                borrar_rama(cfg.proyecto, d["rama_tarea"], fuerza=True)
+                _commit_memoria(cfg, tarea, d["iteracion"])
+                continue
+            estado["esperan"][tarea] = d
+            listos = [t for t, x in estado["esperan"].items()
+                      if not (x.get("espera_a", set()) & set(estado["en_curso"]))]
+        checkout(cfg.proyecto, rama_run)
+        for tarea in listos:
+            d = estado["esperan"].pop(tarea)
+            d.pop("espera_a", None)
+            resultado = _integrar_carril(cfg, d, tarea, estado)
+            if resultado == "esperar":
+                estado["esperan"][tarea] = d
+                continue
+            carriles.borrar_copia(cfg.proyecto, d["copia"])
+            borrar_rama(cfg.proyecto, d["rama_tarea"], fuerza=True)  # merged, redone or kept
+            _commit_memoria(cfg, tarea, d["iteracion"])
+            for f in (d["st"].before, d["st"].after, d["st"].out):
+                try:
+                    os.unlink(f)
+                except OSError:
+                    pass
+        if not estado["en_curso"] and estado["esperan"] and all(
+                not (x.get("espera_a", set()) & set(estado["en_curso"]))
+                for x in estado["esperan"].values()):
+            continue
+    logx(cfg.log, f"Costo estimado acumulado (carriles): {costo_total} USD")
+    return rc_abortar
+
+
 def preparar_aislamiento(cfg):
     """Starts the isolated mode when asked (cfg.aislamiento); None to go on,
     or the exit code when it is asked but impossible and the user did not
@@ -1984,7 +2294,7 @@ def ejecutar_tarea(cfg: "Config", st: EstadoTarea) -> int | None:
                         _incidencia(cfg, "revisor_nota", feedback,
                                     tarea=st.tarea, iteracion=st.iteracion,
                                     rama=st.rama_tarea)
-                    forzar = loop_agentes.ULTIMO_RIESGO["nivel"] == "alto"
+                    forzar = getattr(cfg, "ultimo_riesgo", loop_agentes.ULTIMO_RIESGO["nivel"]) == "alto"
                     if forzar:
                         # High risk: a person approves before integrating.
                         logx(cfg.log, "RIESGO ALTO según el revisor: la tarea espera "
@@ -2304,6 +2614,11 @@ def _run(cfg):
     iteracion = 0
     costo_total = "0.00"
     detener_por_plan = False
+    if cfg.max_agentes > 1:
+        rc_par = _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate)
+        if rc_par is not None:
+            return rc_par
+        iteracion = cfg.max_iter  # the lanes did the work: go to the end of the run
     while iteracion < cfg.max_iter:
         if hora_limite(cfg.hasta):
             logx(cfg.log, f"Hora límite ({cfg.hasta}) alcanzada.")

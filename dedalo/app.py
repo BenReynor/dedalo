@@ -46,6 +46,7 @@ from . import modo_juego as logros
 from .aislamiento import motivo_sin_aislamiento, run_aislado
 from .ajustes import PanelAjustes
 from .carga import PantallaCarga, precalentar_agentes
+from .carriles import carriles_del_log
 from .gate import argv_gate
 from .i18n import idioma, set_idioma, t
 from .i18n import idioma as _idioma_ui
@@ -263,6 +264,9 @@ class Ventana(QMainWindow):
             vista["e"] = {"fase": fase_actual(rutas.log(p[1]))}
         self.pan_ejec.cabina.actualizar(vista)
         self.lbl_aislado.setVisible(bool(vista["corriendo"]) and run_aislado(rutas.log(p[1])))
+        carriles_activos = len(carriles_del_log(rutas.log(p[1]))) if vista["corriendo"] else 0
+        self.pan_ejec.cabina.lbl_carriles.setVisible(carriles_activos > 1)
+        self.pan_ejec.cabina.lbl_carriles.setText(t("{n} lanes active", n=carriles_activos))
         self.pan_ejec.sincronizar_botones()
         self.pill_loop.set_vista(vista)
         self.pan_plan.marcar_en_curso(

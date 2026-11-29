@@ -731,6 +731,7 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok="", capturas=()):
               f"Tarea: {tarea}\n\n{vdiff}\n\n"
               f"{_bloque_gate_ok(gate_ok)}"
               f"{_bloque_capturas(capturas)}"
+              f"{getattr(cfg, 'contexto_carriles', '')}"
               "Evalúa SOLO: (1) la tarea satisface su criterio, (2) no rompe "
               "nada obvio del proyecto,\n(3) sin secretos, (4) sin scope creep "
               "(cambios ajenos a la tarea).\n"
@@ -770,6 +771,7 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok="", capturas=()):
             veredicto = linea
             break
     ULTIMO_RIESGO["nivel"] = riesgo_revisor(texto)
+    cfg.ultimo_riesgo = ULTIMO_RIESGO["nivel"]  # per lane: reviewers may run at once
     if rc == 0 and re.fullmatch(r"VERDICT:\s*PASS", veredicto.strip()):
         notas = notas_revisor(texto)
         return "pass", ("; ".join(notas) if notas else None)

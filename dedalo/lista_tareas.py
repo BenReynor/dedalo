@@ -66,14 +66,18 @@ class ListaTareas(QWidget):
         filtros.addWidget(self.cmb_filtro)
         filtros.addStretch()
         v.addLayout(filtros)
-        self.tabla = QTableWidget(0, 4)
-        self.tabla.setHorizontalHeaderLabels([t("State"), t("Task"), t("Agent"), t("Weight")])
+        self.tabla = QTableWidget(0, 7)
+        self.tabla.setHorizontalHeaderLabels([t("State"), t("Task"), t("Agent"), t("Weight"),
+                                              t("Floor"), t("Depends on"), t("Lane")])
         from PySide6.QtWidgets import QHeaderView
         cabecera = self.tabla.horizontalHeader()
         cabecera.setSectionResizeMode(1, QHeaderView.Stretch)
         self.tabla.setColumnWidth(0, 50)
         self.tabla.setColumnWidth(2, 140)
         self.tabla.setColumnWidth(3, 110)
+        self.tabla.setColumnWidth(4, 50)
+        self.tabla.setColumnWidth(5, 130)
+        self.tabla.setColumnWidth(6, 60)
         self.tabla.verticalHeader().setVisible(False)
         v.addWidget(self.tabla)
         self._timer = QTimer(self)
@@ -103,6 +107,13 @@ class ListaTareas(QWidget):
         filtro = self.cmb_filtro.currentData()
         lineas = texto.splitlines()
         tareas = [x for x in p.tareas if not filtro or x["estado"] == filtro]
+        # Floor and dependencies (graph plans) and the lane working on each task.
+        from . import grafo, rutas
+        from .carriles import carriles_del_log
+        validado = grafo.validar(texto) if grafo.con_dependencias(texto) else None
+        por_linea = {x["linea"]: x for x in (validado or {}).get("tareas", [])}
+        carril_de = {c["tarea"]: c["carril"] for c in carriles_del_log(
+            rutas.log(os.path.dirname(self.ruta)))} if self.ruta else {}
         self.tabla.setRowCount(len(tareas))
         for fila, tarea in enumerate(tareas):
             claves = claves_de(lineas, tarea["linea"] - 1)
@@ -127,6 +138,12 @@ class ListaTareas(QWidget):
                 lambda _i, c=peso, ln=tarea["linea"]: self._guardar(ln, "peso", c.currentData()))
             self.tabla.setCellWidget(fila, 2, agente)
             self.tabla.setCellWidget(fila, 3, peso)
+            nodo = por_linea.get(tarea["linea"])
+            piso = (validado or {}).get("pisos", {}).get(nodo["id"]) if nodo else None
+            self.tabla.setItem(fila, 4, QTableWidgetItem("" if piso is None else str(piso)))
+            self.tabla.setItem(fila, 5, QTableWidgetItem(", ".join(nodo["depende"]) if nodo else ""))
+            carril = carril_de.get(tarea["texto"])
+            self.tabla.setItem(fila, 6, QTableWidgetItem(f"▶ {carril}" if carril else ""))
 
     def _guardar(self, linea, clave, valor):
         if not self.ruta:
