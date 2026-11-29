@@ -295,6 +295,10 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
         env["MAX_AGENTES"] = str(min(agentes, 8))
         if conf.get("compilacion") in ("compartida", "propia"):
             env["COMPILACION_CARRILES"] = conf["compilacion"]
+    if conf.get("modo_pr"):
+        env["MODO_PR"] = "1"
+        if conf.get("pr_base"):
+            env["PR_BASE"] = str(conf["pr_base"])
     if conf.get("grupo_usuario"):
         env["GRUPO_USUARIO"] = str(conf["grupo_usuario"])
         if conf.get("grupo_rama"):

@@ -338,7 +338,8 @@ Para grupos pequeños, no empresas, y opcional. Sin sistema propio de invitacion
   nota: `responsable:`/`issue:`, reserva en main por push (rechazo = otro llegó antes), dependencias hechas en main; campo en la GUI (no por MCP: hace push). Tests con dos clones y una dependencia entre personas.
   criterio: `responsable:` en `plan.md` asigna una tarea a una persona (su usuario de GitHub), y Dédalo salta las de otros; antes de empezar una tarea sin responsable, Dédalo hace `git pull`, se la asigna, hace commit y push: si el push se rechaza es que otro llegó antes, y vuelve a mirar el plan; así todos ven quién hace cada cosa al actualizar, y el rechazo de git evita que dos hagan la misma; opcionalmente, si la tarea enlaza una issue, la asigna también en GitHub con `gh issue edit --add-assignee`; una tarea no se inicia hasta que sus dependencias estén integradas en `main`, las haya hecho quien las haya hecho; sin estas claves todo funciona como antes; tests con dos clones y una dependencia entre personas
 
-- [ ] Modo PR
+- [x] Modo PR
+  nota: `dedalo/modo_pr.py` (push de la rama, `gh pr create`, `gh pr checks`); rojo → feedback y otro intento; agotado → [B] con el PR abierto. Solo desde la GUI (hace push). Tests con un gh falso (verde, rojo y luego verde, agotado, sin CI).
   criterio: opción para que, al terminar una tarea, Dédalo abra un pull request y, si el repo tiene CI, lo espere antes de marcarla hecha; si el CI falla, el motivo vuelve como feedback al siguiente intento; la primera gate sigue corriendo en el PC de quien hizo la tarea; tests con un `gh` falso (CI verde, rojo y agotado el tiempo)
 
 ## Más adelante (ideas, sin criterios todavía)
