@@ -143,3 +143,110 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ---------- who does each task (responsable:) ----------
+
+def _g(repo, *args):
+    p = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
+
+
+def plan_remoto(repo, rama="main", ruta_plan="plan.md"):
+    """plan.md as it is in origin/<rama> after a fetch ("" if unreachable)."""
+    _g(repo, "fetch", "-q", "origin", rama)
+    rc, texto, _ = _g(repo, "show", f"origin/{rama}:{ruta_plan}")
+    return texto if rc == 0 else ""
+
+
+def candidatas(texto_local, texto_remoto, usuario):
+    """Pending titles this person may start, in order: free or already
+    theirs, with every dependency done in main (whoever did it)."""
+    from . import grafo
+    from .plan import claves_de
+    lineas = texto_remoto.split("\n") if texto_remoto else texto_local.split("\n")
+    fuente = texto_remoto or texto_local
+    hechas_main = {t["id"] for t in grafo.validar(fuente)["tareas"] if t["estado"] == "hecha"}
+    v = grafo.validar(texto_local)
+    salida = []
+    remotas = {t["titulo"]: t for t in grafo.validar(fuente)["tareas"]}
+    for t in sorted(v["tareas"], key=lambda x: (v["pisos"].get(x["id"], 0), x["linea"])):
+        if t["estado"] != "pendiente":
+            continue
+        remota = remotas.get(t["titulo"])
+        if remota and remota["estado"] != "pendiente":
+            continue  # done or blocked in main meanwhile
+        claves = claves_de(lineas, remota["linea"] - 1) if remota else {}
+        dueño = claves.get("responsable", "").strip().lstrip("@")
+        if dueño and dueño != usuario:
+            continue
+        if not all(d in hechas_main for d in v["necesita"].get(t["id"], ())):
+            continue
+        salida.append((t["titulo"], bool(dueño)))
+        if not grafo.con_dependencias(texto_local):
+            break  # a plan in a row: only the first pending one
+    return salida
+
+
+def reservar(repo, titulo, usuario, rama="main", ruta_plan="plan.md", gh=None):
+    """Writes `responsable: usuario` under the task in origin/<rama> and pushes.
+
+    True when the push went through (the task is ours); False when it was
+    rejected (someone else pushed first: look at the plan again).
+    """
+    import tempfile
+
+    from .lista_tareas import poner_clave
+    tmp = tempfile.mkdtemp(prefix="dedalo-reserva-")
+    copia = os.path.join(tmp, "w")
+    try:
+        if _g(repo, "worktree", "add", "-q", "--detach", copia, f"origin/{rama}")[0] != 0:
+            return False
+        ruta = os.path.join(copia, ruta_plan)
+        texto = open(ruta, encoding="utf-8").read()
+        lineas = texto.split("\n")
+        linea = next((i + 1 for i, li in enumerate(lineas)
+                      if _TAREA.match(li) and _TAREA.match(li).group(2).strip() == titulo), None)
+        if linea is None:
+            return False
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write(poner_clave(texto, linea, "responsable", usuario))
+        _g(copia, "add", ruta_plan)
+        if _g(copia, "commit", "-q", "-m", f"dedalo: {usuario} toma «{titulo[:60]}»")[0] != 0:
+            return False
+        if _g(copia, "push", "-q", "origin", f"HEAD:{rama}")[0] != 0:
+            return False
+        from .plan import claves_de
+        issue = claves_de(lineas, linea - 1).get("issue", "").lstrip("#").strip()
+        if issue.isdigit():
+            (gh or _gh_asignar)(repo, issue, usuario)
+        return True
+    finally:
+        _g(repo, "worktree", "remove", "--force", copia)
+        _g(repo, "worktree", "prune")
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _gh_asignar(repo, issue, usuario):
+    try:
+        subprocess.run(["gh", "issue", "edit", issue, "--add-assignee", usuario], cwd=repo,
+                       capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def tomar_tarea(repo, texto_local, usuario, rama="main", intentos=5, gh=None):
+    """(title, note) of the task this person takes now, reserving it in main
+    when it had no owner; (None, why) when there is none."""
+    for _ in range(intentos):
+        remoto = plan_remoto(repo, rama)
+        opciones = candidatas(texto_local, remoto, usuario)
+        if not opciones:
+            return None, "no hay tareas libres para ti (o esperan dependencias en main)"
+        titulo, ya_mia = opciones[0]
+        if ya_mia:
+            return titulo, "ya era tuya"
+        if reservar(repo, titulo, usuario, rama, gh=gh):
+            return titulo, "reservada en main"
+    return None, "otros reservaron antes; vuelve a intentarlo"
