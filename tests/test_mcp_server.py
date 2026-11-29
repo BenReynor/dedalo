@@ -471,3 +471,21 @@ def test_esperar_evento_devuelve_el_primero_pedido(proyecto, monkeypatch):
     assert json.loads(m.esperar_evento("p1", ["bloqueo"], timeout=1))["evento"] == "timeout"
     monkeypatch.setattr(m, "_estado_loop", lambda n: {"corriendo": False})
     assert json.loads(m.esperar_evento("p1", timeout=1))["evento"] == "fin"
+
+
+def test_coste_acumulado_suma_runs_y_fases(proyecto):
+    from dedalo.metricas import coste_acumulado
+    (proyecto / "plan.md").write_text("## FASE A\n- [x] t1\n## FASE B | pausa\n- [ ] t2\n",
+                                      encoding="utf-8")
+    (proyecto / "metrics.jsonl").write_text(
+        '{"tarea": "t1", "costo_usd": 0.5, "tokens_in": 10, "tokens_out": 5}\n'
+        '{"tarea": "t1", "costo_usd": 0.25, "tokens_in": 4, "tokens_out": 1}\n'
+        '{"tarea": "t2", "costo_usd": 0, "tokens_in": 0, "tokens_out": 0}\n', encoding="utf-8")
+    (proyecto / "progreso.log").write_text("ESPERANDO CUOTA: se reanuda a las 18:41\n",
+                                           encoding="utf-8")
+    datos = coste_acumulado(str(proyecto), str(proyecto / "plan.md"), str(proyecto / "progreso.log"))
+    assert datos["total"]["costo_usd"] == 0.75 and datos["total"]["llamadas"] == 3
+    assert datos["por_fase"]["FASE A"]["costo_usd"] == 0.75
+    assert datos["por_fase"]["FASE B"]["costo_usd"] == "no disponible"
+    assert datos["reseteo_cuota"] == "18:41"
+    assert "acumulado" in json.loads(m.resumen_metricas("p1"))

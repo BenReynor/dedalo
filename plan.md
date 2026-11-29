@@ -137,7 +137,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: MCP `esperar_evento` hecho; los avisos a escritorio, Telegram y Discord ya existían (notificaciones). Webhook/ntfy genérico queda para la FASE 5B.
   criterio: MCP `esperar_evento(nombre, tipos=[commit, fallo, bloqueo, pausa, cuota, fin], timeout)` que devuelve el primer evento nuevo (sin tener que leer el log); los mismos eventos pueden ir a notificaciones de escritorio y a un webhook/ntfy configurable; tests del MCP con un loop falso que emite eventos (mejora 4)
 
-- [ ] Coste acumulado por proyecto y por fase
+- [x] Coste acumulado por proyecto y por fase
+  nota: en el MCP (`resumen_metricas.acumulado`); en la GUI queda para la FASE 3B.
   criterio: además del coste del run, Dédalo guarda el acumulado por proyecto y por fase (sumando metrics.jsonl de todos los runs) y lo muestra en GUI y MCP; con CLIs de suscripción se marca como estimado y, si el CLI la informa, se muestra la hora de reseteo de la cuota; con tokens reales disponibles se calcula con ellos y, si no los hay, se muestra «no disponible» en vez de un número fijo; tests de la suma entre runs y del caso sin tokens (8, 24)
 
 - [ ] Retirar funciones sin uso

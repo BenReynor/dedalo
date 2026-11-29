@@ -390,3 +390,48 @@ def _vacío() -> dict[str, Any]:
             "duracion_min": 0.0,
         },
     }
+
+
+def coste_acumulado(ruta_proyecto: str, plan_md: str = "", ruta_log: str = "") -> dict[str, Any]:
+    """Cost and tokens of ALL runs of a project, total and per plan phase.
+
+    metrics.jsonl keeps one line per agent call across runs; the run summary
+    only knew the current run. With subscription CLIs (no token counts) the
+    cost is «no disponible» instead of a made-up number. The last quota wait
+    of progreso.log gives the reset time when the CLI reported one.
+    """
+    lineas = _leer_metrics_jsonl(ruta_proyecto)
+    fase_de = {}
+    if plan_md and os.path.isfile(plan_md):
+        fase = ""
+        with open(plan_md, encoding="utf-8", errors="replace") as f:
+            for linea in f:
+                if linea.startswith("## "):
+                    fase = linea[3:].split("|")[0].strip()
+                m = re.match(r"- \[[ xXB]\] (.+)", linea)
+                if m:
+                    fase_de[m.group(1).strip()] = fase
+    total = {"costo_usd": 0.0, "tokens_in": 0, "tokens_out": 0, "llamadas": 0}
+    por_fase: dict[str, dict[str, Any]] = {}
+    for it in lineas:
+        tarea = str(it.get("tarea") or "")
+        fase = fase_de.get(tarea) or next(
+            (f for t, f in fase_de.items() if tarea and t.startswith(tarea[:40])), "") or "(sin fase)"
+        for dest in (total, por_fase.setdefault(fase, {"costo_usd": 0.0, "tokens_in": 0,
+                                                       "tokens_out": 0, "llamadas": 0})):
+            dest["costo_usd"] += float(it.get("costo_usd") or 0)
+            dest["tokens_in"] += int(it.get("tokens_in") or 0)
+            dest["tokens_out"] += int(it.get("tokens_out") or 0)
+            dest["llamadas"] += 1
+    def _forma(d):
+        con_tokens = d["tokens_in"] or d["tokens_out"]
+        return {**d, "costo_usd": round(d["costo_usd"], 4) if con_tokens else "no disponible",
+                "estimado": not con_tokens}
+    reseteo = ""
+    if ruta_log and os.path.isfile(ruta_log):
+        with open(ruta_log, encoding="utf-8", errors="replace") as f:
+            for m in re.finditer(r"ESPERANDO CUOTA: se reanuda a las (\d{1,2}:\d{2})", f.read()):
+                reseteo = m.group(1)
+    return {"total": _forma(total), "por_fase": {k: _forma(v) for k, v in por_fase.items()},
+            "reseteo_cuota": reseteo}
+

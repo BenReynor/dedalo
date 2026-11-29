@@ -380,8 +380,11 @@ def resumen_metricas(nombre: str) -> str:
     from .metricas import parsear_log as _parsear
     ruta = _ruta_de_fichero(nombre, "progreso.log")
     datos = _parsear(ruta)
+    from .metricas import coste_acumulado
+    proyecto = _ruta_de(nombre)
     return json.dumps({
         "resumen": datos.get("resumen", {}),
+        "acumulado": coste_acumulado(proyecto, rutas.proyecto_archivo(proyecto, "plan.md"), ruta),
         "iteraciones": datos.get("iteraciones", [])[-25:],
     }, ensure_ascii=False, indent=2)
 
