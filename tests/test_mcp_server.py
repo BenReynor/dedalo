@@ -345,3 +345,30 @@ def test_instalar_proyecto_resuelve_enlaces(tmp_path, monkeypatch):
 def test_instalar_proyecto_permite_var_www(monkeypatch):
     """Only system subtrees of /var are refused, not /var/www."""
     assert m._ruta_prohibida("/var/www/sitio") == ""
+
+
+def test_añadir_tareas_con_el_loop_parado_va_al_plan(proyecto):
+    datos = json.loads(m.añadir_tareas("p1", "- [ ] nueva\n  criterio: algo"))
+    assert datos["añadidas"] == 1 and datos["en_cola"] is False
+    assert (proyecto / "plan.md").read_text(encoding="utf-8").endswith(
+        "- [ ] nueva\n  criterio: algo\n")
+    assert json.loads(m.añadir_tareas("p1", "- [x] hecha"))["añadidas"] == 0
+
+
+def test_añadir_tareas_con_el_loop_en_marcha_va_a_la_cola(proyecto, monkeypatch):
+    from types import SimpleNamespace
+
+    from dedalo import loop
+    (proyecto / ".dedalo" / "estado").mkdir(parents=True)
+    monkeypatch.setattr(m, "_estado_loop", lambda n: {"corriendo": True})
+    plan_antes = (proyecto / "plan.md").read_text(encoding="utf-8")
+    datos = json.loads(m.añadir_tareas("p1", "- [ ] t nueva\n  criterio: x"))
+    assert datos["en_cola"] is True
+    assert (proyecto / "plan.md").read_text(encoding="utf-8") == plan_antes
+    plan = proyecto / "plan.md"
+    cfg = SimpleNamespace(proyecto=str(proyecto), plan_md=str(plan),
+                          log=str(proyecto / "progreso.log"))
+    assert loop.incorporar_tareas_nuevas(cfg) == 1
+    assert plan.read_text(encoding="utf-8").endswith("- [ ] t nueva\n  criterio: x\n")
+    assert not os.path.exists(rutas.estado(str(proyecto), loop.TAREAS_NUEVAS))
+    assert loop.incorporar_tareas_nuevas(cfg) == 0

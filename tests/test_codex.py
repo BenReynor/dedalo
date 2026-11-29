@@ -126,7 +126,7 @@ def test_reviewer_cannot_pass_when_codex_exits_with_error(tmp_path, codex):
     codex.write_text(codex.read_text() + '\nsys.exit(2)\n')
     cfg = config(tmp_path, codex)
     result, feedback = revisar_diff(cfg, 'codex', 'tarea', 'diff')
-    assert result == 'fail'
+    assert result == 'sin_respuesta'  # never 'pass'
     assert 'rc=2' in feedback
 
 
@@ -323,3 +323,20 @@ def test_complete_codex_loop_with_navigator_reviewer_gate_and_commit(tmp_path, c
     assert result['incompleta'] is False
     assert result['generado_por']['agente'] == 'codex'
     assert result['resumen'] == 'Archivo creado y verificado.'
+
+
+def test_reviewer_notes_do_not_block_and_are_returned(tmp_path, codex):
+    codex.write_text(codex.read_text().replace(
+        "message = 'Todo correcto.\\nVERDICT: PASS'",
+        "message = 'Cumple el criterio.\\nNOTA: una URL de 600 caracteres no se valida\\nVERDICT: PASS'"))
+    cfg = config(tmp_path, codex)
+    result, notes = revisar_diff(cfg, 'codex', 'tarea', 'diff')
+    assert result == 'pass'
+    assert notes == 'una URL de 600 caracteres no se valida'
+
+
+def test_reviewer_prompt_says_unrequested_edge_cases_are_notes(tmp_path, codex):
+    cfg = config(tmp_path, codex)
+    revisar_diff(cfg, 'codex', 'tarea', 'diff')
+    prompt = json.loads((tmp_path / 'invocation.json').read_text())['prompt']
+    assert 'NO es motivo de rechazo' in prompt and 'NOTA:' in prompt

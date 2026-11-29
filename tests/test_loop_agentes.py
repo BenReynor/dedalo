@@ -278,15 +278,26 @@ def test_revisar_diff_fail_devuelve_feedback(tmp_path):
     assert "falta arreglar" in fb
 
 
-def test_revisar_diff_sin_veredicto_como_fail(tmp_path):
-    """Output without VERDICT: the reviewer could not evaluate → FAIL (not
-    sin_auth because there is no auth pattern either)."""
+def test_revisar_diff_sin_veredicto_no_es_rechazo(tmp_path):
+    """Output without VERDICT, twice: the reviewer could not evaluate. It is
+    neither a PASS nor a rejection (POS #116): the loop keeps the work the
+    gate already accepted and records an incident."""
     bin_ = _revisor_falso(tmp_path, "no se que paso")
     cfg = _config(tmp_path, {"CLI_CLAUDE": str(bin_)})
     cfg.timeout_por_tarea = 30
     resultado, fb = revisar_diff(cfg, "claude", "t1", "diff")
-    assert resultado == "fail"
+    assert resultado == "sin_respuesta"
     assert fb
+    with open(cfg.log, encoding="utf-8") as f:
+        assert "reintentando con el diff recortado" in f.read()
+
+
+def test_recortar_diff_quita_binarios_y_limita():
+    from dedalo.loop_agentes import _recortar_diff
+    diff = "Binary files a/x.png and b/x.png differ\n+" + "a" * 100
+    corto = _recortar_diff(diff, maximo=50)
+    assert "Binary files" not in corto
+    assert corto.endswith("[... diff recortado para el revisor ...]")
 
 
 def test_revisar_diff_auth_sin_veredicto(tmp_path):
@@ -339,12 +350,13 @@ def test_revisar_diff_incluye_contexto_del_proyecto(tmp_path):
 # edit the wrong repository. `--dir <proyecto>` pins it back to our project.
 
 
-def _opencode_falso(tmp_path, soporta=True, veredicto=""):
+def _opencode_falso(tmp_path, soporta=True, veredicto="", standalone=False):
     """Fake opencode: answers `run --help` advertising `--dir` (or not) and
     writes its argv to $CAPTURA on a real run."""
     ayuda = ("Usage: opencode run [options] [message..]\n"
              "  --agent    agent to use\n"
-             + ("  --dir      directory to run in\n" if soporta else ""))
+             + ("  --dir      directory to run in\n" if soporta else "")
+             + ("  --standalone  Run with a private server\n" if standalone else ""))
     cuerpo = ("#!/usr/bin/env bash\n"
               "if [ \"${1:-}\" = \"run\" ] && [ \"${2:-}\" = \"--help\" ]; then\n"
               "  cat <<'AYUDA'\n" + ayuda + "AYUDA\n"
@@ -369,9 +381,13 @@ def _opencode_falso(tmp_path, soporta=True, veredicto=""):
 @pytest.fixture(autouse=True)
 def _limpiar_cache_dir():
     la._DIR_SOPORTADO.clear()
+    la._AYUDA_RUN.clear()
+    la._STANDALONE_SOPORTADO.clear()
     la._MCP_OPENCODE.clear()
     yield
     la._DIR_SOPORTADO.clear()
+    la._AYUDA_RUN.clear()
+    la._STANDALONE_SOPORTADO.clear()
     la._MCP_OPENCODE.clear()
 
 
@@ -408,8 +424,8 @@ def test_opencode_revisor_es_de_solo_lectura(tmp_path):
 def test_opencode_anidado_no_carga_los_mcp_del_usuario(tmp_path):
     """Like --strict-mcp-config: every MCP the user's config declares is off."""
     _argv, conf = _correr_opencode(tmp_path, "tarea")
-    assert conf["mcp"] == {"discord": {"enabled": False},
-                           "github": {"enabled": False}}
+    apagado = {"type": "local", "command": ["true"], "enabled": False}
+    assert conf["mcp"] == {"discord": apagado, "github": apagado}
 
 
 def test_opencode_respeta_agente_y_config_del_usuario(tmp_path):
@@ -420,7 +436,37 @@ def test_opencode_respeta_agente_y_config_del_usuario(tmp_path):
         "OPENCODE_CONFIG_CONTENT": previa})
     assert argv[argv.index("--agent") + 1] == "mi-revisor"
     assert conf["model"] == "opencode/x"
-    assert conf["mcp"]["github"] == {"timeout": 5, "enabled": False}
+    assert conf["mcp"]["github"] == {"timeout": 5, "type": "local",
+                                     "command": ["true"], "enabled": False}
+
+
+def _debug_config(tmp_path, salida):
+    binario = tmp_path / "opencode"
+    binario.write_text("#!/usr/bin/env bash\ncat <<'JSON'\n" + salida
+                       + "\nJSON\n", encoding="utf-8")
+    binario.chmod(0o755)
+    la._MCP_OPENCODE.clear()
+    return str(binario)
+
+
+def test_mcp_de_opencode_lee_el_formato_de_opencode_2_2(tmp_path):
+    """2.2 prints a list of sources; a file may keep the old shape."""
+    salida = json.dumps([
+        {"type": "document", "path": "/c/opencode.json",
+         "info": {"mcp": {"servers": {"github": {"type": "remote"},
+                                      "dedalo": {"type": "local"}}}}},
+        {"type": "document", "path": "/c/opencode.jsonc",
+         "info": {"mcp": {"discord": {"type": "local"}}}},
+        {"type": "directory", "path": "/c", "info": {}},
+        {"type": "document", "info": {}},
+    ])
+    assert la.mcp_de_opencode(_debug_config(tmp_path, salida)) == [
+        "dedalo", "discord", "github"]
+
+
+def test_mcp_de_opencode_sigue_leyendo_el_formato_antiguo(tmp_path):
+    salida = json.dumps({"mcp": {"github": {"type": "local"}}})
+    assert la.mcp_de_opencode(_debug_config(tmp_path, salida)) == ["github"]
 
 
 def test_mcp_de_opencode_sin_config_legible_no_desactiva_nada(tmp_path):

@@ -104,6 +104,75 @@ def con_venv_del_proyecto(environ, proyecto):
             return env
     return environ
 
+PATH_BASELINE = "path_baseline.txt"
+TAREAS_NUEVAS = "tareas_nuevas.md"
+
+
+def incorporar_tareas_nuevas(cfg):
+    """Appends the queued tasks (MCP `añadir_tareas`) to plan.md.
+
+    Editing plan.md while a loop runs means editing the task branch it has
+    checked out: on ARGUS (2026-11-28) tasks were added that way by hand. The
+    queue lives in the project's state (untracked) and is drained here, at the
+    top of every iteration, on the branch the loop is on. Returns the number of
+    tasks added.
+    """
+    ruta = rutas.estado(cfg.proyecto, TAREAS_NUEVAS)
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read().strip("\n")
+    except OSError:
+        return 0
+    n = sum(1 for li in texto.splitlines() if li.startswith("- [ ] "))
+    if n:
+        with open(cfg.plan_md, encoding="utf-8") as f:
+            plan = f.read()
+        with open(cfg.plan_md, "w", encoding="utf-8") as f:
+            f.write(plan.rstrip("\n") + "\n" + texto + "\n")
+    try:
+        os.unlink(ruta)
+    except OSError:
+        pass
+    if n:
+        logx(cfg.log, f"TAREAS AÑADIDAS al plan: {n}")
+    return n
+
+
+def path_del_baseline(environ, proyecto):
+    """`environ` with the PATH of the last green baseline first.
+
+    The same loop launched from another session (MCP, GUI, a terminal) got a
+    different PATH: on ARGUS (2026-11-28) one launch found a node without
+    TypeScript support and the baseline failed. The PATH that passed is kept
+    in the project's state and its directories go first; the caller's extra
+    ones stay after them.
+    """
+    try:
+        with open(rutas.estado(proyecto, PATH_BASELINE), encoding="utf-8") as f:
+            guardado = f.read().strip()
+    except OSError:
+        return environ
+    if not guardado:
+        return environ
+    antes = [d for d in guardado.split(os.pathsep) if d and os.path.isdir(d)]
+    actual = [d for d in environ.get("PATH", "").split(os.pathsep) if d]
+    environ = dict(environ)
+    environ["PATH"] = os.pathsep.join(antes + [d for d in actual if d not in antes])
+    return environ
+
+
+def guardar_path_del_baseline(cfg):
+    # Only in the .dedalo/estado layout: in legacy projects the state files
+    # live in the repo root and an untracked file would dirty the tree.
+    if not rutas.es_nuevo(cfg.proyecto):
+        return
+    try:
+        with open(rutas.estado(cfg.proyecto, PATH_BASELINE), "w", encoding="utf-8") as f:
+            f.write(cfg.environ.get("PATH", ""))
+    except OSError:
+        pass
+
+
 class Config:
     """Configuration of the run read from the environment (same defaults as the
     script). Instantiated in main() and passed to all functions."""
@@ -111,7 +180,8 @@ class Config:
     def __init__(self, args, environ=None, proyecto=None):
         env = environ if environ is not None else os.environ
         self.proyecto = str(proyecto) if proyecto else os.getcwd()
-        self.environ = dict(con_venv_del_proyecto(env, self.proyecto))
+        self.environ = dict(path_del_baseline(
+            con_venv_del_proyecto(env, self.proyecto), self.proyecto))
         # Agents, judge and gate must not leave __pycache__ in gate_checks/
         # (it used to invalidate the user's gate consent).
         self.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -812,7 +882,65 @@ def _recuperar_tras_muerte(cfg):
                   + (f"; trabajo en {stash.split(':', 1)[0]}" if stash else ""))
     _incidencia(cfg, "recuperado_tras_muerte", stash or "sin trabajo a medias",
                 rama=rama_tarea)
+    if murio_por_memoria(cfg.nombre or os.path.basename(cfg.proyecto)):
+        # systemd-oomd kills the whole scope without a word in progreso.log;
+        # say it, or the user only sees a loop that silently stopped.
+        logx(cfg.log, "AVISO: el motor anterior probablemente murió por falta "
+                      "de memoria (systemd registró un oom-kill de este "
+                      "proyecto en las últimas 24 h). Cierra programas pesados o limita la "
+                      "compilación (p. ej. CARGO_BUILD_JOBS=2)")
+        _incidencia(cfg, "muerte_por_memoria", "systemd-oomd mató el motor",
+                    rama=rama_tarea)
+        _notificar(cfg, "error", detalle="el loop murió por falta de memoria")
     return True
+
+
+_SIN_ESPACIO = re.compile(r"No space left on device|Disk quota exceeded|"
+                          r"\bENOSPC\b|\bEDQUOT\b", re.I)
+MINIMO_LIBRE = 100 * 1024 * 1024
+
+
+def sin_espacio(salida_gate, rutas, libre=None):
+    """Why the gate could not run for lack of space, or "" if that is not it.
+
+    A space error in the gate output counts; an EMPTY gate output only counts
+    when one of `rutas` has less than MINIMO_LIBRE free. `libre(ruta)` returns
+    free bytes (injectable for tests).
+    """
+    m = _SIN_ESPACIO.search(salida_gate or "")
+    if m:
+        return m.group(0)
+    if (salida_gate or "").strip():
+        return ""
+    libre = libre or (lambda r: shutil.disk_usage(r).free)
+    for ruta in rutas:
+        try:
+            if libre(ruta) < MINIMO_LIBRE:
+                return f"{ruta} con menos de {MINIMO_LIBRE // (1024 * 1024)} MB libres"
+        except OSError:
+            continue
+    return ""
+
+
+def murio_por_memoria(nombre, leer_journal=None, unidad=""):
+    """Did systemd kill this project's engine scope for memory in the last day?
+
+    `leer_journal` returns the user journal text (injectable for tests).
+    With `unidad` only that exact scope counts. False when the journal is
+    unavailable.
+    """
+    unidad = unidad or ("dedalo-" + re.sub(r"[^A-Za-z0-9_-]", "-", str(nombre or "loop")) + "-")
+    if leer_journal is None:
+        def leer_journal():
+            try:
+                p = subprocess.run(["journalctl", "--user", "-q", "-o", "cat",
+                                    "--since", "-24h"],
+                                   capture_output=True, text=True, timeout=20)
+            except (OSError, subprocess.TimeoutExpired):
+                return ""
+            return p.stdout if p.returncode == 0 else ""
+    return any(unidad in li and "oom" in li.lower()
+               for li in (leer_journal() or "").splitlines())
 
 
 def _ruta_verificacion(cfg):
@@ -1024,6 +1152,11 @@ def _run(cfg):
          f"max_iter={cfg.max_iter}, "
          f"hasta={cfg.hasta or 'sin limite'}, base={cfg.rama_base}, "
          f"costo_max={cfg.max_costo}) ==")
+    if cfg.environ.get("DEDALO_TRAS_MEMORIA") == "1":
+        logx(cfg.log, "REANUDADO tras falta de memoria (systemd-oomd mató el motor): "
+                      "relanzado solo una vez, con CARGO_BUILD_JOBS=1")
+        _notificar(cfg, "error", detalle="el loop murió por falta de memoria y "
+                                         "se relanzó solo, con compilación ligera")
 
     print(f"[dedalo] Agente de tarea: {cfg.agente_tarea}"
           + (f" ({cfg.modelo_tarea})" if cfg.modelo_tarea else ""))
@@ -1132,6 +1265,7 @@ def _run(cfg):
             return 1
     else:
         logx(cfg.log, "Baseline GATE OK")
+        guardar_path_del_baseline(cfg)
     try:
         if base_out:
             os.unlink(base_out)
@@ -1191,6 +1325,8 @@ def _run(cfg):
             _notificar(cfg, "error", detalle="sin internet (loop detenido)")
             break
 
+        if incorporar_tareas_nuevas(cfg):
+            _commit_memoria(cfg, "tareas añadidas", iteracion)
         pausa = _pausa_pendiente(cfg.plan_md)
         if pausa is not None:
             _consumir_pausa(cfg.plan_md)
@@ -1321,7 +1457,7 @@ def _run(cfg):
                       "script gestiona git.\n"
                       f"NO edites {rel_scripts}/*, plan.md, {rel_log}, "
                       "lecciones.md, CONTEXTO.md, "
-                      "endpoints.txt, .env ni SECURITY.md.\n"
+                      f"{archivos_protegidos(tarea, criterio)}.\n"
                       "Al terminar, responde con un resumen conciso de qué "
                       "cambiaste y qué tests corriste.")
 
@@ -1566,9 +1702,23 @@ def _run(cfg):
                                     rama=rama_tarea)
                         alerta(cfg.voz, "Tokens agotados, se detiene el dedalo")
                         return 5
+                    if resultado == "sin_respuesta":
+                        logx(cfg.log, f"REVISOR SIN RESPUESTA ({cfg.revisor}); "
+                                      "el gate ya pasó: se conserva la tarea")
+                        _incidencia(cfg, "revisor_sin_respuesta",
+                                    feedback or "el revisor no respondió",
+                                    tarea=tarea, iteracion=iteracion,
+                                    rama=rama_tarea)
+                        resultado = "pass"
                     if resultado == "pass":
                         print(f"[dedalo] ✔ revisor ({cfg.revisor}): PASS")
                         logx(cfg.log, f"REVISOR PASS ({cfg.revisor}, intento {intento})")
+                        if feedback and resultado_revision == "pass":
+                            # Non-blocking remarks: kept for the user, never a rejection.
+                            logx(cfg.log, f"REVISOR NOTAS: {feedback[:300]}")
+                            _incidencia(cfg, "revisor_nota", feedback,
+                                        tarea=tarea, iteracion=iteracion,
+                                        rama=rama_tarea)
                         rc_manual = _esperar_revision_manual(cfg, tarea)
                         if rc_manual == 4:
                             return 4
@@ -1629,10 +1779,23 @@ def _run(cfg):
                            "siguiente intento. ")
                     logx(cfg.log, "REVISIÓN MANUAL RECHAZADO, reintentando...")
             else:
+                fb = _leer(gate_out)
+                lleno = sin_espacio(fb, [tempfile.gettempdir(), cfg.proyecto])
+                if lleno:
+                    # A full /tmp or disk is not the task's fault (POS #225:
+                    # «gate falló sin detalle» blocked a finished task).
+                    mensaje(cfg, f"[dedalo] ✗ sin espacio en disco ({lleno}) — "
+                                 "deteniendo loop; libera espacio y relanza")
+                    cfg.verificar_al_reanudar = True
+                    _guardar_gate_ultimo(cfg, fb)
+                    logx(cfg.log, f"ABORTADO: sin espacio en disco ({lleno})")
+                    _notificar(cfg, "error", detalle=f"sin espacio en disco: {lleno}")
+                    _incidencia(cfg, "aborto_sin_espacio", lleno, tarea=tarea,
+                                iteracion=iteracion, rama=rama_tarea)
+                    return 10
                 logx(cfg.log, f"GATE FALLÓ tras el agente (intento {intento})")
                 print(f"[dedalo] ✗ la tarea no pasó el gate "
                       f"(intento {intento}/{cfg.max_reintentos})")
-                fb = _leer(gate_out)
                 _append_log(cfg, fb)
                 resumen_gate = _resumen_gate(fb)
                 fallos_gate += [li for li in fb.splitlines()
@@ -1670,6 +1833,10 @@ def _run(cfg):
                     commit_hash = head.strip()
                     logx(cfg.log, f"commit en {rama_tarea}: {subj}")
                     print(f"[dedalo] ✔ commit: {subj}")
+                    if loop_git.OMITIDAS_IGNORADAS:
+                        omitidas = ", ".join(loop_git.OMITIDAS_IGNORADAS[:8])
+                        logx(cfg.log, f"AVISO: no se commitean rutas nuevas "
+                                      f"ignoradas por .gitignore: {omitidas}")
                 else:
                     # Never mark a task done whose work is not committed: it
                     # stayed loose in the tree and leaked into later tasks.
@@ -2086,13 +2253,28 @@ _LOCK = {"handle": None}
 
 
 _RESETEO = re.compile(
-    r"resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?", re.I)
+    r"(?:resets?|try\s+again)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?", re.I)
 ESPERAS_CUOTA = (300, 600, 1200, 2400, 3600)  # without a reset time
 MARGEN_CUOTA = 120
+CUOTA_INMEDIATA = 120  # seconds: a run this short after waking did no work
+
+
+def archivos_protegidos(tarea, criterio):
+    """Tail of the prompt's "do not edit" list.
+
+    SECURITY.md is not a secret: when the task or its criterion asks for it,
+    forbidding it made the agent write it elsewhere and the judge rejected the
+    task twice (ARGUS, 2026-11-17). .env and endpoints.txt stay protected.
+    """
+    pedido = f"{tarea or ''} {criterio or ''}".lower()
+    if "security.md" in pedido:
+        return "endpoints.txt ni .env"
+    return "endpoints.txt, .env ni SECURITY.md"
 
 
 def segundos_hasta_reseteo(texto, ahora=None):
-    """Seconds until the time in "resets 3:40am (America/Lima)"; None if absent."""
+    """Seconds until the time in "resets 3:40am (America/Lima)" (claude) or
+    "try again at 2:02 PM" (codex); None if absent."""
     m = _RESETEO.search(texto or "")
     if not m or not (m.group(2) or m.group(3)):
         return None
@@ -2123,20 +2305,32 @@ def _correr_reanudando(cfg, nueva_cfg):
     option, a quota stop ends the process as before.
     """
     intento = 0
+    seguidas = 0  # quota stops right after waking, in a row
     while True:
         loop_agentes.ULTIMA_CUOTA["texto"] = ""
+        t0 = time.monotonic()
         rc = run(cfg)
         if rc != 5 or not cfg.reanudar_tras_cuota or hora_limite(cfg.hasta):
             return rc
+        # A run that hits the quota again within seconds of waking did no work:
+        # on ARGUS (2026-11-28) Codex kept saying "try again in a few minutes"
+        # and the loop woke up 27 times. Those waits grow; a run that worked
+        # for a while resets the count.
+        seguidas = seguidas + 1 if intento and time.monotonic() - t0 < CUOTA_INMEDIATA else 0
         espera = segundos_hasta_reseteo(loop_agentes.ULTIMA_CUOTA["texto"])
         if espera is None:
             espera = ESPERAS_CUOTA[min(intento, len(ESPERAS_CUOTA) - 1)]
         else:
             espera += MARGEN_CUOTA
+        if seguidas:
+            espera = max(espera, ESPERAS_CUOTA[min(seguidas, len(ESPERAS_CUOTA) - 1)])
         cuando = time.strftime("%H:%M", time.localtime(time.time() + espera))
-        logx(cfg.log, f"ESPERANDO CUOTA: se reanuda a las {cuando}")
-        print(f"[dedalo] ⏳ Sin cuota: se reanuda a las {cuando}")
-        _notificar(cfg, "tokens", reanuda=f"\nSe reanuda a las {cuando}.")
+        nota = (f" (sigue sin cuota al reanudar, {seguidas + 1}ª vez seguida)"
+                if seguidas else "")
+        logx(cfg.log, f"ESPERANDO CUOTA: se reanuda a las {cuando}{nota}")
+        print(f"[dedalo] ⏳ Sin cuota: se reanuda a las {cuando}{nota}")
+        if seguidas in (0, 2):  # don't flood the phone with every retry
+            _notificar(cfg, "tokens", reanuda=f"\nSe reanuda a las {cuando}.{nota}")
         time.sleep(espera)
         intento += 1
         cfg = nueva_cfg()

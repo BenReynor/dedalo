@@ -78,7 +78,10 @@ def _prompt(env, criterio):
         + "Si el criterio pide que compile, pasen los tests, tsc o el build, eso "
         "lo verifica el propio gate (lista de arriba y checks posteriores): no lo "
         "evalúes ni rechaces por no poder ejecutarlo. Lee los archivos clave y "
-        "juzga el resto del criterio. NO modifiques nada: solo evalúa.\n\n"
+        "juzga el resto del criterio. NO modifiques nada: solo evalúa.\n"
+        "Lo que el criterio no pide NO es motivo para met=false: casos extremos, "
+        "entradas raras o mejoras posibles no cuentan; met=false solo si falta "
+        "algo que el criterio pide o si lo hecho rompe el uso normal.\n\n"
         "Respondes ÚNICAMENTE con JSON en la última línea, sin markdown:\n"
         '{"met": true, "reason": "<por qué se cumple, máx 120 caracteres>"}   o\n'
         '{"met": false, "reason": "<qué falta, máx 120 caracteres>"}'
@@ -95,15 +98,29 @@ def _soporta_dir(cli):
     global _DIR_SOPORTADO
     if cli in _DIR_SOPORTADO:
         return _DIR_SOPORTADO[cli]
-    soportado = False
-    try:
-        p = subprocess.run([cli, "run", "--help"], capture_output=True,
-                           text=True, timeout=20)
-        soportado = "--dir" in (p.stdout or "") + (p.stderr or "")
-    except (OSError, subprocess.TimeoutExpired):
-        soportado = False
+    soportado = "--dir" in _ayuda_run(cli)
     _DIR_SOPORTADO[cli] = soportado
     return soportado
+
+
+_AYUDA_RUN = {}
+
+
+def _ayuda_run(cli):
+    """`opencode run --help`, probed once per binary for every capability."""
+    if cli not in _AYUDA_RUN:
+        try:
+            p = subprocess.run([cli, "run", "--help"], capture_output=True,
+                               text=True, timeout=20)
+            _AYUDA_RUN[cli] = (p.stdout or "") + (p.stderr or "")
+        except (OSError, subprocess.TimeoutExpired):
+            _AYUDA_RUN[cli] = ""
+    return _AYUDA_RUN[cli]
+
+
+def _soporta_standalone(cli):
+    """opencode >= 2 leaves a background server running unless --standalone."""
+    return "--standalone" in _ayuda_run(cli)
 
 
 def _invocar(agente, cli, prompt, modelo, timeout, proyecto):
@@ -111,6 +128,8 @@ def _invocar(agente, cli, prompt, modelo, timeout, proyecto):
         args = [cli, "run"]
         if proyecto and _soporta_dir(cli):
             args += ["--dir", proyecto]
+        if proyecto and _soporta_standalone(cli):
+            args.append("--standalone")
         args += ["--agent", os.environ.get("OPENCODE_AGENT_JUEZ", "build")]
         if modelo:
             args += ["--model", modelo]

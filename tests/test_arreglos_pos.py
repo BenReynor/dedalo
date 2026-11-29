@@ -885,3 +885,25 @@ def test_tareas_manuales_visibles_en_estado_y_kanban(tmp_path, app):
               for i in range(panel.kanban.col_pend.lista.count())]
     assert any("llamar al proveedor" in x for x in textos)
     assert panel.kanban.col_pend.badge.text() == "1"
+
+
+def test_sin_cuota_al_despertar_las_esperas_crecen(tmp_path, monkeypatch):
+    """ARGUS 2026-11-28: Codex said "try again in a few minutes" 27 times."""
+    from dedalo import loop_agentes
+    resultados = [5, 5, 5, 5, 0]
+
+    def _run(_cfg):
+        loop_agentes.ULTIMA_CUOTA["texto"] = "resets 1pm (America/Lima)"
+        return resultados.pop(0)
+
+    esperas, avisos = [], []
+    monkeypatch.setattr(loop, "run", _run)
+    monkeypatch.setattr(loop, "_notificar", lambda *a, **k: avisos.append(k))
+    monkeypatch.setattr(loop.time, "sleep", esperas.append)
+    monkeypatch.setattr(loop, "segundos_hasta_reseteo", lambda t: 60)
+    cfg = _cfg_cuota(tmp_path, True)
+    assert loop._correr_reanudando(cfg, lambda: cfg) == 0
+    base = 60 + loop.MARGEN_CUOTA
+    assert esperas == [base, loop.ESPERAS_CUOTA[1], loop.ESPERAS_CUOTA[2], loop.ESPERAS_CUOTA[3]]
+    assert len(avisos) == 2  # first stop and the third in a row, not every retry
+    assert "vez seguida" in (tmp_path / "progreso.log").read_text(encoding="utf-8")

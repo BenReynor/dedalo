@@ -90,15 +90,50 @@ def soporta_dir(binario, cwd=None):
     """
     if binario in _DIR_SOPORTADO:
         return _DIR_SOPORTADO[binario]
-    soportado = False
+    soportado = "--dir" in _ayuda_run(binario, cwd)
+    _DIR_SOPORTADO[binario] = soportado
+    return soportado
+
+
+# `opencode run --help` per binary: probed once for every capability check.
+_AYUDA_RUN = {}
+
+
+def _ayuda_run(binario, cwd=None):
+    if binario in _AYUDA_RUN:
+        return _AYUDA_RUN[binario]
     try:
         p = subprocess.run([binario, "run", "--help"], capture_output=True,
                            text=True, timeout=20, cwd=cwd or None)
-        soportado = "--dir" in (p.stdout or "") + (p.stderr or "")
+        texto = (p.stdout or "") + (p.stderr or "")
     except (OSError, subprocess.TimeoutExpired):
-        soportado = False
-    _DIR_SOPORTADO[binario] = soportado
+        texto = ""
+    _AYUDA_RUN[binario] = texto
+    return texto
+
+
+_STANDALONE_SOPORTADO = {}
+
+
+def soporta_standalone(binario, cwd=None):
+    """Does this opencode accept `--standalone`? Probed once and cached.
+
+    Since opencode 2.x any command that needs a server (`run`, `models`,
+    `debug config`) starts `opencode serve --service` in the background and
+    leaves it running after exiting; it outlives Dédalo and slows the machine.
+    `--standalone` uses a private server that ends with the command. Older
+    builds lack the flag, so it is only added when `run --help` lists it.
+    """
+    if binario in _STANDALONE_SOPORTADO:
+        return _STANDALONE_SOPORTADO[binario]
+    soportado = "--standalone" in _ayuda_run(binario, cwd)
+    _STANDALONE_SOPORTADO[binario] = soportado
     return soportado
+
+
+def flags_standalone(binario, cwd=None):
+    """`["--standalone"]` when supported, else `[]`."""
+    return ["--standalone"] if soporta_standalone(binario, cwd) else []
 
 
 # opencode counterpart of flags_claude(): agents Dédalo defines itself through
@@ -133,6 +168,30 @@ def agente_opencode(cfg, rol):
     return cfg.environ.get("OPENCODE_AGENT_LECTURA") or OPENCODE_AGENTE_LECTURA
 
 
+def _nombres_mcp(datos):
+    """MCP server names in `opencode debug config` output, old or new shape.
+
+    Up to 2.1 it printed one merged config: {"mcp": {name: {...}}}.
+    2.2 prints a list of sources, each {"type": "document", "info": {"mcp":
+    {"servers": {name: {...}}}}}, and a file may still use the old shape."""
+    fuentes = datos if isinstance(datos, list) else [datos]
+    nombres = set()
+    for fuente in fuentes:
+        if not isinstance(fuente, dict):
+            continue
+        conf = fuente.get("info") if isinstance(fuente.get("info"), dict) \
+            else fuente
+        mcp = conf.get("mcp")
+        if not isinstance(mcp, dict):
+            continue
+        servidores = mcp.get("servers")
+        if isinstance(servidores, dict):
+            nombres.update(servidores)
+            mcp = {k: v for k, v in mcp.items() if k != "servers"}
+        nombres.update(k for k, v in mcp.items() if isinstance(v, dict))
+    return sorted(nombres)
+
+
 def mcp_de_opencode(binario, directorio=None):
     """Names of the MCP servers in the resolved opencode config (cached).
 
@@ -142,17 +201,23 @@ def mcp_de_opencode(binario, directorio=None):
     if clave in _MCP_OPENCODE:
         return _MCP_OPENCODE[clave]
     nombres = []
-    try:
-        p = subprocess.run([binario, "debug", "config"], capture_output=True,
-                           text=True, timeout=30, cwd=directorio or None,
-                           stdin=subprocess.DEVNULL)
-        texto = p.stdout or ""
-        datos = json.loads(texto[texto.index("{"):]) if "{" in texto else {}
-        mcp = datos.get("mcp") if isinstance(datos, dict) else None
-        if isinstance(mcp, dict):
-            nombres = sorted(mcp)
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        nombres = []
+    # `--standalone` first (no background server left behind); builds that
+    # do not know the flag fail, so retry plain instead of probing `run`.
+    for extra in (["--standalone"], []):
+        try:
+            p = subprocess.run([binario, "debug", "config", *extra],
+                               capture_output=True, text=True, timeout=30,
+                               cwd=directorio or None, stdin=subprocess.DEVNULL)
+            texto = p.stdout or ""
+            inicio = min((i for i in (texto.find("{"), texto.find("["))
+                          if i >= 0), default=-1)
+            if p.returncode != 0 or inicio < 0:
+                continue
+            datos = json.loads(texto[inicio:])
+        except (OSError, subprocess.TimeoutExpired, ValueError):
+            continue
+        nombres = _nombres_mcp(datos)
+        break
     _MCP_OPENCODE[clave] = nombres
     return nombres
 
@@ -174,6 +239,12 @@ def entorno_opencode(binario, env, directorio=None):
     mcp = conf.get("mcp") if isinstance(conf.get("mcp"), dict) else {}
     for nombre in mcp_de_opencode(binario, directorio):
         actual = mcp.get(nombre) if isinstance(mcp.get(nombre), dict) else {}
+        # opencode 2.2 drops an "enabled-only" entry as incomplete, so the
+        # server stayed on: give it a harmless full definition (no copy of the
+        # user's headers or env, which the agent could read back) and turn it
+        # off. Older builds accept the same shape.
+        if "type" not in actual:
+            actual = {**actual, "type": "local", "command": ["true"]}
         mcp[nombre] = {**actual, "enabled": False}
     conf["mcp"] = mcp
     nuevo = dict(env)
@@ -189,7 +260,8 @@ def _argv_opencode(binario, cfg, subagente, modelo, prompt, dir_trabajo=None):
     observer run in an isolated temporary directory instead of the repo.
     """
     directorio = dir_trabajo or cfg.proyecto
-    args = [binario, "run", "--agent", subagente]
+    args = [binario, "run", *flags_standalone(binario, directorio or None),
+            "--agent", subagente]
     if soporta_dir(binario, directorio or None):
         args += ["--dir", directorio]
     if modelo:
@@ -350,6 +422,12 @@ def sin_autenticacion(stderr_file, stdout_file, corroborar):
     detectado = (_detecta(stderr_file, cola=None)  # full stderr
                  or (stdout_file and os.path.exists(stdout_file)
                      and _detecta(stdout_file, cola=40)))
+    # A usage limit ("You've hit your 5-hour limit · resets 6:20am") is a
+    # quota stop, not a missing login: the loop must wait for the reset
+    # instead of aborting and asking the user to log in again.
+    if detectado and (tokens_agotados(stderr_file)
+                      or (stdout_file and tokens_agotados(stdout_file))):
+        return False
     return detectado and bool(corroborar)
 
 
@@ -542,6 +620,35 @@ def _bloque_gate_ok(gate_ok):
             "rechaces por errores de compilación/tipos/tests supuestos; juzga "
             "el criterio, la corrección lógica y el alcance.\n\n")
 
+MAX_DIFF_REINTENTO = 60_000
+
+# Reviewer and judge share this rule: on ARGUS (2026-11-28) reviewers blocked
+# finished tasks over edge cases the criterion never asked for (512-char URLs,
+# malformed links). Those become notes, not rejections.
+REGLA_PROPORCION = (
+    "Da VERDICT: FAIL solo si el criterio no se cumple, si hay un fallo que "
+    "rompe el uso normal (errores, pérdida de datos, seguridad) o por (3)/(4). "
+    "Lo que el criterio no pide NO es motivo de rechazo: casos extremos, "
+    "entradas raras, estilo o mejoras posibles van en líneas que empiecen por "
+    "«NOTA:» y no impiden el PASS.\n")
+
+
+def _recortar_diff(vdiff, maximo=MAX_DIFF_REINTENTO):
+    """Diff for the reviewer's second try: no binary hunks, capped size."""
+    lineas = [li for li in (vdiff or "").splitlines()
+              if not li.startswith("Binary files ")]
+    texto = "\n".join(lineas)
+    if len(texto) > maximo:
+        texto = texto[:maximo] + "\n[... diff recortado para el revisor ...]"
+    return texto
+
+
+def notas_revisor(texto):
+    """«NOTA:» lines of a reviewer answer (non-blocking remarks)."""
+    return [m.strip() for m in re.findall(r"^\s*NOTA:\s*(.+)$", texto or "", re.M)
+            if m.strip()]
+
+
 def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
     """Dual reviewer of the diff (revisar_diff + script tail).
 
@@ -552,7 +659,8 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
     Returns (result, feedback):
       result: "pass" | "fail" | "sin_auth" | "sin_tokens"
       feedback:  reasons prior to the VERDICT (to inject into the next
-                 attempt) when fail.
+                 attempt) when fail; the joined «NOTA:» lines (or None) when
+                 pass.
     """
     rev_out = cfg.tmp("rev_out")
     ruta_ctx = getattr(cfg, "contexto", "")
@@ -569,26 +677,42 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
               "Evalúa SOLO: (1) la tarea satisface su criterio, (2) no rompe "
               "nada obvio del proyecto,\n(3) sin secretos, (4) sin scope creep "
               "(cambios ajenos a la tarea).\n"
+              f"{REGLA_PROPORCION}"
               "Responde con 2 o 3 líneas de razones y, EN LA ÚLTIMA LÍNEA, "
               "exactamente: VERDICT: PASS o VERDICT: FAIL")
-    rc, _vivo = run_agente(cfg, rev, rev_out, cfg.modelo_revisor,
-                           prompt, tarea, 0, rol="revisor")
-    texto = _leer_fichero(rev_out)
-    sin_veredicto = rc != 0 or "VERDICT:" not in texto
-    if sin_autenticacion(rev_out + ".err", rev_out, int(sin_veredicto)):
-        logx(cfg.log, f"ABORTADO: revisor sin autenticacion ({rev})")
-        return "sin_auth", None
-    if (tokens_agotados(rev_out + ".err")
-            or (sin_veredicto and tokens_agotados(rev_out))):
-        logx(cfg.log, "ABORTADO: tokens/cuota agotados (revisor)")
-        return "sin_tokens", None
+    for intento_rev in (1, 2):
+        rc, _vivo = run_agente(cfg, rev, rev_out, cfg.modelo_revisor,
+                               prompt, tarea, 0, rol="revisor")
+        texto = _leer_fichero(rev_out)
+        sin_veredicto = rc != 0 or "VERDICT:" not in texto
+        if sin_autenticacion(rev_out + ".err", rev_out, int(sin_veredicto)):
+            logx(cfg.log, f"ABORTADO: revisor sin autenticacion ({rev})")
+            return "sin_auth", None
+        if (tokens_agotados(rev_out + ".err")
+                or (sin_veredicto and tokens_agotados(rev_out))):
+            logx(cfg.log, "ABORTADO: tokens/cuota agotados (revisor)")
+            return "sin_tokens", None
+        if not sin_veredicto:
+            break
+        if intento_rev == 1:
+            # No verdict at all (crash, timeout, a diff too large to read):
+            # retry once with a shorter diff before deciding anything.
+            logx(cfg.log, f"Revisor sin respuesta válida (rc={rc}); "
+                          "reintentando con el diff recortado")
+            prompt = prompt.replace(vdiff, _recortar_diff(vdiff))
+    if sin_veredicto:
+        # The reviewer could not answer: that is not a rejection. The gate
+        # (with the judge) already passed, so the caller keeps the work and
+        # records the incident instead of blocking a finished task (POS #116).
+        return "sin_respuesta", (f"revisor sin respuesta válida (rc={rc})")
     veredicto = ""
     for linea in reversed(texto.splitlines()):
         if re.search(r"VERDICT:", linea):
             veredicto = linea
             break
     if rc == 0 and re.fullmatch(r"VERDICT:\s*PASS", veredicto.strip()):
-        return "pass", None
+        notas = notas_revisor(texto)
+        return "pass", ("; ".join(notas) if notas else None)
     razones = [li for li in texto.splitlines()
                if re.search(r"VERDICT:", li) is None]
     feedback = " ".join(li for li in razones if li.strip()).strip()
