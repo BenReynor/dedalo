@@ -15,6 +15,7 @@ an allowlist of names crosses over (`filtrar_entorno`), so unrelated secrets
 exported in the user's shell never reach the engine, the gate or the agents.
 """
 
+import json
 import os
 import re
 import shutil
@@ -269,6 +270,8 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     extra = conf.get("comandos_extra")
     if extra:
         env["COMANDOS_EXTRA"] = " ".join(extra) if isinstance(extra, list) else str(extra)
+    if conf.get("respaldo"):
+        env["CADENA_RESPALDO"] = json.dumps(conf["respaldo"], ensure_ascii=False)
     if conf.get("capturas_cmd"):
         env["CAPTURAS_CMD"] = str(conf["capturas_cmd"])
     if conf.get("revisor_estricto"):
