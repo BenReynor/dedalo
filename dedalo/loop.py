@@ -1627,7 +1627,11 @@ def _correr_carril(lane, st, terminadas, tarea):
     """Thread body of a lane: the same executor as in a row, on its copy."""
     rc = None
     try:
-        rc = ejecutar_tarea(lane, st)
+        from .ejecutor import ejecutar
+        res = ejecutar(lane, st)
+        rc = res.rc
+        logx(lane.log, f"CARRIL resultado «{tarea}»: {res.estado}"
+                       + (f" ({res.motivo[:120]})" if res.motivo else ""))
     except Exception as e:  # noqa: BLE001 - a lane must always report back
         logx(lane.log, f"CARRIL: error en «{tarea}»: {type(e).__name__}: {e}")
         st.hecho = 0

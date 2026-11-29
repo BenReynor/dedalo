@@ -13,6 +13,8 @@ import shutil
 import stat
 import subprocess
 import sys
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from . import grafo, rutas
 
@@ -22,17 +24,17 @@ MEMORIA_POR_AGENTE_MB = 1500
 COMPARTIDOS = ("plan.md", "lecciones.md", "CONTEXTO.md", "mapeo.txt")
 
 
-def _git(repo, *args):
+def _git(repo: str, *args: str) -> tuple[int, str, str]:
     p = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
     return p.returncode, p.stdout, p.stderr
 
 
-def dir_carriles(original, run):
+def dir_carriles(original: str, run: str) -> str:
     """Where the lane copies of a run live (outside the repo, like the copy)."""
     return os.path.join(os.path.dirname(rutas.dir_copia(original)), "carriles", run)
 
 
-def crear_copia(repo, base, tid, rama, desde):
+def crear_copia(repo: str, base: str, tid: str, rama: str, desde: str) -> str:
     """git worktree for task `tid` on a new branch `rama` from `desde`."""
     copia = os.path.join(base, tid)
     if os.path.exists(copia):
@@ -44,7 +46,7 @@ def crear_copia(repo, base, tid, rama, desde):
     return copia
 
 
-def _quitar_solo_lectura(funcion, ruta, _exc):
+def _quitar_solo_lectura(funcion: Callable[[str], object], ruta: str, _exc: object) -> None:
     """rmtree helper: Windows read-only and locked files (git objects…)."""
     try:
         os.chmod(ruta, stat.S_IWRITE)
@@ -53,7 +55,7 @@ def _quitar_solo_lectura(funcion, ruta, _exc):
         pass
 
 
-def borrar_copia(repo, copia):
+def borrar_copia(repo: str, copia: str) -> None:
     """Removes a lane copy (also on Windows: long paths, read-only files)."""
     _git(repo, "worktree", "remove", "--force", copia)
     if os.path.exists(copia):
@@ -64,7 +66,8 @@ def borrar_copia(repo, copia):
     _git(repo, "worktree", "prune")
 
 
-def entorno_carril(env, slot, copia, compilacion="compartida", original=""):
+def entorno_carril(env: dict[str, str], slot: int, copia: str, compilacion: str = "compartida",
+                   original: str = "") -> dict[str, str]:
     """Environment of a lane: its slot, its own port range and build dir."""
     nuevo = dict(env)
     nuevo["DEDALO_SLOT"] = str(slot)
@@ -76,17 +79,17 @@ def entorno_carril(env, slot, copia, compilacion="compartida", original=""):
     return nuevo
 
 
-def zona_de(texto_plan, titulo):
+def zona_de(texto_plan: str, titulo: str) -> str:
     """`zona:` of a task (empty when it has none)."""
     from .plan import claves_de
     lineas = texto_plan.split("\n")
     for i, linea in enumerate(lineas):
         if linea.startswith("- [ ] ") and linea[6:].strip() == titulo:
-            return claves_de(lineas, i).get("zona", "").strip()
+            return str(claves_de(lineas, i).get("zona", "")).strip()
     return ""
 
 
-def listas(texto_plan, en_curso=(), maximo=1):
+def listas(texto_plan: str, en_curso: Iterable[str] = (), maximo: int = 1) -> list[str]:
     """Up to `maximo` ready task titles that can start now.
 
     Ready = pending, every dependency done, not already in progress and not
@@ -105,7 +108,7 @@ def listas(texto_plan, en_curso=(), maximo=1):
         return []
     por_id = {t["id"]: t for t in v["tareas"]}
     zonas = {zona_de(texto_plan, t) for t in en_curso} - {""}
-    elegidas = []
+    elegidas: list[str] = []
     for t in sorted(v["tareas"], key=lambda x: (v["pisos"].get(x["id"], 0), x["linea"])):
         if len(elegidas) >= maximo:
             break
@@ -122,7 +125,7 @@ def listas(texto_plan, en_curso=(), maximo=1):
     return elegidas
 
 
-def memoria_libre_mb(leer=None):
+def memoria_libre_mb(leer: Callable[[], str] | None = None) -> int | None:
     """Available memory in MB (Linux /proc/meminfo, macOS/Windows best effort)."""
     try:
         texto = leer() if leer else open("/proc/meminfo", encoding="utf-8").read()
@@ -134,7 +137,8 @@ def memoria_libre_mb(leer=None):
     return None
 
 
-def aviso_memoria(agentes, libre_mb, por_agente=MEMORIA_POR_AGENTE_MB):
+def aviso_memoria(agentes: int, libre_mb: int | None,
+                  por_agente: int = MEMORIA_POR_AGENTE_MB) -> tuple[str, int]:
     """("" or a warning, suggested number of agents). Never blocks."""
     if libre_mb is None or agentes <= 1:
         return "", agentes
@@ -145,7 +149,7 @@ def aviso_memoria(agentes, libre_mb, por_agente=MEMORIA_POR_AGENTE_MB):
             f"{agentes * por_agente} MB: se sugieren {caben}"), caben
 
 
-def archivos_cambiados(copia, base):
+def archivos_cambiados(copia: str, base: str) -> list[str]:
     """Paths changed in a lane copy against `base` (commits + working tree)."""
     rc, out, _ = _git(copia, "diff", "--name-only", base)
     rc2, sin, _ = _git(copia, "ls-files", "--others", "--exclude-standard")
@@ -153,7 +157,7 @@ def archivos_cambiados(copia, base):
     return sorted({n.strip() for n in nombres if n.strip()})
 
 
-def dentro_de_zona(ruta, zona):
+def dentro_de_zona(ruta: str, zona: str) -> bool:
     """True when `ruta` belongs to `zona` (a path prefix or a glob list)."""
     import fnmatch
     for parte in [z.strip() for z in zona.split(",") if z.strip()]:
@@ -162,38 +166,39 @@ def dentro_de_zona(ruta, zona):
     return False
 
 
-def informe(repo, base, rama, tarea, zona="", explicacion=""):
+def informe(repo: str, base: str, rama: str, tarea: str, zona: str = "",
+            explicacion: str = "") -> dict[str, Any]:
     """Change report of a finished task: files with +/- lines, what it did,
     and the files outside its optional zone."""
     rc, out, _ = _git(repo, "diff", "--numstat", f"{base}...{rama}")
-    archivos = []
+    archivos: list[dict[str, Any]] = []
     for linea in (out if rc == 0 else "").splitlines():
         partes = linea.split("\t")
         if len(partes) == 3:
             mas, menos, ruta = partes
             archivos.append({"ruta": ruta, "mas": int(mas) if mas.isdigit() else 0,
                              "menos": int(menos) if menos.isdigit() else 0})
-    fuera = [a["ruta"] for a in archivos if zona and not dentro_de_zona(a["ruta"], zona)]
+    fuera = [str(a["ruta"]) for a in archivos if zona and not dentro_de_zona(str(a["ruta"]), zona)]
     if not explicacion:
         explicacion = (f"{len(archivos)} archivo(s): "
-                       + ", ".join(a["ruta"] for a in archivos[:8])
+                       + ", ".join(str(a["ruta"]) for a in archivos[:8])
                        + (" …" if len(archivos) > 8 else ""))
     return {"tarea": tarea, "rama": rama, "zona": zona, "archivos": archivos,
             "fuera_de_zona": fuera, "explicacion": explicacion}
 
 
-def solapes(mios, de_otros):
+def solapes(mios: Iterable[str], de_otros: dict[str, list[str]]) -> dict[str, list[str]]:
     """{other task: shared files} between a task's files and other lanes'."""
     mios = set(mios) - set(COMPARTIDOS)
     return {otra: sorted(mios & set(archivos)) for otra, archivos in de_otros.items()
             if mios & set(archivos)}
 
 
-def mapa_en_obras(texto_mapa, en_obras):
+def mapa_en_obras(texto_mapa: str, en_obras: dict[str, list[str]]) -> str:
     """mapeo.txt with «[en obras por <id>]» after files other lanes change."""
     if not en_obras:
         return texto_mapa
-    marcas = {}
+    marcas: dict[str, list[str]] = {}
     for tid, archivos in en_obras.items():
         for ruta in archivos:
             marcas.setdefault(ruta, []).append(tid)
@@ -208,7 +213,7 @@ def mapa_en_obras(texto_mapa, en_obras):
     return "\n".join(salida) + aviso
 
 
-def en_curso_del_log(run):
+def en_curso_del_log(run: str) -> list[dict[str, Any]]:
     """[{carril, iteracion, tarea, rama}] being worked on, from the text of the
     latest run in progreso.log (one entry in a row, one per open lane)."""
     import re
@@ -237,7 +242,7 @@ def en_curso_del_log(run):
     return abiertas
 
 
-def carriles_del_log(ruta_log):
+def carriles_del_log(ruta_log: str) -> list[dict[str, Any]]:
     """Open lanes of the latest run, read from the end of progreso.log."""
     try:
         with open(ruta_log, "rb") as f:

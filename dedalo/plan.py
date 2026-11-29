@@ -22,7 +22,7 @@ _CLAVE = re.compile(r"^[ \t]+(" + "|".join(re.escape(c) for c in CLAVES_TAREA)
                     + r"):[ \t]*(.*?)\s*$")
 
 
-def claves_de(lineas, inicio):
+def claves_de(lineas: list[str], inicio: int) -> dict[str, str]:
     """{clave: valor} of the indented key lines under the task at `inicio`
     (0-based index of its `- [ ]` line) until the next task or unindented line."""
     claves = {}
