@@ -8,6 +8,9 @@ behaviour: tasks run in file order, one after another.
 
 import re
 import unicodedata
+from typing import Any
+
+Tarea = dict[str, Any]
 
 _TAREA = re.compile(r"^- \[(.)\] (.*)$")
 _CLAVE = re.compile(r"^[ \t]+(id|depende):[ \t]*(.*?)\s*$")
@@ -16,29 +19,30 @@ ESTADO = {" ": "pendiente", "x": "hecha", "X": "hecha", "B": "bloqueada", "b": "
           "M": "manual", "m": "manual"}
 
 
-def slug(texto):
+def slug(texto: str) -> str:
     """Lower-case ASCII slug of a title (first 6 words)."""
     base = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
     palabras = re.findall(r"[a-z0-9]+", base.lower())[:6]
     return "-".join(palabras) or "tarea"
 
 
-def _nombre_fase(cabecera):
+def _nombre_fase(cabecera: str) -> str:
     return cabecera.lstrip("# ").split("|", 1)[0].strip()
 
 
-def _casa_fase(ref, nombre):
+def _casa_fase(ref: str, nombre: str) -> bool:
     """«FASE 1» matches «FASE 1 — Manual» (prefix on a word boundary)."""
     ref, nombre = ref.strip().lower(), nombre.lower()
     return nombre == ref or nombre.startswith(ref + " ") or nombre.startswith(ref + "—")
 
 
-def leer(texto):
+def leer(texto: str) -> tuple[list[Tarea], list[dict[str, Any]]]:
     """Tasks [{id, titulo, linea, estado, fase, depende, explicito}] and phases."""
-    tareas, fases = [], []
-    fase = {"nombre": "", "depende": []}
+    tareas: list[Tarea] = []
+    fases: list[dict[str, Any]] = []
+    fase: dict[str, Any] = {"nombre": "", "depende": []}
     lineas = texto.splitlines()
-    usados = set()
+    usados: set[str] = set()
     for i, linea in enumerate(lineas):
         if linea.startswith("## "):
             m = _FASE_DEP.search(linea)
@@ -50,7 +54,7 @@ def leer(texto):
         m = _TAREA.match(linea)
         if not m:
             continue
-        claves = {}
+        claves: dict[str, str] = {}
         for sig in lineas[i + 1:]:
             if not sig.strip():
                 continue
@@ -75,21 +79,22 @@ def leer(texto):
     return tareas, fases
 
 
-def con_dependencias(texto):
+def con_dependencias(texto: str) -> bool:
     """True if the plan uses `depende` anywhere (graph mode)."""
     return bool(re.search(r"^[ \t]+depende:|\|\s*depende:", texto, re.M | re.I))
 
 
-def _resolver(tareas, fases):
+def _resolver(tareas: list[Tarea], fases: list[dict[str, Any]]
+              ) -> tuple[dict[str, set[str]], list[str]]:
     """{id: set(ids it needs)} with phase dependencies inherited, and errors."""
-    errores = []
-    por_fase = {}
+    errores: list[str] = []
+    por_fase: dict[str, list[str]] = {}
     for t in tareas:
         por_fase.setdefault(t["fase"], []).append(t["id"])
     ids = {t["id"] for t in tareas}
-    necesita = {}
+    necesita: dict[str, set[str]] = {}
     for t in tareas:
-        req = set()
+        req: set[str] = set()
         for d in t["depende"]:
             if d in ids:
                 req.add(d)
@@ -99,7 +104,7 @@ def _resolver(tareas, fases):
         for ref in (fase or {}).get("depende", []):
             casadas = [f["nombre"] for f in fases if _casa_fase(ref, f["nombre"])]
             if not casadas:
-                errores.append(f"línea {fase.get('linea', '?')}: la fase «{t['fase']}» depende de "
+                errores.append(f"línea {(fase or {}).get('linea', '?')}: la fase «{t['fase']}» depende de "
                                f"«{ref}», que no existe")
             for nombre in casadas:
                 req |= {x for x in por_fase.get(nombre, []) if x != t["id"]}
@@ -107,11 +112,11 @@ def _resolver(tareas, fases):
     return necesita, sorted(set(errores))
 
 
-def _ciclo(necesita):
+def _ciclo(necesita: dict[str, set[str]]) -> list[str]:
     """A dependency cycle as [a, b, …, a], or []."""
-    estado = {}
+    estado: dict[str, int] = {}
 
-    def visitar(n, camino):
+    def visitar(n: str, camino: list[str]) -> list[str]:
         estado[n] = 1
         for d in sorted(necesita.get(n, ())):
             if estado.get(d) == 1:
@@ -131,11 +136,11 @@ def _ciclo(necesita):
     return []
 
 
-def validar(texto):
+def validar(texto: str) -> dict[str, Any]:
     """{"errores": [...], "pisos": {id: n}, "tareas": [...]} of a plan."""
     tareas, fases = leer(texto)
-    errores = []
-    vistos = {}
+    errores: list[str] = []
+    vistos: dict[str, int] = {}
     for t in tareas:
         if t["id"] in vistos:
             errores.append(f"línea {t['linea']}: id «{t['id']}» repetido (ya en la línea "
@@ -146,9 +151,9 @@ def validar(texto):
     ciclo = _ciclo(necesita)
     if ciclo:
         errores.append("ciclo de dependencias: " + " → ".join(ciclo))
-    pisos = {}
+    pisos: dict[str, int] = {}
     if not ciclo:
-        def piso(n, pila=()):
+        def piso(n: str, pila: tuple[str, ...] = ()) -> int:
             if n not in pisos:
                 pisos[n] = 1 + max((piso(d, pila + (n,)) for d in necesita.get(n, ())), default=-1)
             return pisos[n]
@@ -157,7 +162,7 @@ def validar(texto):
     return {"errores": errores, "pisos": pisos, "tareas": tareas, "necesita": necesita}
 
 
-def siguiente(texto):
+def siguiente(texto: str) -> tuple[Tarea | None, dict[str, str]]:
     """(task or None, waiting) in graph mode.
 
     Ready = pending tasks whose needs are all done [x]; the lowest level wins,
@@ -170,7 +175,7 @@ def siguiente(texto):
     por_id = {t["id"]: t for t in v["tareas"]}
     listas = [t for t in v["tareas"] if t["estado"] == "pendiente"
               and all(por_id[d]["estado"] == "hecha" for d in v["necesita"][t["id"]])]
-    esperando = {}
+    esperando: dict[str, str] = {}
     for t in v["tareas"]:
         if t["estado"] != "pendiente" or t in listas:
             continue
@@ -183,7 +188,8 @@ def siguiente(texto):
     return listas[0], esperando
 
 
-def _culpable(tid, necesita, por_id, vistos=None):
+def _culpable(tid: str, necesita: dict[str, set[str]], por_id: dict[str, Tarea],
+              vistos: set[str] | None = None) -> str:
     """The blocked/manual task a pending task ultimately waits for, or ""."""
     vistos = vistos if vistos is not None else set()
     for d in sorted(necesita.get(tid, ())):
