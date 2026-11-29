@@ -99,7 +99,7 @@ def test_run_completo_solo_por_mcp(tmp_path, monkeypatch):
     # 1. Configure: 2 lanes, proposed tasks wait for approval, no reviewer pass.
     conf = json.loads(m.configurar_lanzamiento(
         "e2e", iteraciones=10, agente_cli="opencode", revisor_cli="opencode",
-        max_agentes=2, propuestas_con_aprobacion=True))
+        max_agentes=2, propuestas_con_aprobacion=True, hasta=""))
     assert conf["guardado"] is True, conf
     # 2. Validate and dry run.
     assert json.loads(m.validar_plan("e2e"))["errores"] == []

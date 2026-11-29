@@ -18,7 +18,9 @@ def test_detectar_por_plataforma():
     todas = {"bwrap", "podman", "docker"}.__contains__
     assert ai.detectar("linux", lambda h: todas(h)) == "bwrap"
     assert ai.detectar("darwin", lambda h: todas(h)) == "podman"  # no bwrap on macOS
-    assert ai.detectar("win32", lambda h: h == "docker") == "docker"
+    # Without unix sockets (Python on Windows) the proxy cannot run: none.
+    esperado = "" if not hasattr(__import__("socket"), "AF_UNIX") else "docker"
+    assert ai.detectar("win32", lambda h: h == "docker") == esperado
     assert ai.detectar("linux", lambda h: todas(h), preferida="docker") == "docker"
     assert ai.detectar("linux", lambda h: False) == ""
 
@@ -34,6 +36,7 @@ def test_lista_de_red_y_permitido():
     assert not ai.permitido("api.anthropic.com\r\nX: y", lista)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and unix sockets")
 def test_comando_bwrap(tmp_path):
     copia, home, red = (str(tmp_path / n) for n in ("copia", "home", "red"))
     argv = ai.comando_bwrap(["codex", "exec"], copia, copia, home, red, ["/opt/rust"],
@@ -46,6 +49,7 @@ def test_comando_bwrap(tmp_path):
     assert argv[-2:] == ["codex", "exec"] and "puente.py" in argv[argv.index("-c") + 1]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and unix sockets")
 @pytest.mark.parametrize("herramienta", ["podman", "docker"])
 def test_comando_contenedor(herramienta, tmp_path):
     env = ai.entorno_aislado({"PATH": "/usr/bin", "GITHUB_TOKEN": "x"}, str(tmp_path / "h"),
@@ -59,12 +63,14 @@ def test_comando_contenedor(herramienta, tmp_path):
     assert ("--userns=keep-id" in argv) == (herramienta == "podman")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and unix sockets")
 def test_entorno_aislado_usa_el_proxy_y_su_home(tmp_path):
     env = ai.entorno_aislado({"HOME": "/home/x"}, str(tmp_path / "h"), str(tmp_path / "r"))
     assert env["HOME"] == str(tmp_path / "h")
     assert env["HTTPS_PROXY"].startswith("http://127.0.0.1:") and env["DEDALO_AISLADO"] == "1"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and unix sockets")
 def test_credenciales_ida_y_vuelta_solo_las_de_sesion(tmp_path):
     real, aislado = tmp_path / "real", tmp_path / "aislado"
     (real / ".codex").mkdir(parents=True)
@@ -107,11 +113,14 @@ def _connect(ruta, destino):
     return s
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and unix sockets")
 def test_proxy_deja_pasar_solo_la_lista(tmp_path):
     eco = _servidor_eco()
     puerto = eco.getsockname()[1]
     registro = []
-    proxy = ai.ProxyRed(str(tmp_path / "red"), ["api.anthropic.com"], registro.append,
+    import tempfile
+    corta = tempfile.mkdtemp(prefix="dr-", dir="/tmp" if os.path.isdir("/tmp") else None)
+    proxy = ai.ProxyRed(corta, ["api.anthropic.com"], registro.append,
                         conectar=lambda dest, timeout: socket.create_connection(
                             ("127.0.0.1", puerto), timeout=timeout))
     ruta = proxy.iniciar()
@@ -181,6 +190,7 @@ print(json.dumps(r) if False else __import__("json").dumps(r))
     assert (copia / "dentro.txt").read_text() == "ok"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and unix sockets")
 def test_ningun_montaje_vuelve_a_mostrar_el_home(tmp_path, monkeypatch):
     home = tmp_path / "home"
     (home / ".cargo").mkdir(parents=True)

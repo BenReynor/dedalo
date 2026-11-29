@@ -16,6 +16,9 @@ from dedalo.loop_agentes import revisar_diff, run_agente
 from dedalo.loop_args import parse_args
 from dedalo.loop_launch import entorno_juez, preparar
 
+# The fake codex is a Python script with a shebang: Windows does not run it as
+# a program. Codex on Windows stays untested until it runs on a real PC.
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="the fake codex is a POSIX script")
 
 @pytest.fixture
 def codex(tmp_path):

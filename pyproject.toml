@@ -14,6 +14,8 @@ dependencies = [
     # Notification tokens in the system keyring; without a backend they stay
     # in the 0600 proyectos.json as before.
     "keyring>=25",
+    # Windows has no tz database: quota reset times like «3:40am (America/Lima)».
+    "tzdata; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

@@ -549,6 +549,7 @@ def test_deshacer_run_y_recuperar(proyecto, monkeypatch):
 
 def test_skills_cortas_se_instalan_sin_sobrescribir(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Windows home
     assert json.loads(m.instalar_skills("/etc/dedalo"))["copiadas"] == []
     destino = tmp_path / "skills"
     (destino / "dedalo-plan").mkdir(parents=True)

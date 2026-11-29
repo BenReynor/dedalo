@@ -1,5 +1,6 @@
 """Leftover processes are cleaned between iterations (scope or descendants)."""
 
+import os
 import signal
 import subprocess
 import sys
@@ -26,6 +27,7 @@ def test_fuera_de_un_scope_propio_solo_cuentan_los_descendientes():
     assert sorted(lp.procesos_sobrantes(propio=10, leer=leer, listar=lambda: arbol)) == [11, 13]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the fake agent is a POSIX script")
 def test_limpiar_termina_y_mata_los_que_no_salen():
     enviados = []
     lp.limpiar_procesos_sobrantes(espera=0, matar=lambda p, s: enviados.append((p, s)),

@@ -1,5 +1,8 @@
 """Quota messages must not be mistaken for a missing login (ARGUS 2026-11-22)."""
 import datetime
+import os
+
+import pytest
 
 from dedalo import loop_agentes
 from dedalo.loop import segundos_hasta_reseteo
@@ -105,6 +108,7 @@ def test_sin_espacio_no_se_culpa_a_la_tarea():
 
 # --- opencode deja `opencode serve --service` encendido sin --standalone ---
 
+@pytest.mark.skipif(os.name == "nt", reason="the fake agent is a POSIX script")
 def test_standalone_se_añade_solo_si_opencode_lo_admite(tmp_path):
     from dedalo import loop_agentes as la
     from tests.test_loop_agentes import _opencode_falso
@@ -114,6 +118,7 @@ def test_standalone_se_añade_solo_si_opencode_lo_admite(tmp_path):
     assert la.flags_standalone(viejo) == []
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the fake agent is a POSIX script")
 def test_run_y_debug_config_usan_standalone(tmp_path, monkeypatch):
     import subprocess
     from types import SimpleNamespace

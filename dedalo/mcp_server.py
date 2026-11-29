@@ -314,7 +314,14 @@ def _baseline_del_ultimo_run(ruta, desde=0):
     On a failure it carries the failed checks (from the abort line) and the
     last lines of gate_ultimo.log, so a client sees WHY without reading files.
     """
-    texto = (_leer_texto(rutas.log(ruta)) or "")[desde:]
+    # `desde` is a byte offset (os.path.getsize): slice the bytes, not the
+    # decoded text, or a log with \r\n line ends (Windows) is cut elsewhere.
+    try:
+        with open(rutas.log(ruta), "rb") as f:
+            f.seek(desde)
+            texto = f.read().decode("utf-8", "replace").replace("\r\n", "\n")
+    except OSError:
+        texto = ""
     corte = texto.rfind("== DEDALO INICIADO")
     run = texto[corte:] if corte >= 0 else ""
     if not run:
@@ -940,7 +947,11 @@ def instalar_skills(destino: str = "") -> str:
     origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plantillas_data", "skills")
     destino = os.path.realpath(os.path.expanduser(destino or "~/.claude/skills"))
     casa = os.path.realpath(os.path.expanduser("~"))
-    if os.path.commonpath([destino, casa]) != casa:
+    try:
+        dentro = os.path.commonpath([destino, casa]) == casa
+    except ValueError:  # another drive (Windows): certainly not inside the home
+        dentro = False
+    if not dentro:
         # An MCP client must not write anywhere on disk through this tool.
         return json.dumps({"copiadas": [], "motivo": "el destino debe estar dentro de tu carpeta "
                            "personal"}, ensure_ascii=False, indent=2)

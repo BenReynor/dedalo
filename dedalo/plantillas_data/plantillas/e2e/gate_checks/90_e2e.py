@@ -13,6 +13,19 @@ HERRAMIENTA = "[e2e]"
 CONFIGS = ("playwright.config.ts", "playwright.config.js", "playwright.config.mjs")
 
 
+def partir(cmd):
+    """Command words. On Windows backslashes are path separators, not escapes:
+    split without POSIX rules and drop the quotes around each word."""
+    if os.name != "nt":
+        return shlex.split(cmd)
+    palabras = []
+    for w in shlex.split(cmd, posix=False):
+        if len(w) >= 2 and w[0] == w[-1] and w[0] in "'\"":
+            w = w[1:-1]
+        palabras.append(w)
+    return palabras
+
+
 def run(env):
     cmd = os.environ.get("E2E_CMD", "").strip()
     if not cmd and any(os.path.isfile(os.path.join(env.proyecto, c)) for c in CONFIGS):
@@ -24,7 +37,7 @@ def run(env):
         env.aviso(f"{HERRAMIENTA} sin E2E_CMD ni configuración de Playwright, se omite")
         return 0
     try:
-        p = subprocess.run(shlex.split(cmd), cwd=env.proyecto, capture_output=True,
+        p = subprocess.run(partir(cmd), cwd=env.proyecto, capture_output=True,
                            text=True, timeout=1800)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         env.fail(f"{HERRAMIENTA} {cmd}: {e}")

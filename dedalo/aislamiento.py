@@ -55,6 +55,8 @@ def detectar(plataforma=None, which=shutil.which, preferida=""):
     """Sandbox tool to use: the preferred one if installed, else bwrap (Linux),
     podman, docker; "" when none is available."""
     plataforma = plataforma or sys.platform
+    if not hasattr(socket, "AF_UNIX") and plataforma == sys.platform:
+        return ""  # the network proxy needs unix sockets
     orden = [preferida] if preferida else []
     orden += [h for h in HERRAMIENTAS if h not in orden]
     for h in orden:
@@ -81,6 +83,8 @@ def run_aislado(ruta_log):
 
 def motivo_sin_aislamiento(conf, which=shutil.which):
     """Why the isolated mode cannot run with this launch config ("" = it can)."""
+    if not hasattr(socket, "AF_UNIX"):
+        return "esta versión de Python no tiene sockets unix (Windows): el aislamiento no está disponible"
     herramienta = detectar(which=which, preferida=conf.get("aislar_herramienta", ""))
     if not herramienta:
         return "no hay bubblewrap, Podman ni Docker instalados"
