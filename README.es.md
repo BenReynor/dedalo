@@ -672,7 +672,7 @@ está documentada paso a paso, por sistema, en
 
 #### 🏷️ Etiquetas y versiones
 
-La última versión es `v2.2.1`; las etiquetas anteriores son `v2.2.0` (sin
+La última versión es `v3.0.0` ([notas](docs/NOTAS-3.0.0.md)); las etiquetas anteriores son `v2.2.1`, `v2.2.0` (sin
 release: falló su build de Linux), `v2.1.0`, `v2.0.0`, `v2.0.1` (antes del cambio
 de nombre) y `v2.0.2` (ya como Dédalo). Cada etiqueta `v*` lanza
 `.github/workflows/release.yml`, que compila y publica una Release con los

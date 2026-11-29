@@ -42,7 +42,22 @@ how a run works is opt-in, except where noted.
   F1 opens the new user manual (English and Spanish).
 - Remote control from Telegram (off by default, closed list of orders).
 
-**MCP** (34 tools)
+**Several agents at once** (⚠ experimental, `max_agentes`, default 1)
+- Ready tasks of a graph plan run at once, each in its own copy (lane); the
+  coordinator integrates them in a queue, redoes a task that conflicts and
+  keeps `zona:` tasks apart. Incremental map, change log (`registro_cambios`),
+  memory warning, a colour per lane in Logs.
+
+**Group work on GitHub** (optional)
+- `python -m dedalo.grupo preparar`: plan.md merges task by task and lessons
+  by union; `responsable:` reserves a task in main with a push; PR mode opens
+  a pull request per task and waits for its CI.
+
+**Security**
+- Notification tokens in the system keyring (new dependency `keyring`).
+- Codex's task agent may write package caches (never bin dirs).
+
+**MCP** (35 tools)
 - `resumen_proyecto`, `grafo`, `ensayo`, `validar_plan`, `tareas_en_curso`,
   `continuar_fase`, `tareas_propuestas`, `pista_tarea`, `agregar_tareas`,
   `configurar_lanzamiento`, `esperar_evento`, `integrar_run`, `deshacer_run`,
@@ -56,10 +71,10 @@ how a run works is opt-in, except where noted.
 The thermal shutdown, voice alerts, the context navigator, task cards
 («fichas») and the `dedalo.sh` bash engine. The Python engine does all of it.
 
-## Not in 3.0
+## Known limits
 
-Parallel agents (several tasks at once, `zona:`) and group work on GitHub come
-after 3.0. Windows is still experimental until it is tested on a real PC.
+Parallel agents are experimental. Windows is still experimental until it is
+tested on a real PC. The engine core (`loop.py`) is not yet under mypy strict.
 
 ---
 
@@ -107,7 +122,22 @@ se indica.
   iteración; F1 abre el manual nuevo (inglés y español).
 - Control remoto desde Telegram (apagado por defecto, lista cerrada de órdenes).
 
-**MCP** (34 herramientas)
+**Varios agentes a la vez** (⚠ experimental, `max_agentes`, por defecto 1)
+- Las tareas listas de un plan con grafo corren a la vez, cada una en su copia
+  (carril); el coordinador las integra en cola, rehace la que choca y no junta
+  tareas de la misma `zona:`. Mapeo incremental, registro de cambios
+  (`registro_cambios`), aviso de memoria y un color por carril en Logs.
+
+**Trabajo en grupo sobre GitHub** (opcional)
+- `python -m dedalo.grupo preparar`: plan.md se fusiona tarea a tarea y las
+  lecciones sumando; `responsable:` reserva una tarea en main con un push; el
+  modo PR abre un pull request por tarea y espera su CI.
+
+**Seguridad**
+- Tokens de notificaciones en el llavero del sistema (dependencia nueva `keyring`).
+- El agente de tarea de Codex puede escribir en las cachés de paquetes (nunca en carpetas de binarios).
+
+**MCP** (35 herramientas)
 - `resumen_proyecto`, `grafo`, `ensayo`, `validar_plan`, `tareas_en_curso`,
   `continuar_fase`, `tareas_propuestas`, `pista_tarea`, `agregar_tareas`,
   `configurar_lanzamiento`, `esperar_evento`, `integrar_run`, `deshacer_run`,
@@ -121,8 +151,8 @@ se indica.
 El apagado térmico, los avisos por voz, el navegador de contexto, las fichas
 de tarea y el motor bash `dedalo.sh`. El motor en Python lo hace todo.
 
-## Fuera de la 3.0
+## Límites conocidos
 
-Los agentes en paralelo (varias tareas a la vez, `zona:`) y el trabajo en grupo
-sobre GitHub llegan después de la 3.0. Windows sigue siendo experimental hasta
-probarlo en un PC real.
+Los agentes en paralelo son experimentales. Windows sigue siendo experimental
+hasta probarlo en un PC real. El núcleo del motor (`loop.py`) aún no está bajo
+mypy estricto.

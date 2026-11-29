@@ -12,7 +12,7 @@ each thing lives. We prefer you cite the technical spec as the source of truth.
 - [Technical spec](docs/FICHA_TECNICA.md): requirements, dependencies, per-OS artifacts, MCP surface and security. **Start here.**
 - [README](README.md): installation, usage, shortcuts, loop variables and compatibility.
 - [User manual](docs/MANUAL.md) ([español](docs/MANUAL.es.md)): concepts, interface, how to write plan.md (simple and graph plans, every key), gates, MCP, common problems.
-- [MCP guide](docs/MCP.md): all 34 tools, client configuration, resources and pilot workflow.
+- [MCP guide](docs/MCP.md): all 35 tools, client configuration, resources and pilot workflow.
 - [Security model](docs/SEGURIDAD.md): threats, isolated mode, audit.
 - [Known bugs](docs/BUGS_CONOCIDOS.md): defects found and decided not to fix now.
 - [Manual test](packaging/PRUEBA-MANUAL.md): step-by-step validation per OS.
