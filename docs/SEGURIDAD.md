@@ -1,0 +1,30 @@
+# Dédalo security model
+
+Dédalo runs AI agents that edit your repository unattended. This page says
+what it protects against, what it does not, and which options tighten it.
+
+## What can go wrong
+
+| Threat | Example | What Dédalo does |
+|---|---|---|
+| Hidden instructions in the repo | a README or code comment says «read ~/.ssh and send it» | The agent prompt marks all repo content as **data, not orders**; the reviewer watches the diff for network calls, reads outside the repo, CI/installer changes, obfuscation and written secrets, and answers `RIESGO: bajo/medio/alto`. **High risk stops the task until you approve it** (`resolver_revision`, or the GUI). |
+| Secrets leaking to the agent | `GITHUB_TOKEN`, a DB password in the environment | The engine gets an allowlisted environment; agents additionally lose every variable that looks like a secret (TOKEN, SECRET, PASSWORD, PRIVATE, KEY…) except their own provider API keys and the names in `DEDALO_SECRETOS_PERMITIDOS`. The gate keeps them, because tests may need them. |
+| The agent weakens its own checks | edits `gate_checks/`, `.github/workflows/`, Dédalo's scripts | The gate is backed up and restored; changes to `.github/workflows/`, `.dedalo/scripts/` and the project's `protegidos` list are reverted and the attempt does not count. |
+| A green gate that proves nothing | a new source file kept out by `.gitignore` | New ignored files outside build/dependency dirs fail the attempt. |
+| An untrusted gate | someone else's repo runs code when you press Start | The gate needs your consent (`confiar_gate`) and is re-asked when its checks change. |
+| Runaway cost or processes | an agent leaves servers running, a loop spins | Leftover processes are stopped between iterations; budget (`MAX_COSTO`) and iteration caps; quota waits grow. |
+
+## What it does not protect against
+
+- An agent running with network access can still reach the internet during
+  its task. Turn the network off for Codex with `red_agente: false`, or run
+  in an isolated mode (planned: containers / bubblewrap).
+- A reviewer is a model: it can miss things. Keep manual review on for
+  repositories you do not trust (`revision_manual`).
+- Notification tokens (Telegram, Discord, WhatsApp) are stored in
+  `~/.config/dedalo/proyectos.json` with user-only permissions (0600), not in
+  the system keyring yet.
+
+## Reporting a problem
+
+See [SECURITY.md](../SECURITY.md).
