@@ -7,9 +7,13 @@ the PC of whoever did the task."""
 import json
 import subprocess
 import time
+from collections.abc import Callable
+from typing import Any
+
+Ejecutar = Callable[..., tuple[int, str, str]]
 
 
-def _ejecutar(cmd, cwd, timeout=120):
+def _ejecutar(cmd: list[str], cwd: str, timeout: int = 120) -> tuple[int, str, str]:
     try:
         p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
         return p.returncode, p.stdout, p.stderr
@@ -17,7 +21,8 @@ def _ejecutar(cmd, cwd, timeout=120):
         return 1, "", str(e)
 
 
-def abrir(repo, rama, base, titulo, cuerpo, ejecutar=_ejecutar):
+def abrir(repo: str, rama: str, base: str, titulo: str, cuerpo: str,
+          ejecutar: Ejecutar = _ejecutar) -> tuple[Any, str]:
     """Pushes `rama` and opens (or reuses) its pull request; (number, url|error)."""
     rc, _o, err = ejecutar(["git", "push", "-q", "-u", "origin", f"{rama}:{rama}", "--force-with-lease"],
                            repo)
@@ -36,8 +41,10 @@ def abrir(repo, rama, base, titulo, cuerpo, ejecutar=_ejecutar):
     return (int(numero) if numero.isdigit() else rama), url
 
 
-def esperar_ci(repo, numero, limite_s=1800, ejecutar=_ejecutar, dormir=time.sleep,
-               ahora=time.monotonic, sin_checks_s=60, cada_s=20):
+def esperar_ci(repo: str, numero: Any, limite_s: int = 1800, ejecutar: Ejecutar = _ejecutar,
+               dormir: Callable[[float], None] = time.sleep,
+               ahora: Callable[[], float] = time.monotonic, sin_checks_s: float = 60,
+               cada_s: float = 20) -> tuple[str, str]:
     """("verde"|"rojo"|"agotado"|"sin_ci", detail) of the PR's checks."""
     inicio = ahora()
     while True:

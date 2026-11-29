@@ -56,7 +56,7 @@ def carpeta_real(proyecto):
     return proyecto
 
 
-def dir_copias():
+def dir_copias() -> str:
     """Where the loop's working copies live: the user's cache, outside every
     repo, so tools that do not honour .gitignore (eslint, jest, tsc…) run in
     the user's folder never see them. `DEDALO_COPIAS_DIR` overrides it."""
@@ -69,7 +69,7 @@ def dir_copias():
     return os.path.join(base, "dedalo", "copias")
 
 
-def dir_copia(original):
+def dir_copia(original: str) -> str:
     """The working copy of the project at `original` (one per project)."""
     import hashlib
     real = os.path.realpath(original)

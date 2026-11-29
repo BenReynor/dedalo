@@ -53,7 +53,7 @@ jobs:
       - name: Types (mypy strict on the typed modules)
         run: |
           pip install mypy
-          mypy --strict --follow-imports=silent --ignore-missing-imports dedalo/grafo.py dedalo/versiones.py
+          mypy --strict --follow-imports=silent --ignore-missing-imports dedalo/grafo.py dedalo/versiones.py dedalo/ejecutor.py dedalo/carriles.py dedalo/modo_pr.py
 
       - name: Tests (headless pytest)
         shell: bash
