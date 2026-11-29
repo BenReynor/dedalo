@@ -170,6 +170,65 @@ def capturas_ui(cfg, iteracion, tarea, correr=subprocess.run):
 
 PATH_BASELINE = "path_baseline.txt"
 TAREAS_NUEVAS = "tareas_nuevas.md"
+PROPUESTAS = "propuestas.json"
+_TAREA_PENDIENTE = re.compile(r"^- \[ \] (.+)$")
+
+
+def _bloques_pendientes(texto):
+    """[(title, block lines)] of the pending tasks of a plan, with their keys."""
+    lineas = texto.split("\n")
+    bloques, i = [], 0
+    while i < len(lineas):
+        m = _TAREA_PENDIENTE.match(lineas[i])
+        if not m:
+            i += 1
+            continue
+        fin = i + 1
+        while fin < len(lineas) and lineas[fin].strip() and re.match(r"[ \t]", lineas[fin]):
+            fin += 1
+        bloques.append((m.group(1).strip(), i, fin))
+        i = fin
+    return bloques
+
+
+def leer_propuestas(proyecto):
+    try:
+        with open(rutas.estado(proyecto, PROPUESTAS), encoding="utf-8") as f:
+            return list(json.load(f))
+    except (OSError, ValueError):
+        return []
+
+
+def guardar_propuestas(proyecto, propuestas):
+    ruta = rutas.estado(proyecto, PROPUESTAS)
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(propuestas, f, ensure_ascii=False, indent=2)
+    os.replace(ruta + ".tmp", ruta)
+
+
+def apartar_propuestas(cfg, plan_antes, tarea):
+    """Moves the pending tasks the agent ADDED to plan.md during its task into
+    the proposals queue (propuestas.json); returns how many. Tasks that were
+    already there, edits to them and done/blocked marks are left alone."""
+    previas = {titulo for titulo, _i, _f in _bloques_pendientes(plan_antes)}
+    texto = _leer(cfg.plan_md)
+    lineas = texto.split("\n")
+    nuevas = [(t, i, f) for t, i, f in _bloques_pendientes(texto) if t not in previas]
+    if not nuevas:
+        return 0
+    propuestas = leer_propuestas(cfg.proyecto)
+    siguiente = 1 + max([p.get("n", 0) for p in propuestas] or [0])
+    for titulo, i, fin in nuevas:
+        propuestas.append({"n": siguiente, "titulo": titulo, "bloque": "\n".join(lineas[i:fin]),
+                           "propuesta_por": tarea, "fecha": time.strftime("%Y-%m-%d %H:%M")})
+        siguiente += 1
+    for _titulo, i, fin in reversed(nuevas):
+        del lineas[i:fin]
+    with open(cfg.plan_md, "w", encoding="utf-8") as f:
+        f.write("\n".join(lineas))
+    guardar_propuestas(cfg.proyecto, propuestas)
+    return len(nuevas)
 
 
 def incorporar_tareas_nuevas(cfg):
@@ -263,6 +322,8 @@ class Config:
 
         self.max_iter = iteraciones_para(env.get("MAX_ITER", "0"), args.plan)
         self.pausa_por_fase = env.get("PAUSA_POR_FASE", "0") == "1"
+        # Tasks an agent adds to plan.md wait for approval (tareas_propuestas).
+        self.propuestas_con_aprobacion = env.get("PROPUESTAS_CON_APROBACION", "0") == "1"
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.capturas_cmd = env.get("CAPTURAS_CMD", "")
         self.revision_cruzada = env.get("REVISION_CRUZADA", "0") == "1"
@@ -1561,8 +1622,14 @@ def ejecutar_tarea(cfg: "Config", st: EstadoTarea) -> int | None:
             for vacio in (st.out, st.out + ".err"):
                 open(vacio, "w", encoding="utf-8").close()
         else:
+            plan_antes = _leer(cfg.plan_md)
             st.rc, _vivo = run_agente(cfg, cfg.agente_tarea, st.out,
                                    cfg.modelo_tarea, prompt, st.tarea, st.iteracion)
+            if cfg.propuestas_con_aprobacion:
+                apartadas = apartar_propuestas(cfg, plan_antes, st.tarea)
+                if apartadas:
+                    logx(cfg.log, f"TAREAS PROPUESTAS por el agente: {apartadas} "
+                                  "(esperan aprobación: tareas_propuestas)")
         if st.rc == 124:
             mensaje(cfg, f"[dedalo] ⚠ timeout: {cfg.agente_tarea} tardó "
                          f"más de {cfg.timeout_por_tarea}s")

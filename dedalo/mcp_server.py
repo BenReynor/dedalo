@@ -21,6 +21,7 @@ server's stdio, as that would corrupt the JSON-RPC channel.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -87,7 +88,12 @@ TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
 4. configurar_lanzamiento, then iniciar_loop (returns pid and baseline).
 5. esperar_evento: one long call per event instead of polling; then
    cola_log with few lines only if you need detail.
-6. añadir_tareas while it runs; pista_tarea before retrying a blocked task.
+6. añadir_tareas while it runs; pista_tarea before retrying a blocked task;
+   tareas_en_curso for what is being done now. estado_loop also says if the
+   run waits for quota (cuota) or stopped at the end of a phase (pausa_fase):
+   do its manual checks, then continuar_fase. ensayo = dry run with cost.
+   With propuestas_con_aprobacion, tasks the agents add wait in
+   tareas_propuestas (listar / aprobar / descartar).
 7. resolver_revision(APPROVE|REJECT) for a pending manual review.
 8. integrar_run / limpiar / deshacer_run after the run; detener_loop to stop.
 Optional skills with this guidance: instalar_skills.
@@ -260,7 +266,49 @@ def _estado_loop(nombre):
         "revision_pendiente": pendiente,
         "tarea_en_revision": tarea,
         "baseline": _baseline_del_ultimo_run(_ruta_de(nombre)),
+        **_espera_y_pausa(_ruta_de(nombre), est["corriendo"]),
     }
+
+
+def _ultimo_run(ruta):
+    texto = _leer_texto(rutas.log(ruta)) or ""
+    corte = texto.rfind("== DEDALO INICIADO")
+    return texto[corte:] if corte >= 0 else ""
+
+
+def _en_curso(ruta, corriendo):
+    """[{carril, iteracion, tarea, rama}] of the tasks being worked on now.
+
+    One lane today (tasks in a row); the list shape is ready for several."""
+    run = _ultimo_run(ruta)
+    if not corriendo or not run:
+        return []
+    todas = list(re.finditer(r"== Iteración (\d+): (.*?) \(rama ([^)]*)\)", run))
+    m = todas[-1] if todas else None
+    if not m or re.search(r"== DEDALO FINALIZADO|ABORTADO:", run[m.end():]):
+        return []
+    return [{"carril": 1, "iteracion": int(m.group(1)), "tarea": m.group(2),
+             "rama": m.group(3)}]
+
+
+def _espera_y_pausa(ruta, corriendo):
+    """Quota wait, phase pause and lanes of the latest run, for estado_loop."""
+    run = _ultimo_run(ruta)
+    cuota = {"esperando": False}
+    espera = run.rfind("ESPERANDO CUOTA")
+    if corriendo and espera >= 0 and "== Iteración" not in run[espera:]:
+        m = re.search(r"se reanuda a las (\d{1,2}:\d{2})", run[espera:espera + 200])
+        cuota = {"esperando": True, "reanuda": m.group(1) if m else ""}
+    pausa = None
+    if "PAUSA DEL PLAN: " in run and not corriendo:
+        ultima = list(re.finditer(r"PAUSA DEL PLAN: (fase terminada «(.*?)»|[^\n]*)", run))[-1]
+        verificacion = re.findall(r"\n  - ([^\n]+)", run[ultima.end():ultima.end() + 2000])
+        pausa = {"fase": ultima.group(2) or "", "motivo": ultima.group(1)[:200],
+                 "verificacion_manual": verificacion[:10],
+                 "como_seguir": "continuar_fase(nombre)"}
+    carriles = _en_curso(ruta, corriendo)
+    return {"cuota": cuota, "pausa_fase": pausa, "carriles": carriles,
+            "carriles_activos": len(carriles)}
 
 
 def _baseline_del_ultimo_run(ruta, desde=0):
@@ -971,6 +1019,77 @@ def deshacer_run(nombre: str, confirmar: bool = False) -> str:
                       ensure_ascii=False, indent=2)
 
 
+def tareas_en_curso(nombre: str) -> str:
+    """Tasks being worked on now: lane, iteration, task title and branch."""
+    ruta = _ruta_de(nombre)
+    corriendo = _estado_loop(nombre)["corriendo"]
+    return json.dumps({"nombre": nombre, "corriendo": corriendo,
+                       "tareas": _en_curso(ruta, corriendo)}, ensure_ascii=False, indent=2)
+
+
+def continuar_fase(nombre: str) -> str:
+    """Goes on after a phase pause: relaunches the loop with the same settings.
+
+    Only when the latest run stopped at the end of a phase (`| pausa` in the
+    phase header or the option pausa_por_fase) and no loop is running; do the
+    phase's manual checks (estado_loop → pausa_fase) first.
+    """
+    ruta = _ruta_de(nombre)
+    estado = _estado_loop(nombre)
+    if estado["corriendo"]:
+        return json.dumps({"continuado": False, "motivo": "el loop ya está corriendo"},
+                          ensure_ascii=False, indent=2)
+    pausa = _espera_y_pausa(ruta, False)["pausa_fase"]
+    if not pausa:
+        return json.dumps({"continuado": False, "motivo": "el último run no paró por fase; "
+                           "usa iniciar_loop"}, ensure_ascii=False, indent=2)
+    lanzado = json.loads(iniciar_loop(nombre))
+    return json.dumps({"continuado": "pid" in lanzado, "fase_anterior": pausa["fase"],
+                       **lanzado}, ensure_ascii=False, indent=2)
+
+
+def ensayo(nombre: str) -> str:
+    """Dry run of the plan, without running anything: order by levels, agent,
+    model and gate of each task, and an estimate of cost and time from the
+    project's metrics history («sin datos» when there is none)."""
+    from .metricas import _leer_metrics_jsonl
+    from .plan import ensayo as _ensayo
+    ruta = _ruta_de(nombre)
+    texto = _leer_texto(rutas.proyecto_archivo(ruta, "plan.md")) or ""
+    return json.dumps(_ensayo(texto, _leer_metrics_jsonl(ruta)), ensure_ascii=False, indent=2)
+
+
+def tareas_propuestas(nombre: str, accion: str = "listar",
+                      numeros: list[int] | None = None) -> str:
+    """Tasks an agent proposed while working (launch option
+    propuestas_con_aprobacion): accion «listar», «aprobar» (they go into the
+    plan, queued if the loop runs) or «descartar», with `numeros` from the list.
+    """
+    from .loop import guardar_propuestas, leer_propuestas
+    ruta = _ruta_de(nombre)
+    propuestas = leer_propuestas(ruta)
+    if accion == "listar":
+        return json.dumps({"propuestas": [{k: p.get(k) for k in ("n", "titulo", "propuesta_por",
+                                                                  "fecha")} for p in propuestas]},
+                          ensure_ascii=False, indent=2)
+    if accion not in ("aprobar", "descartar") or not numeros:
+        return json.dumps({"error": "accion: listar | aprobar | descartar, con numeros"},
+                          ensure_ascii=False, indent=2)
+    elegidas = [p for p in propuestas if p.get("n") in set(numeros)]
+    if not elegidas:
+        return json.dumps({"error": "ningún número coincide; mira tareas_propuestas(nombre)"},
+                          ensure_ascii=False, indent=2)
+    resultado = {}
+    if accion == "aprobar":
+        resultado = json.loads(añadir_tareas(nombre, "\n".join(p["bloque"] for p in elegidas)))
+        if not resultado.get("añadidas"):
+            return json.dumps({"aprobadas": 0, **resultado}, ensure_ascii=False, indent=2)
+    guardar_propuestas(ruta, [p for p in propuestas if p not in elegidas])
+    clave = "aprobadas" if accion == "aprobar" else "descartadas"
+    return json.dumps({clave: [p["titulo"] for p in elegidas], **resultado},
+                      ensure_ascii=False, indent=2)
+
+
 def pista_tarea(nombre: str, tarea: str, texto: str) -> str:
     """Leaves a hint for the next attempt of a task (e.g. a blocked one you will
     retry): it is added to the agent's prompt once and then discarded.
@@ -1047,7 +1166,16 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            respaldo: list[dict] | None = None,
                            pesos: dict | None = None,
                            revision_cruzada: bool | None = None,
-                           trabajo_aislado: bool | None = None) -> str:
+                           trabajo_aislado: bool | None = None,
+                           costo_iter: float | None = None,
+                           modelo_juez: str | None = None,
+                           padre: str | None = None,
+                           trabajo: str | None = None,
+                           pausar_si_crece: bool | None = None,
+                           razonamiento: dict | None = None,
+                           propuestas_con_aprobacion: bool | None = None,
+                           revision_manual: bool | None = None,
+                           red_agente: bool | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -1055,9 +1183,48 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
     agente_cli / revisor_cli: auto, claude, codex or opencode; agente / revisor
     are models («anthropic/sonnet», empty = the CLI's default). hasta is HH:MM
     or empty (no limit).
+
+    Options that LOWER safety are GUI-only on purpose, so an MCP client
+    cannot lift its own limits: push, sin_sandbox_codex, comandos_extra and
+    protegidos are not accepted here; revision_manual can only be turned on
+    and red_agente only off.
     """
     _ruta_de(nombre)
     cambios, errores = {}, []
+    if costo_iter is not None:
+        if costo_iter < 0:
+            errores.append("costo_iter: 0 (sin límite) o más")
+        else:
+            cambios["costo_iter"] = float(costo_iter)
+    if modelo_juez is not None:
+        if len(modelo_juez) > 120 or any(c.isspace() for c in modelo_juez):
+            errores.append("modelo_juez: modelo sin espacios")
+        else:
+            cambios["modelo_juez"] = modelo_juez
+    import re as _re_rama
+    for clave, valor in (("padre", padre), ("trabajo", trabajo)):
+        if valor is not None:
+            if valor and not _re_rama.fullmatch(r"[\w./-]{1,100}", valor) or valor.startswith("-"):
+                errores.append(f"{clave}: nombre de rama git válido o vacío")
+            else:
+                cambios[clave] = valor
+    if razonamiento is not None:
+        niveles = ("", "minimal", "low", "medium", "high", "xhigh")
+        for rol, nivel in (razonamiento.items() if isinstance(razonamiento, dict) else [(None, None)]):
+            if rol not in ("tarea", "revisor", "juez") or str(nivel or "").lower() not in niveles:
+                errores.append("razonamiento: {tarea|revisor|juez: minimal|low|medium|high|xhigh}")
+                break
+            cambios["razonamiento_" + rol] = str(nivel or "").lower()
+    if revision_manual is not None:
+        if revision_manual:
+            cambios["revision_manual"] = True
+        else:
+            errores.append("revision_manual: solo se puede activar por MCP; apagarla es desde la GUI")
+    if red_agente is not None:
+        if not red_agente:
+            cambios["red_agente"] = False
+        else:
+            errores.append("red_agente: solo se puede apagar por MCP; activarla es desde la GUI")
     if iteraciones is not None:
         if not isinstance(iteraciones, int) or iteraciones < 0 or iteraciones > 1000:
             errores.append("iteraciones: entero entre 0 (automático) y 1000")
@@ -1090,7 +1257,9 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                          ("pausa_por_fase", pausa_por_fase),
                          ("revisor_estricto", revisor_estricto),
                          ("revision_cruzada", revision_cruzada),
-                         ("trabajo_aislado", trabajo_aislado)):
+                         ("trabajo_aislado", trabajo_aislado),
+                         ("pausar_si_crece", pausar_si_crece),
+                         ("propuestas_con_aprobacion", propuestas_con_aprobacion)):
         if valor is not None:
             cambios[clave] = bool(valor)
     if respaldo is not None:
@@ -1192,6 +1361,7 @@ def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                pista_tarea, deshacer_run, validar_plan, resumen_proyecto, grafo,
+               tareas_en_curso, continuar_fase, ensayo, tareas_propuestas,
                instalar_skills,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,

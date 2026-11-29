@@ -237,6 +237,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 ## FASE 6 — MCP al día
 
 - [ ] Todas las funciones nuevas en el MCP
+  nota: hecho todo lo que no depende de la FASE 4: `tareas_en_curso`, `continuar_fase`, `ensayo`, `tareas_propuestas` (opción `propuestas_con_aprobacion`), `estado_loop` con cuota, pausa de fase y carriles (uno), y `configurar_lanzamiento` con las opciones seguras (las que bajan la seguridad quedan solo en la GUI). FALTA, con la FASE 4: `registro_cambios` (sale del informe por tarea), el carril de cada tarea en `grafo` y varios carriles en `estado_loop`.
   criterio: el MCP expone todo lo de Dédalo 3: `grafo(nombre)` (pisos, estado, agente y carril de cada tarea), `ensayo(nombre)`, `validar_plan(nombre)`, `tareas_en_curso(nombre)`, `registro_cambios(nombre)`, `continuar_fase(nombre)`, `pista_tarea(nombre, id, texto)`, `tareas_propuestas(nombre)` con aprobar/descartar, `configurar_lanzamiento` con todas las opciones nuevas y `estado_loop` con carriles, espera de cuota y pausa de fase; las instrucciones del servidor (manual del MCP) explican el flujo nuevo; docs/MCP.md actualizado; tests de cada herramienta
 
 - [ ] Prueba de punta a punta por MCP

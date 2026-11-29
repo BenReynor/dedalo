@@ -287,6 +287,8 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
         env["REVISOR_ESTRICTO"] = "1"
     if conf.get("pausa_por_fase"):
         env["PAUSA_POR_FASE"] = "1"
+    if conf.get("propuestas_con_aprobacion"):
+        env["PROPUESTAS_CON_APROBACION"] = "1"
     if conf.get("pausar_si_crece"):
         env["PAUSAR_SI_CRECE"] = "1"
     if conf.get("sin_sandbox_codex"):
