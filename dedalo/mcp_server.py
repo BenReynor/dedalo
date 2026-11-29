@@ -810,6 +810,44 @@ def esperar_evento(nombre: str, tipos: list[str] | None = None, timeout: int = 3
         time.sleep(2)
 
 
+def pista_tarea(nombre: str, tarea: str, texto: str) -> str:
+    """Leaves a hint for the next attempt of a task (e.g. a blocked one you will
+    retry): it is added to the agent's prompt once and then discarded.
+
+    `tarea`: the task's text as in plan.md (without «- [ ] »), or its line
+    number. To retry a blocked task, also turn its «- [B]» back into «- [ ]».
+    """
+    from .loop import PISTAS, _clave_pista
+    from .plan import Plan
+    ruta = _ruta_de(nombre)
+    if not rutas.es_nuevo(ruta):
+        return json.dumps({"guardada": False, "motivo": "proyecto sin carpeta .dedalo"},
+                          ensure_ascii=False, indent=2)
+    texto = (texto or "").strip()
+    if not texto or len(texto) > 2000:
+        return json.dumps({"guardada": False, "motivo": "pista vacía o de más de 2000 "
+                           "caracteres"}, ensure_ascii=False, indent=2)
+    p = Plan(rutas.proyecto_archivo(ruta, "plan.md"))
+    p.cargar()
+    elegida = next((t for t in p.tareas if str(t["linea"]) == str(tarea).strip()
+                    or _clave_pista(t["texto"]) == _clave_pista(tarea)), None)
+    if elegida is None:
+        return json.dumps({"guardada": False, "motivo": "no encuentro esa tarea en plan.md"},
+                          ensure_ascii=False, indent=2)
+    archivo = rutas.estado(ruta, PISTAS)
+    try:
+        with open(archivo, encoding="utf-8") as f:
+            pistas = json.load(f)
+    except (OSError, ValueError):
+        pistas = {}
+    pistas[_clave_pista(elegida["texto"])] = texto
+    os.makedirs(os.path.dirname(archivo), exist_ok=True)
+    with open(archivo, "w", encoding="utf-8") as f:
+        json.dump(pistas, f, ensure_ascii=False, indent=2)
+    return json.dumps({"guardada": True, "tarea": elegida["texto"],
+                       "estado": elegida["estado"]}, ensure_ascii=False, indent=2)
+
+
 def limpiar(nombre: str, descartar: list[str] | None = None) -> str:
     """Deletes the project's dedalo/* branches whose work is already in the
     launch's parent branch, and lists the kept work of blocked tasks
@@ -990,6 +1028,7 @@ def manual() -> str:
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
+               pista_tarea,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,
