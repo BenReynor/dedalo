@@ -832,7 +832,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            dual: bool | None = None,
                            reanudar_tras_cuota: bool | None = None,
                            pausa_por_fase: bool | None = None,
-                           revisor_estricto: bool | None = None) -> str:
+                           revisor_estricto: bool | None = None,
+                           capturas_cmd: str | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -876,6 +877,11 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                          ("revisor_estricto", revisor_estricto)):
         if valor is not None:
             cambios[clave] = bool(valor)
+    if capturas_cmd is not None:
+        if len(capturas_cmd) > 500 or "\n" in capturas_cmd:
+            errores.append("capturas_cmd: una línea de comando (máx. 500 caracteres)")
+        else:
+            cambios["capturas_cmd"] = capturas_cmd.strip()
     if errores:
         return json.dumps({"guardado": False, "errores": errores}, ensure_ascii=False, indent=2)
     config = dict(proyectos.leer_config_proyecto(nombre))

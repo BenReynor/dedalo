@@ -508,7 +508,7 @@ def registrar_metrica(cfg, agente, modelo, dur_ms, rc, salida, tarea, iteracion,
 
 def run_agente(cfg, agente, salida, modelo, prompt, tarea, iteracion, *,
                cwd=None, timeout=None, dir_trabajo=None, fase="", env=None,
-               rol="tarea"):
+               rol="tarea", imagenes=()):
     """Runs a task with an agent and returns its exit code (run_agente).
 
     Opens the output files (stdout/salida, stderr/salida.err) like the
@@ -540,8 +540,11 @@ def run_agente(cfg, agente, salida, modelo, prompt, tarea, iteracion, *,
         except ValueError as e:
             logx(cfg.log, f"ABORTADO: {e}")
             return 2, None
+        # --image=<file>: a bare «-i a.png -» could take the stdin «-» as a
+        # second image (the flag accepts several values).
+        adjuntos = [f"--image={ruta}" for ruta in imagenes or ()]
         cmd = [binario, "exec", "--skip-git-repo-check", *flags,
-               "--json", "-C", dir_trabajo or cwd or cfg.proyecto, "-"]
+               "--json", "-C", dir_trabajo or cwd or cfg.proyecto, *adjuntos, "-"]
         entrada = prompt.encode("utf-8")
     elif agente == "claude":
         cmd = argv_claude(binario, cfg, rol, modelo)
@@ -633,7 +636,16 @@ def notas_revisor(texto):
             if m.strip()]
 
 
-def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
+def _bloque_capturas(capturas):
+    if not capturas:
+        return ""
+    return ("Capturas de la interfaz tras el cambio (ábrelas y busca fallos "
+            "visibles: textos duplicados o sin traducir, etiquetas cortadas, "
+            "elementos que se salen o se desplazan):\n"
+            + "\n".join(f"- {c}" for c in capturas) + "\n\n")
+
+
+def revisar_diff(cfg, rev, tarea, vdiff, gate_ok="", capturas=()):
     """Dual reviewer of the diff (revisar_diff + script tail).
 
     `gate_ok`: the checks that already passed on this diff. The reviewer is
@@ -658,6 +670,7 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
               f"{contexto_block}"
               f"Tarea: {tarea}\n\n{vdiff}\n\n"
               f"{_bloque_gate_ok(gate_ok)}"
+              f"{_bloque_capturas(capturas)}"
               "Evalúa SOLO: (1) la tarea satisface su criterio, (2) no rompe "
               "nada obvio del proyecto,\n(3) sin secretos, (4) sin scope creep "
               "(cambios ajenos a la tarea).\n"
@@ -667,7 +680,7 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
               "exactamente: VERDICT: PASS o VERDICT: FAIL")
     for intento_rev in (1, 2):
         rc, _vivo = run_agente(cfg, rev, rev_out, cfg.modelo_revisor,
-                               prompt, tarea, 0, rol="revisor")
+                               prompt, tarea, 0, rol="revisor", imagenes=capturas)
         texto = _leer_fichero(rev_out)
         sin_veredicto = rc != 0 or "VERDICT:" not in texto
         if sin_autenticacion(rev_out + ".err", rev_out, int(sin_veredicto)):
