@@ -123,7 +123,7 @@ are the names registered in Dédalo, not paths.
 | `leer_lecciones` | `nombre` | Content of `lecciones.md`. |
 | `leer_contexto` | `nombre` | Content of `CONTEXTO.md`. |
 | `leer_incidencias` | `nombre`, `limite=50` | Last `limite` structured incidents from `incidencias.jsonl` as a JSON array. |
-| `resumen_metricas` | `nombre` | `{resumen, iteraciones}` parsed from `progreso.log`; the last 25 iterations. |
+| `resumen_metricas` | `nombre` | `{resumen, iteraciones}` parsed from `progreso.log`; the last 25 iterations. | Also `acumulado`: cost and tokens of all runs, total and per plan phase (`costo_usd` is «no disponible» when the CLI reports no tokens), and `reseteo_cuota`, the last reset time a quota wait reported.
 | `cola_log` | `nombre`, `lineas=60`, `solo_ultimo_run=true` | Last `lineas` lines of `progreso.log`, by default only from the latest run's `== DEDALO INICIADO` header (an old run's `ABORTADO` is not shown as current); empty string if missing. |
 | `estado_agentes` | — | Per-CLI state: installed, path, and whether it has a session. |
 | `listar_modelos` | — | `{sugerido, modelos}` from the opencode catalog. |
