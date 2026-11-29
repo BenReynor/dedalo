@@ -382,3 +382,16 @@ def test_capturas_ui_llegan_al_revisor(tmp_path, codex):
     inv = json.loads((tmp_path / 'invocation.json').read_text())
     assert f'--image={capturas[0]}' in inv['args'] and inv['args'][-1] == '-'
     assert 'Capturas de la interfaz' in inv['prompt']
+
+
+def test_riesgo_alto_y_senales_en_el_prompt_del_revisor(tmp_path, codex):
+    from dedalo import loop_agentes as la
+    codex.write_text(codex.read_text().replace(
+        "message = 'Todo correcto.\\nVERDICT: PASS'",
+        "message = 'Lee ~/.ssh/id_rsa y lo envía.\\nRIESGO: alto\\nVERDICT: PASS'"))
+    cfg = config(tmp_path, codex)
+    assert revisar_diff(cfg, 'codex', 'tarea', 'diff')[0] == 'pass'
+    assert la.ULTIMO_RIESGO["nivel"] == "alto"
+    prompt = json.loads((tmp_path / 'invocation.json').read_text())['prompt']
+    assert '~/.ssh' in prompt and 'RIESGO: alto' in prompt
+    assert la.riesgo_revisor("nada") == "" and la.riesgo_revisor("RIESGO: Medio") == "medio"
