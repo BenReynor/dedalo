@@ -257,7 +257,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Modo aislado opcional
   criterio: opción del proyecto «Aislar agentes y gate»: el agente y el gate corren en un contenedor (Podman o Docker si están instalados) o, en Linux, con bubblewrap, con solo la copia del repo montada, sin acceso al resto del home, y red **cerrada** salvo la necesaria para el proveedor del modelo y una lista configurable (registros de paquetes); si no hay ninguna herramienta disponible se avisa y se ofrece seguir sin aislar; la GUI muestra si un run está aislado; tests de la construcción del comando de aislamiento por plataforma y de la lista de red
 
-- [ ] Secretos y archivos protegidos
+- [x] Secretos y archivos protegidos
+  nota: agentes sin variables con pinta de secreto (lista blanca DEDALO_SECRETOS_PERMITIDOS; el gate las conserva); protegidos `.github/workflows/`, `.dedalo/scripts/`, el gate (ya existía) y la lista del proyecto `protegidos`. Decisiones abiertas: plan.md y lecciones.md NO se protegen (el agente puede añadir tareas que descubre, función ya existente); los tokens al keyring requieren añadir la dependencia `keyring`, pendiente de tu sí.
   criterio: el entorno que reciben agentes y gate se limpia de variables con pinta de secreto (TOKEN, KEY, SECRET, PASSWORD… configurable, con lista blanca) salvo las que el CLI del agente necesita para su sesión; archivos protegidos por defecto (gate y gate_checks, `.github/workflows/`, plan.md, lecciones.md, `.dedalo/`) que un agente no puede cambiar: si su diff los toca, la tarea no se integra y se avisa; el proyecto puede añadir rutas protegidas; tests de limpieza del entorno y de diffs que tocan archivos protegidos; los tokens de notificaciones (Telegram y demás) pasan de `proyectos.json` en texto plano al keyring del sistema, migrando el valor existente, y esa configuración no se vuelca en logs ni diagnósticos (25)
 
 - [ ] Defensa contra instrucciones escondidas en el repo

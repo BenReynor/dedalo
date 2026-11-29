@@ -636,3 +636,13 @@ def test_revisor_cruzado_elige_otro_proveedor(monkeypatch):
     instalados.discard("codex")
     revisor, nota = la.revisor_cruzado(cfg, "claude", "", "claude", "")
     assert revisor == "claude" and "no hay otro proveedor" in nota
+
+
+def test_el_agente_no_recibe_secretos_pero_si_su_clave():
+    from dedalo import loop_agentes as la
+    env = {"PATH": "/bin", "GITHUB_TOKEN": "g", "DB_PASSWORD": "p", "AWS_SECRET_ACCESS_KEY": "a",
+           "ANTHROPIC_API_KEY": "k", "OPENAI_API_KEY": "o", "MONKEY": "ok", "SSH_PRIVATE": "s",
+           "DEDALO_SECRETOS_PERMITIDOS": "DB_PASSWORD"}
+    limpio = la.entorno_sin_secretos(env)
+    assert set(limpio) == {"PATH", "DB_PASSWORD", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
+                           "MONKEY", "DEDALO_SECRETOS_PERMITIDOS"}

@@ -732,6 +732,46 @@ def _mapear(cfg):
         pass
 
 
+PROTEGIDOS_DEFECTO = (".github/workflows/", ".dedalo/scripts/")
+
+
+def protegidos_tocados(cfg, rutas_cambiadas):
+    """Changed paths under the protected ones (CI workflows, Dédalo's scripts
+    and the project's extra list «protegidos»). plan.md stays editable: agents
+    may add the tasks they discover."""
+    extra = [p.strip() for p in cfg.environ.get("PROTEGIDOS", "").split(",") if p.strip()]
+    patrones = list(PROTEGIDOS_DEFECTO) + extra
+    fuera = []
+    for r in rutas_cambiadas:
+        r = r.strip().strip('"')
+        if any(r == p.rstrip("/") or (p.endswith("/") and r.startswith(p)) or r == p
+               for p in patrones):
+            fuera.append(r)
+        elif r.endswith("/"):
+            # git status shows a new untracked dir as «.github/»: look inside.
+            for p in patrones:
+                if p.startswith(r):
+                    base = os.path.join(getattr(cfg, "proyecto", ""), p)
+                    for raiz, _d, ficheros in os.walk(base):
+                        fuera += [os.path.relpath(os.path.join(raiz, f),
+                                                  getattr(cfg, "proyecto", "")) for f in ficheros]
+                    if os.path.isfile(base.rstrip("/")):
+                        fuera.append(p.rstrip("/"))
+    return sorted(set(fuera))
+
+
+def restaurar_protegidos(cfg, rutas_tocadas):
+    """Puts protected paths back as committed (new ones are removed)."""
+    for r in rutas_tocadas:
+        if run_git(cfg.proyecto, "ls-files", "--error-unmatch", "--", r)[0] == 0:
+            run_git(cfg.proyecto, "checkout", "-q", "HEAD", "--", r)
+        else:
+            try:
+                os.remove(os.path.join(cfg.proyecto, r))
+            except OSError:
+                pass
+
+
 def backup_gate(cfg):
     """Copies gate.sh and gate_checks/ to a temporary directory (backup_gate())."""
     dir_backup = tempfile.mkdtemp(prefix="dedalo-gate-")
@@ -1921,6 +1961,20 @@ def _run(cfg):
                             "el agente cambió de rama (requiere revisión humana)",
                             tarea=tarea, iteracion=iteracion, rama=rama_tarea)
                 return 3
+
+            tocados = protegidos_tocados(cfg, nuevos + borrados)
+            if tocados:
+                lista = ", ".join(tocados[:8])
+                restaurar_protegidos(cfg, tocados)
+                mensaje(cfg, f"[dedalo] ✗ el agente cambió archivos protegidos ({lista}): "
+                             "restaurados, intento anulado.")
+                logx(cfg.log, f"PROTEGIDOS ALTERADOS por el agente (intento {intento}): {lista}")
+                _incidencia(cfg, "protegidos_alterados", lista, tarea=tarea,
+                            iteracion=iteracion, rama=rama_tarea)
+                cfg.vivo.resultado("Gate", False, f"archivos protegidos: {lista}")
+                pre = (f"No cambies {lista}: son archivos protegidos del proyecto. "
+                       "Tu cambio en ellos se descartó. ")
+                continue
 
             if not gate_intacto(dir_gate, cfg):
                 restaurar_gate(dir_gate, cfg)
