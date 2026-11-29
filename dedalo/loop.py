@@ -931,6 +931,83 @@ def tomar_pista(proyecto, tarea):
     return texto
 
 
+MAX_LECCIONES_PROMPT = 8000   # characters of lecciones.md that go into a prompt
+MAX_CONTEXTO_PROMPT = 12000   # same for CONTEXTO.md
+MAX_LECCIONES_ARCHIVO = 40000  # beyond this, old automatic entries are archived
+
+
+def _palabras(texto):
+    return {w for w in re.findall(r"[a-záéíóúñ0-9_]{4,}", (texto or "").lower())}
+
+
+def lecciones_para_prompt(texto, tarea="", criterio="", maximo=MAX_LECCIONES_PROMPT):
+    """The part of lecciones.md worth sending with this task.
+
+    The whole file went into every prompt (54 KB ≈ 13 500 tokens on ARGUS).
+    Now: the hand-written head, then the «## » entries that share words with
+    the task or its criterion, then the most recent ones, up to `maximo`.
+    """
+    if len(texto) <= maximo:
+        return texto
+    partes = re.split(r"(?m)^(?=## )", texto)
+    cabeza, entradas = partes[0], partes[1:]
+    if len(cabeza) > maximo // 2:
+        cabeza = cabeza[: maximo // 2] + "\n[… cabecera recortada …]\n"
+    clave = _palabras(tarea + " " + criterio)
+    puntuadas = sorted(range(len(entradas)), key=lambda i: (
+        -len(_palabras(entradas[i]) & clave), -i))
+    elegidas, usado = [], len(cabeza)
+    for i in puntuadas:
+        if usado + len(entradas[i]) > maximo:
+            continue
+        elegidas.append(i)
+        usado += len(entradas[i])
+    fuera = len(entradas) - len(elegidas)
+    nota = (f"\n[{fuera} lección(es) más no incluidas aquí: léelas en lecciones.md si "
+            "las necesitas]\n") if fuera else ""
+    return cabeza + "".join(entradas[i] for i in sorted(elegidas)) + nota
+
+
+def _medir(cfg, datos):
+    """A measurement line («tipo») in metrics.jsonl; agent-call readers skip it."""
+    try:
+        with open(cfg.metrics, "a", encoding="utf-8") as f:
+            f.write(json.dumps(datos, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+def recortar(texto, maximo, nombre):
+    """`texto` up to `maximo` characters, saying it was cut."""
+    if len(texto) <= maximo:
+        return texto
+    return texto[:maximo] + f"\n[… {nombre} recortado: {len(texto) - maximo} caracteres más; " \
+                            "léelo entero en el archivo si lo necesitas]\n"
+
+
+def archivar_lecciones(cfg, maximo=MAX_LECCIONES_ARCHIVO, conservar=25):
+    """When lecciones.md passes `maximo`, its oldest automatic entries («## »)
+    move to .dedalo/estado/archivo/, keeping the head and the newest
+    `conservar`. Returns how many were archived."""
+    texto = _leer(cfg.lecciones)
+    if len(texto) <= maximo or not rutas.es_nuevo(cfg.proyecto):
+        return 0
+    partes = re.split(r"(?m)^(?=## )", texto)
+    cabeza, entradas = partes[0], partes[1:]
+    if len(entradas) <= conservar:
+        return 0
+    viejas, nuevas = entradas[:-conservar], entradas[-conservar:]
+    carpeta = os.path.join(rutas.dir_estado(cfg.proyecto), "archivo")
+    os.makedirs(carpeta, exist_ok=True)
+    destino = os.path.join(carpeta, "lecciones-" + time.strftime("%Y%m%d-%H%M%S") + ".md")
+    with open(destino, "w", encoding="utf-8") as f:
+        f.write("".join(viejas))
+    with open(cfg.lecciones, "w", encoding="utf-8") as f:
+        f.write(cabeza.rstrip() + f"\n\n> {len(viejas)} lecciones antiguas archivadas en "
+                f"{os.path.relpath(destino, cfg.proyecto)}\n\n" + "".join(nuevas))
+    return len(viejas)
+
+
 def claves_tarea(plan_md, titulo=None):
     """Per-task keys (agente, modelo, peso, revisor, modelo_revisor) of the
     first pending task, or of the pending task `titulo`."""
@@ -1637,6 +1714,10 @@ def _run(cfg):
                 logx(cfg.log, f"Procesos sobrantes de la iteración {iteracion} "
                               f"terminados: {len(sobrantes)} (pids "
                               f"{', '.join(map(str, sobrantes[:10]))})")
+        archivadas = archivar_lecciones(cfg)
+        if archivadas:
+            logx(cfg.log, f"lecciones.md compactado: {archivadas} lecciones antiguas archivadas")
+            _commit_memoria(cfg, "lecciones archivadas", iteracion)
         if incorporar_tareas_nuevas(cfg):
             _commit_memoria(cfg, "tareas añadidas", iteracion)
         nuevo_formato = rutas.es_nuevo(cfg.proyecto)
@@ -1780,11 +1861,11 @@ def _run(cfg):
             lecciones_ctx = ""
             if os.path.exists(cfg.lecciones) and \
                     os.path.getsize(cfg.lecciones) > 0:
-                lecciones_ctx = _leer(cfg.lecciones)
+                lecciones_ctx = lecciones_para_prompt(_leer(cfg.lecciones), tarea, criterio)
             contexto_ctx = ""
             if os.path.exists(cfg.contexto) and \
                     os.path.getsize(cfg.contexto) > 0:
-                contexto_ctx = _leer(cfg.contexto)
+                contexto_ctx = recortar(_leer(cfg.contexto), MAX_CONTEXTO_PROMPT, "CONTEXTO.md")
             criterio_texto = criterio or "<sin criterio explícito; usa los tests/mapeo.txt como contrato>"
             contexto_block = ("CONTEXTO DEL PROYECTO (de qué trata, requisitos, "
                               "filosofía y estructura — respétalo):\n"
@@ -1825,6 +1906,11 @@ def _run(cfg):
                       "cambiaste y qué tests corriste.")
 
             pre = ""  # consumed: later failures set it again
+            if intento == 1:
+                _medir(cfg, {"tipo": "prompt", "iter": iteracion, "tarea": tarea,
+                             "tokens_aprox": len(prompt) // 4,
+                             "lecciones": len(lecciones_ctx) // 4,
+                             "contexto": len(contexto_ctx) // 4})
             cfg.vivo.fase("Agente")
             if verificacion_restaurada and intento == 1:
                 rc = 0
@@ -1995,6 +2081,11 @@ def _run(cfg):
             rc_gate, gate_out = _run_gate(cfg, criterio)
             gate_salida = _leer(gate_out)
             _guardar_gate_iter(cfg, iteracion, intento, gate_salida)
+            tiempos = dict(re.findall(r"\[GATE\] ⏱ (\S+): ([\d.]+) s", gate_salida))
+            if tiempos:
+                _medir(cfg, {"tipo": "gate", "iter": iteracion, "intento": intento,
+                             "checks": {k: float(v) for k, v in tiempos.items()},
+                             "total": round(sum(float(v) for v in tiempos.values()), 2)})
             rc_gate = _tolerar(cfg, rc_gate, gate_salida)
             if usa_codex and codex_cli.sandbox_roto(gate_salida):
                 mensaje(cfg, f"[dedalo] ✗✗ juez: {codex_cli.MENSAJE_SANDBOX_ROTO}")

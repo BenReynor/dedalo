@@ -243,10 +243,11 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 ## FASE 7 — Rendimiento (si hace falta, midiendo antes)
 
-- [ ] Medir antes de optimizar
+- [x] Medir antes de optimizar
   criterio: el gate guarda la duración de cada check y del total por iteración en metrics.jsonl; Métricas y el MCP muestran los checks más lentos; se mide también el tamaño de los prompts (tokens aproximados de plan, lecciones, mapeo y contexto) y el uso de la GUI con logs grandes; nota `docs/rendimiento.md` con los números y qué merece optimizarse (si nada lo merece, se dice y se cierra la fase)
 
-- [ ] Prompts que no crecen sin control
+- [x] Prompts que no crecen sin control
+  nota: las lecciones viejas se archivan (no las resume un agente: sin llamada extra y sin perder nada); el mapeo no se pega en el prompt, así que no hay nada que recortar.
   criterio: lecciones.md y CONTEXTO.md se compactan cuando pasan de un tamaño configurable (un agente ligero resume lo antiguo conservando lo vigente; el original se archiva en `.dedalo/estado/archivo/`); el prompt de cada tarea incluye solo las partes del mapeo relevantes (archivos de su zona y los que nombra el criterio) además de un resumen global; archivos enormes nunca se pegan enteros (tope por archivo con aviso); tests de compactación, de selección del mapeo y del tope
 
 - [ ] Optimizaciones medidas

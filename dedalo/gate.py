@@ -23,6 +23,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 from . import gate_env, rutas
 
@@ -245,6 +246,7 @@ def correr(proyecto, bash=None, solo=""):
         os.environ["GATE_CHECKS_OK"] = ", ".join(pasados)
         os.environ["GATE_CHECKS_FALLO"] = ", ".join(c for _l, c, _r in fallos)
         usado = grupo.get(".sh") or grupo.get(".py")
+        t0 = time.monotonic()
         if ".sh" in grupo and bash:
             usado = grupo[".sh"]
             rc = _correr_sh(proyecto, usado, bash)
@@ -257,6 +259,7 @@ def correr(proyecto, bash=None, solo=""):
             print(f"[GATE] ⚠ {os.path.basename(usado)}: no hay bash ni .py, "
                   "se omite")
             rc = 0
+        print(f"[GATE] ⏱ {os.path.basename(usado)}: {time.monotonic() - t0:.1f} s")
         if rc != 0:
             fallos.append((_lenguaje_de(os.path.basename(usado)),
                            os.path.basename(usado), rc))

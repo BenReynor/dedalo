@@ -450,3 +450,23 @@ def resumen_revisor(ruta_proyecto: str) -> dict[str, Any]:
             "juez_rechazos": juez_no,
             "tasa_hallazgos": round((fallos + notas) / n, 3) if n else None}
 
+
+def checks_lentos(ruta_proyecto: str, top: int = 5) -> list[dict[str, Any]]:
+    """Slowest gate checks on average, from the «tipo: gate» lines."""
+    suma: dict[str, list[float]] = {}
+    for m in _leer_metrics_jsonl(ruta_proyecto, "gate"):
+        for nombre, seg in (m.get("checks") or {}).items():
+            suma.setdefault(nombre, []).append(float(seg))
+    medias = sorted(((sum(v) / len(v), k, len(v)) for k, v in suma.items()), reverse=True)
+    return [{"check": k, "media_s": round(med, 1), "veces": n} for med, k, n in medias[:top]]
+
+
+def tamano_prompts(ruta_proyecto: str) -> dict[str, Any]:
+    """Average approximate tokens of the task prompts and their biggest parts."""
+    ps = _leer_metrics_jsonl(ruta_proyecto, "prompt")
+    if not ps:
+        return {}
+    med = lambda k: round(sum(p.get(k, 0) for p in ps) / len(ps))  # noqa: E731
+    return {"iteraciones": len(ps), "tokens_medios": med("tokens_aprox"),
+            "lecciones_medios": med("lecciones"), "contexto_medios": med("contexto")}
+

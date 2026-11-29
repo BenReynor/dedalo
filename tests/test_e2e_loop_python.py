@@ -147,8 +147,12 @@ def test_iteracion_con_trabajo_completa_el_run(tmp_path):
 
     # metrics.jsonl with the agent metric (rc 0 and estimated cost).
     metricas = (proyecto / "metrics.jsonl").read_text(encoding="utf-8")
-    d = json.loads(metricas.splitlines()[0])
+    lineas = [json.loads(li) for li in metricas.splitlines()]
+    d = next(x for x in lineas if "tipo" not in x)
     assert d["agente"] == "opencode" and d["rc"] == 0
+    # measurements of the prompt size and the gate's checks are recorded too
+    assert any(x.get("tipo") == "prompt" and x["tokens_aprox"] > 0 for x in lineas)
+    assert any(x.get("tipo") == "gate" and "01_x.sh" in x["checks"] for x in lineas)
     assert d["costo_usd"] > 0
     assert "Costo estimado acumulado:" in log
 

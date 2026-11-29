@@ -460,3 +460,28 @@ def test_archivos_protegidos(tmp_path):
                                              ".dedalo/scripts/gate.sh"])
     assert tocados == [".dedalo/scripts/gate.sh", ".github/workflows/ci.yml", "config/prod.yml",
                        "secretos/a.txt"]
+
+
+def test_lecciones_acotadas_en_el_prompt_y_archivado(tmp_path):
+    from types import SimpleNamespace
+
+    from dedalo import loop as _loop
+    cabeza = "# Lecciones\n\n- regla de cabecera\n"
+    entradas = "".join(f"## 2026-11-{i:02d} — Tarea {i}\n" + ("relleno " * 100) + "\n"
+                       for i in range(1, 30))
+    entradas += "## 2026-11-30 — Tarea del minimapa\nEl minimapa necesita resvg.\n"
+    texto = cabeza + entradas
+    corto = _loop.lecciones_para_prompt(texto, "Arreglar el minimapa", "", maximo=3000)
+    assert len(corto) <= 3200 and "regla de cabecera" in corto
+    assert "El minimapa necesita resvg." in corto and "no incluidas aquí" in corto
+    assert _loop.lecciones_para_prompt("corto", maximo=3000) == "corto"
+    assert _loop.recortar("x" * 50, 10, "CONTEXTO.md").startswith("x" * 10 + "\n[… CONTEXTO.md")
+    (tmp_path / ".dedalo" / "estado").mkdir(parents=True)
+    lecc = tmp_path / "lecciones.md"
+    lecc.write_text(texto, encoding="utf-8")
+    cfg = SimpleNamespace(proyecto=str(tmp_path), lecciones=str(lecc))
+    assert _loop.archivar_lecciones(cfg, maximo=5000, conservar=5) == 25
+    nuevo = lecc.read_text(encoding="utf-8")
+    assert "regla de cabecera" in nuevo and nuevo.count("\n## ") == 5
+    assert "25 lecciones antiguas archivadas" in nuevo
+    assert len(list((tmp_path / ".dedalo" / "estado" / "archivo").glob("lecciones-*.md"))) == 1
