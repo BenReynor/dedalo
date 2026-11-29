@@ -404,6 +404,28 @@ def elegir_revisor(cfg):
     return ""
 
 
+def proveedor(agente, modelo=""):
+    """Company behind an agent/model: claude → anthropic, codex → openai,
+    opencode → the model's prefix (anthropic/…, openai/…, opencode/…)."""
+    if agente == "claude":
+        return "anthropic"
+    if agente == "codex":
+        return "openai"
+    return (modelo or "").split("/", 1)[0] if "/" in (modelo or "") else (agente or "")
+
+
+def revisor_cruzado(cfg, tarea, modelo_tarea, revisor, modelo_revisor):
+    """(reviewer, note): a reviewer from another company than the task agent,
+    if one is installed; otherwise the configured one and why."""
+    if proveedor(revisor, modelo_revisor) != proveedor(tarea, modelo_tarea):
+        return revisor, ""
+    for a in ("codex", "claude"):
+        if a != tarea and proveedor(a) != proveedor(tarea, modelo_tarea) and agente_ok(a, cfg):
+            return a, f"revisión cruzada: {a} revisa el trabajo de {tarea}"
+    return revisor, (f"revisión cruzada no posible: no hay otro proveedor instalado; "
+                     f"revisa {revisor}")
+
+
 def sin_autenticacion(stderr_file, stdout_file, corroborar):
     """REAL auth suspicion: pattern in full stderr or in the last 40
     lines of stdout, corroborated with a no-work iteration."""

@@ -846,7 +846,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            revisor_estricto: bool | None = None,
                            capturas_cmd: str | None = None,
                            respaldo: list[dict] | None = None,
-                           pesos: dict | None = None) -> str:
+                           pesos: dict | None = None,
+                           revision_cruzada: bool | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -887,7 +888,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
             cambios["hasta"] = hasta
     for clave, valor in (("dual", dual), ("reanudar_tras_cuota", reanudar_tras_cuota),
                          ("pausa_por_fase", pausa_por_fase),
-                         ("revisor_estricto", revisor_estricto)):
+                         ("revisor_estricto", revisor_estricto),
+                         ("revision_cruzada", revision_cruzada)):
         if valor is not None:
             cambios[clave] = bool(valor)
     if respaldo is not None:

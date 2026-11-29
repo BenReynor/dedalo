@@ -161,7 +161,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: mapeo de pesos en el lanzamiento/MCP (`pesos`) y resolución tarea > peso > proyecto; mostrarlo junto a cada tarea en la GUI va con «Lista de tareas en Ejecutar».
   criterio: en los ajustes del proyecto (GUI y `configurar_lanzamiento`) cada peso apunta a un agente+modelo (por defecto ligero = el modelo barato del agente, normal = el actual, pesado = el más capaz disponible); cambiar el mapeo no obliga a tocar el plan; la GUI muestra junto a cada tarea el agente/modelo que usará; tests de resolución (tarea con modelo explícito > peso > proyecto)
 
-- [ ] Revisor de otra empresa
+- [x] Revisor de otra empresa
   criterio: opción «revisión cruzada»: el revisor se elige automáticamente de un proveedor distinto al del agente que hizo la tarea, si hay otro instalado (p. ej. código de claude revisado por codex y al revés); si no hay, se usa el revisor configurado y se anota; tests de elección del revisor
 
 - [x] Cadena de respaldo por cuota

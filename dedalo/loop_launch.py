@@ -270,6 +270,8 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     extra = conf.get("comandos_extra")
     if extra:
         env["COMANDOS_EXTRA"] = " ".join(extra) if isinstance(extra, list) else str(extra)
+    if conf.get("revision_cruzada"):
+        env["REVISION_CRUZADA"] = "1"
     if conf.get("pesos"):
         env["PESOS"] = json.dumps(conf["pesos"], ensure_ascii=False)
     if conf.get("respaldo"):

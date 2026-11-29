@@ -620,3 +620,19 @@ def test_revisor_carga_las_skills_que_nombra_la_tarea(tmp_path):
     texto = prompt.read_text(encoding="utf-8")
     assert "Si la tarea nombra una skill, cárgala" in texto
     assert "no intentes cargar ninguna" not in texto
+
+
+def test_revisor_cruzado_elige_otro_proveedor(monkeypatch):
+    from types import SimpleNamespace
+
+    from dedalo import loop_agentes as la
+    instalados = {"claude", "codex"}
+    monkeypatch.setattr(la, "agente_ok", lambda a, cfg: a in instalados)
+    cfg = SimpleNamespace()
+    assert la.revisor_cruzado(cfg, "claude", "", "claude", "")[0] == "codex"
+    assert la.revisor_cruzado(cfg, "codex", "", "codex", "")[0] == "claude"
+    assert la.revisor_cruzado(cfg, "opencode", "anthropic/sonnet", "opencode", "anthropic/haiku")[0] == "codex"
+    assert la.revisor_cruzado(cfg, "claude", "", "codex", "") == ("codex", "")
+    instalados.discard("codex")
+    revisor, nota = la.revisor_cruzado(cfg, "claude", "", "claude", "")
+    assert revisor == "claude" and "no hay otro proveedor" in nota
