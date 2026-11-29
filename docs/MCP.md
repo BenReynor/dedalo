@@ -143,6 +143,7 @@ The first three live at the project root. The four run artifacts live under
 | `correr_gate` | `nombre`, `timeout_s=1800` | Runs the gate **blocking** and returns `{rc, stdout, stderr}`; on timeout returns `{rc: -1, timeout: true, ...}`. Without gate consent it returns `rc: 3` and does not execute the checks. |
 | `configurar_lanzamiento` | `nombre`, optional `iteraciones`, `agente_cli`, `agente`, `revisor_cli`, `revisor`, `costo_max`, `hasta`, `dual`, `reanudar_tras_cuota` | Validates and saves the project's launch settings (the Run panel's fields) in `proyectos.json`; only the given fields change. `iteraciones=0` = automatic (pending tasks + 30 %, at least +3). Applies on the next `iniciar_loop`. |
 | `integrar_run` | `nombre` | Fast-forwards the launch's parent branch (`padre`) to the newest run branch that has work it lacks. Refuses while the loop runs or with uncommitted changes; if the parent moved on (no fast-forward) it touches nothing and says so. `estado_proyecto` shows `run_sin_integrar` when there is such a run. To integrate automatically at the end of every run, set the launch's work branch (`trabajo`) to the parent. |
+| `esperar_evento` | `nombre`, `tipos` (commit, fallo, bloqueo, pausa, cuota, fin; default all), `timeout=300` (max 3600), `desde` | Blocks until the loop writes a matching event and returns `{evento, linea, desde}`; pass `desde` back to continue without missing events. Returns `timeout` when nothing happened, and `fin` if the loop is no longer running. Use it instead of polling `estado_loop`/`cola_log`. |
 | `iniciar_loop` | `nombre` | Starts the engine in the background. Returns `{nombre, pid, baseline, agente_tarea, agente_revisor, revision_manual, fichas}`; it waits up to 120 s for the baseline, so `baseline.estado` is `ok`, `tolerado`, `fallo` (with `checks` and the last lines of the gate output in `salida`) or `pendiente`. Refuses if the loop is already running, there is no internet, the gate is not trusted, or no agent has a session. |
 | `estado_loop` | `nombre` | `{nombre, corriendo, pid, origen, revision_pendiente, tarea_en_revision, baseline}`. Reflects loops started by the GUI too; `baseline` is the latest run's baseline state (see `iniciar_loop`). |
 | `detener_loop` | `nombre`, `espera_s=5` | Stops the loop's whole process group (TERM, then KILL). Returns `{nombre, pid, detenido}`; `detenido: false` if it was not running or the process could not be stopped. |
@@ -179,7 +180,7 @@ model starts with Dédalo's vocabulary and file layout already loaded.
 5. `confiar_gate` once (or after the checks change).
 6. `correr_gate` → catch a broken baseline before spending tokens.
 7. `iniciar_loop` → start it; keep the returned `pid`.
-8. Poll `estado_loop` every 30–60 s and read `cola_log` for progress.
+8. Call `esperar_evento` (or poll `estado_loop` every 30–60 s) and read `cola_log` for detail.
 9. If `revision_pendiente` is true, inspect the diff in the project (the MCP
    surface does not expose a diff tool), then `resolver_revision` with
    `APPROVE` or `REJECT` plus a reason. `APPROVE` only takes effect with

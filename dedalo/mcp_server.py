@@ -736,6 +736,63 @@ def integrar_run(nombre: str) -> str:
                       ensure_ascii=False, indent=2)
 
 
+# progreso.log line markers per event type (first match wins).
+EVENTOS = (
+    ("bloqueo", ("tarea BLOQUEADA",)),
+    ("pausa", ("PAUSA DEL PLAN",)),
+    ("cuota", ("ESPERANDO CUOTA", "tokens/cuota agotados")),
+    ("fin", ("== DEDALO FINALIZADO", "ABORTADO:")),
+    ("commit", ("commit en dedalo/",)),
+    ("fallo", ("GATE FALLÓ", "REVISOR FAIL", "AGENTE FALLÓ")),
+)
+
+
+def _clasificar(linea):
+    for tipo, marcas in EVENTOS:
+        if any(mk in linea for mk in marcas):
+            return tipo
+    return ""
+
+
+def esperar_evento(nombre: str, tipos: list[str] | None = None, timeout: int = 300,
+                   desde: int | None = None) -> str:
+    """Waits for the loop's next event and returns it, without reading the log.
+
+    `tipos`: any of commit, fallo, bloqueo, pausa, cuota, fin (default: all).
+    `desde`: byte offset of progreso.log returned by a previous call (default:
+    only events from now on). Returns {evento, linea, desde} or
+    {evento: "timeout"}; if the loop stops without a matching line, "fin".
+    """
+    ruta = rutas.log(_ruta_de(nombre))
+    tipos = set(tipos or [t for t, _m in EVENTOS])
+    try:
+        pos = os.path.getsize(ruta) if desde is None else int(desde)
+    except OSError:
+        pos = 0
+    limite = time.time() + max(1, min(int(timeout), 3600))
+    while True:
+        try:
+            with open(ruta, "rb") as f:
+                f.seek(pos)
+                datos = f.read()
+        except OSError:
+            datos = b""
+        completo = datos[:datos.rfind(b"\n") + 1]
+        for cruda in completo.splitlines(keepends=True):
+            pos += len(cruda)
+            linea = cruda.decode("utf-8", "replace").strip()
+            tipo = _clasificar(linea)
+            if tipo and tipo in tipos:
+                return json.dumps({"evento": tipo, "linea": linea[:400], "desde": pos},
+                                  ensure_ascii=False, indent=2)
+        if not _estado_loop(nombre)["corriendo"] and "fin" in tipos:
+            return json.dumps({"evento": "fin", "linea": "el loop no está corriendo",
+                               "desde": pos}, ensure_ascii=False, indent=2)
+        if time.time() >= limite:
+            return json.dumps({"evento": "timeout", "desde": pos}, ensure_ascii=False, indent=2)
+        time.sleep(2)
+
+
 AGENTES_CLI = ("auto", "claude", "codex", "opencode")
 
 
@@ -858,7 +915,7 @@ def manual() -> str:
 
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
-               configurar_lanzamiento, integrar_run,
+               configurar_lanzamiento, integrar_run, esperar_evento,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,
