@@ -505,6 +505,10 @@ def instalar_proyecto(ruta: str, nombre: str = "", plantilla: str = "",
     creados = plantillas.instalar(ruta, plantilla or None)
     git = plantillas.inicializar_git(ruta)
     proyectos.registrar(nombre, ruta)
+    # New projects: the loop works in its own copy, the user's folder stays free.
+    config = dict(proyectos.leer_config_proyecto(nombre))
+    config.setdefault("lanzamiento", {}).setdefault("trabajo_aislado", True)
+    proyectos.guardar_config_proyecto(proyectos.cargar(), nombre, config)
     activas = plantillas.plantillas_de(ruta)
     return json.dumps({"nombre": nombre, "ruta": ruta,
                        "plantillas": activas,
@@ -1042,7 +1046,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            capturas_cmd: str | None = None,
                            respaldo: list[dict] | None = None,
                            pesos: dict | None = None,
-                           revision_cruzada: bool | None = None) -> str:
+                           revision_cruzada: bool | None = None,
+                           trabajo_aislado: bool | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -1084,7 +1089,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
     for clave, valor in (("dual", dual), ("reanudar_tras_cuota", reanudar_tras_cuota),
                          ("pausa_por_fase", pausa_por_fase),
                          ("revisor_estricto", revisor_estricto),
-                         ("revision_cruzada", revision_cruzada)):
+                         ("revision_cruzada", revision_cruzada),
+                         ("trabajo_aislado", trabajo_aislado)):
         if valor is not None:
             cambios[clave] = bool(valor)
     if respaldo is not None:

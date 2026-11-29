@@ -737,3 +737,53 @@ def test_un_agente_que_toca_el_ci_no_integra_ese_cambio(tmp_path):
     tracked = subprocess.run(["git", "log", "--all", "--name-only", "--format="], cwd=proyecto,
                              capture_output=True, text=True).stdout
     assert ".github/workflows/ci.yml" not in tracked
+
+
+def test_copia_de_trabajo_propia_no_pisa_la_carpeta_del_usuario(tmp_path, monkeypatch):
+    """With trabajo_aislado the loop works in .dedalo/trabajo/run: a file the
+    user edits in their folder meanwhile never enters the task's commit."""
+    from unittest import mock
+
+    import dedalo.net
+    from dedalo import loop as _loop
+    proyecto = tmp_path / "proyecto"
+    proyecto.mkdir()
+    _git("init", "-q", "-b", "master", cwd=proyecto)
+    _git("config", "user.email", "t@t", cwd=proyecto)
+    _git("config", "user.name", "T", cwd=proyecto)
+    (proyecto / ".gitignore").write_text(".dedalo/\n", encoding="utf-8")
+    (proyecto / "plan.md").write_text("# PLAN\n\n- [ ] t1: crear modulo nuevo\n"
+                                      "      criterio: existe src/nuevo.py\n", encoding="utf-8")
+    checks = proyecto / ".dedalo" / "scripts" / "gate_checks"
+    checks.mkdir(parents=True)
+    (checks / "01_x.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    (checks / "01_x.sh").chmod(0o755)
+    (proyecto / ".dedalo" / "estado").mkdir()
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "base", cwd=proyecto)
+    usuario = proyecto / "mio.txt"
+    bin_ = tmp_path / "bin" / "opencode"
+    bin_.parent.mkdir(parents=True)
+    bin_.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1" = "debug" ]; then echo "{}"; exit 0; fi\n'
+        'if [ "$1" = "session" ]; then echo "[]"; exit 0; fi\n'
+        f"echo 'editado por el usuario' > '{usuario}'\n"
+        'mkdir -p src\nprintf \'print("nuevo")\\n\' > src/nuevo.py\n'
+        'echo \'{"usage":{"input_tokens":1,"output_tokens":1}}\'\n', encoding="utf-8")
+    bin_.chmod(0o755)
+    for k, v in {**_entorno(bin_), "TRABAJO_AISLADO": "1"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("DEDALO_COPIA", raising=False)
+    monkeypatch.delenv("DEDALO_CARPETA_USUARIO", raising=False)
+    monkeypatch.chdir(proyecto)
+    with mock.patch.object(dedalo.net, "hay_internet", lambda: True):
+        rc = _loop.main([str(proyecto / "plan.md")])
+    log = (proyecto / ".dedalo" / "estado" / "progreso.log").read_text(encoding="utf-8")
+    assert rc == 0, log[-2000:]
+    assert "COPIA DE TRABAJO" in log
+    assert (proyecto / ".dedalo" / "trabajo" / "run" / "src" / "nuevo.py").exists()
+    commits = subprocess.run(["git", "log", "--all", "--name-only", "--format="], cwd=proyecto,
+                             capture_output=True, text=True).stdout
+    assert "src/nuevo.py" in commits and "mio.txt" not in commits
+    assert usuario.read_text(encoding="utf-8").strip() == "editado por el usuario"

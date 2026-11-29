@@ -165,6 +165,7 @@ csharp, cpp, dart, php, ruby, swift, shell, generic and the optional **e2e**
   fallback chain it goes on with the next agent at once.
 - **Costs**: an estimate (attempts × cost per iteration) unless the CLI
   reports tokens; set a budget before leaving it unattended.
+- **Your folder stays free** (`trabajo_aislado`, on for new projects): the loop works in its own copy `.dedalo/trabajo/run` (a git worktree that borrows `node_modules`, `.venv` and `target` from your folder), so you can open, test and edit your folder while it runs. At the end it integrates into your work branch; if your folder has uncommitted changes it leaves the work on `dedalo/<run>` for `integrar_run`.
 - **Undo a run**: `deshacer_run` (MCP) previews and then moves the branch back,
   keeping everything in a backup branch.
 
