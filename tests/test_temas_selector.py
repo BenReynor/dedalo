@@ -25,8 +25,9 @@ from dedalo import selector_modelo, temas  # noqa: E402
 # ---------- themes ----------
 
 
-def test_hay_nueve_temas_y_no_se_repiten():
-    assert len(temas.NOMBRES) == 9, f"esperados 9 temas, hay {len(temas.NOMBRES)}"
+def test_hay_trece_temas_y_no_se_repiten():
+    # 9 classic themes + 4 game themes (Dédalo 3).
+    assert len(temas.NOMBRES) == 13, f"esperados 13 temas, hay {len(temas.NOMBRES)}"
     assert len(set(temas.NOMBRES)) == len(temas.NOMBRES), "hay nombres repetidos"
 
 

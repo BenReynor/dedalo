@@ -72,6 +72,10 @@ The left sidebar lists your projects (➕ adds one) and the sections
 - **Metrics**: tasks per iteration, estimated cost, gate and reviewer results;
   Export CSV.
 - **Security**: phone notifications (see §9).
+- **Settings** (⚙): theme, language and game mode. The theme applies at once.
+  The 🎮 game themes (Retro pixel, HUD cyberpunk, Anime, Fantasy RPG) also
+  change the font (free fonts bundled with Dédalo), the shape of borders, the
+  section icons and the task tree's colours.
 
 ![Run view](capturas/en/run.png)
 

@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-from PySide6.QtCore import QProcess, QSettings, QTimer
+from PySide6.QtCore import QProcess, QPropertyAnimation, QSettings, QTimer
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -42,9 +42,10 @@ from . import (
     rutas,
 )
 from . import configuracion as cfg
+from .ajustes import PanelAjustes
 from .carga import PantallaCarga, precalentar_agentes
 from .gate import argv_gate
-from .i18n import IDIOMAS, NOMBRES_IDIOMA, idioma, set_idioma, t
+from .i18n import idioma, set_idioma, t
 from .i18n import idioma as _idioma_ui
 from .paneles import (
     LoopPill,
@@ -77,7 +78,7 @@ from .proyectos import (
     leer_webhooks,
     verificar_registro,
 )
-from .temas import NOMBRES, inicializar_temas, obtener_temas, paleta_tema
+from .temas import forma_tema, inicializar_temas, obtener_temas, paleta_tema
 from .webhooks import WebhookManager
 
 
@@ -409,21 +410,13 @@ class Ventana(QMainWindow):
         barra.addWidget(b_agregar)
         barra.addWidget(b_quitar)
         barra.addStretch()
-        barra.addWidget(QLabel(t("Theme:")))
-        self.cmb_tema = QComboBox()
-        self.cmb_tema.addItems(NOMBRES)
-        if self.tema in NOMBRES:
-            self.cmb_tema.setCurrentText(self.tema)
-        self.cmb_tema.currentTextChanged.connect(self._cambiar_tema)
-        barra.addWidget(self.cmb_tema)
-        barra.addSpacing(12)
-        barra.addWidget(QLabel(t("Language:")))
-        self.cmb_idioma = QComboBox()
-        for cod in IDIOMAS:
-            self.cmb_idioma.addItem(NOMBRES_IDIOMA[cod], cod)
-        self.cmb_idioma.setCurrentIndex(IDIOMAS.index(idioma()))
-        self.cmb_idioma.currentIndexChanged.connect(self._cambiar_idioma)
-        barra.addWidget(self.cmb_idioma)
+        # Theme and language live in the Settings section (Dédalo 3).
+        self.pan_ajustes = PanelAjustes(self.tema, self._settings.value("modo_juego", False,
+                                                                         type=bool))
+        self.cmb_tema = self.pan_ajustes.cmb_tema
+        self.cmb_idioma = self.pan_ajustes.cmb_idioma
+        self.pan_ajustes.tema_cambiado.connect(self._cambiar_tema)
+        self.pan_ajustes.idioma_cambiado.connect(lambda _c: self._cambiar_idioma(0))
         root.addLayout(barra)
 
         # ===== BODY: sidebar + content =====
@@ -483,7 +476,11 @@ class Ventana(QMainWindow):
             (t("Git"), self.pan_git),
             (t("📊 Metrics"), self.pan_metricas),
             (t("🛡 Security"), self.pan_seg),
+            (t("⚙ Settings"), self.pan_ajustes),
         ]
+        # Stable keys of the sections: a theme may give each its own icon.
+        self._claves_seccion = ["plan", "lecciones", "contexto", "incidencias", "ejecucion",
+                                "logs", "mapa", "git", "metricas", "seguridad", "ajustes"]
         for i, (nombre, panel) in enumerate(self._secciones):
             self.sidebar.addItem(nombre)
             self.stack.addWidget(panel)
@@ -527,6 +524,28 @@ class Ventana(QMainWindow):
             # (kanban, KPI cards) follow the theme instead of Qt's white.
             QApplication.instance().setPalette(paleta_tema(nombre))
         self.pan_ejec.cabina.set_tema(nombre)
+        forma = forma_tema(nombre)
+        self._iconos_seccion(forma.get("iconos") or {})
+        if hasattr(self.pan_mapa, "arbol"):
+            self.pan_mapa.arbol.set_tema(nombre)
+        ms = int(forma.get("animacion_ms", 150))
+        if ms and self.isVisible():
+            # A short fade so the new theme arrives instead of popping in.
+            self._fundido = QPropertyAnimation(self, b"windowOpacity", self)
+            self._fundido.setDuration(ms)
+            self._fundido.setStartValue(0.55)
+            self._fundido.setEndValue(1.0)
+            self._fundido.start()
+
+    def _iconos_seccion(self, iconos):
+        """Sidebar labels with the theme's icons (classic themes: their own)."""
+        for i, (nombre, _panel) in enumerate(getattr(self, "_secciones", [])):
+            item = self.sidebar.item(i)
+            if item is None:
+                continue
+            icono = iconos.get(self._claves_seccion[i])
+            base = re.sub(r"^[^\w(]+\s*", "", nombre)
+            item.setText(f"{icono} {base}" if icono else nombre)
 
     def _guardar_seguridad(self, datos):
         """Receives dict with keys: seguridad, webhooks"""

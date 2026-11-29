@@ -12,7 +12,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
 
-from . import grafo, rutas
+from . import grafo, rutas, temas
 from .i18n import t
 
 ANCHO, ALTO, SEP_X, SEP_Y = 230, 54, 70, 22
@@ -77,9 +77,26 @@ class ArbolTareas(QGraphicsView):
         self.setDragMode(QGraphicsView.ScrollHandDrag)
         self.proyecto = ""
         self._firma = None
+        self._tema = ""
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.refrescar)
         self._timer.start(2000)
+
+    def set_tema(self, nombre):
+        """Draws with the theme's background, text, font and state colours."""
+        self._tema = nombre or ""
+        self._firma = None
+        self.refrescar()
+
+    def _estilo(self):
+        if not self._tema:
+            return dict(COLORES), None, None, "#9ca3af", ""
+        c = temas._qss_variables(self._tema)
+        colores = dict(COLORES, hecha=c["status_success"], disponible=c["action_primary"],
+                       en_curso=c["status_warning"], bloqueada=c["status_error"],
+                       esperando=c["text_tertiary"])
+        fuente = temas.forma_tema(self._tema).get("fuente_ui", "")
+        return colores, QColor(c["bg_app"]), QColor(c["text_primary"]), c["text_tertiary"], fuente
 
     def set_proyecto(self, ruta):
         self.proyecto = ruta or ""
@@ -108,8 +125,12 @@ class ArbolTareas(QGraphicsView):
     def dibujar(self, nodos, aristas):
         escena = self.scene()
         escena.clear()
+        colores, fondo_escena, color_texto, color_linea, familia = self._estilo()
+        escena.setBackgroundBrush(QBrush(fondo_escena) if fondo_escena else QBrush())
         if not nodos:
-            escena.addText(t("No tasks in plan.md yet"))
+            vacio = escena.addText(t("No tasks in plan.md yet"))
+            if color_texto:
+                vacio.setDefaultTextColor(color_texto)
             return
         pos = {n["id"]: QPointF(n["col"] * (ANCHO + SEP_X), n["fila"] * (ALTO + SEP_Y))
                for n in nodos}
@@ -117,14 +138,14 @@ class ArbolTareas(QGraphicsView):
         for de, a in aristas:
             if de in pos and a in pos:
                 hecha = estado.get(de) == "hecha"
-                pen = QPen(QColor(COLORES["hecha"] if hecha else "#9ca3af"), 3 if hecha else 1.5)
+                pen = QPen(QColor(colores["hecha"] if hecha else color_linea), 3 if hecha else 1.5)
                 p1 = pos[de] + QPointF(ANCHO, ALTO / 2)
                 p2 = pos[a] + QPointF(0, ALTO / 2)
                 escena.addLine(p1.x(), p1.y(), p2.x(), p2.y(), pen)
-        fuente = QFont()
-        fuente.setPointSize(9)
+        fuente = QFont(familia) if familia else QFont()
+        fuente.setPointSize(7 if familia == "Press Start 2P" else 9)
         for n in nodos:
-            color = QColor(COLORES[n["estado"]])
+            color = QColor(colores[n["estado"]])
             fondo = QColor(color)
             fondo.setAlpha(40 if n["estado"] == "esperando" else 70)
             rect = QRectF(pos[n["id"]], pos[n["id"]] + QPointF(ANCHO, ALTO))
@@ -133,6 +154,8 @@ class ArbolTareas(QGraphicsView):
             texto = n["titulo"] if len(n["titulo"]) <= 34 else n["titulo"][:33] + "…"
             item = escena.addText(f"{ETIQUETAS[n['estado']]} {texto}", fuente)
             item.setPos(rect.topLeft() + QPointF(6, 6))
+            if color_texto:
+                item.setDefaultTextColor(color_texto)
             item.setTextWidth(ANCHO - 12)
             item.setToolTip(f"{n['titulo']}\n{n['id']} · {n['estado']}")
         self.setSceneRect(escena.itemsBoundingRect().adjusted(-20, -20, 20, 20))

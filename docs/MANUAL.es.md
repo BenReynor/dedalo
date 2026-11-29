@@ -75,6 +75,10 @@ La barra lateral izquierda lista tus proyectos (➕ añade uno) y las secciones
 - **Métricas**: tareas por iteración, coste estimado, resultados del gate y del
   revisor; Exportar CSV.
 - **Seguridad**: notificaciones al móvil (ver §9).
+- **Ajustes** (⚙): tema, idioma y modo juego. El tema se aplica al momento.
+  Los temas 🎮 de videojuego (Retro pixel, HUD cyberpunk, Anime, Fantasía RPG)
+  cambian también la fuente (fuentes libres incluidas con Dédalo), la forma de
+  los bordes, los iconos de las secciones y los colores del árbol de tareas.
 
 ![Vista de ejecución](capturas/es/run.png)
 
