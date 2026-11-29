@@ -51,6 +51,12 @@ from .proceso import PanelTarea, Trabajo
 from .selector_modelo import SelectorModelo
 
 
+def lista_hosts(texto):
+    """Allowed hosts typed in the GUI, or None (= the default registries)."""
+    hosts = [h.strip().lower() for h in (texto or "").replace(";", ",").split(",")]
+    hosts = [h for h in hosts if re.fullmatch(r"(\*\.)?[a-z0-9.-]+", h)]
+    return hosts or None
+
 class DialogoPlantillas(QDialog):
     """Multi-select of gate templates: one checkable box per stack."""
 
@@ -1294,6 +1300,14 @@ class PanelEjecucion(QWidget):
             "mounted, the rest of your home is hidden and the network only reaches the "
             "model provider and the package registries."))
         g.addWidget(self.chk_aislar, 17, 0, 1, 2)
+        self.txt_red_permitida = QLineEdit()
+        self.txt_red_permitida.setPlaceholderText(t(
+            "package registries (default) — comma-separated hosts, *.domain allowed"))
+        self.txt_red_permitida.setToolTip(t(
+            "Hosts the isolated agents and gate may reach besides the model provider. "
+            "Empty = the default package registries (npm, PyPI, crates.io, Go, GitHub)."))
+        g.addWidget(QLabel(t("Isolated network:")), 18, 0)
+        g.addWidget(self.txt_red_permitida, 18, 1)
 
 
         v.addWidget(grupo)
@@ -1497,6 +1511,7 @@ class PanelEjecucion(QWidget):
             "dual": self.chk_dual.isChecked(),
             "revision_manual": self.chk_revision_manual.isChecked(),
             "aislar": self.chk_aislar.isChecked(),
+            "red_permitida": lista_hosts(self.txt_red_permitida.text()),
             "costo_max": _numero(self.txt_costo_max.text(),
                                  cfg.LAUNCH_DEFECTO["costo_max"], float),
             "costo_iter": _numero(self.txt_costo_iter.text(),
@@ -1526,6 +1541,8 @@ class PanelEjecucion(QWidget):
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
         self.chk_aislar.setChecked(bool(c.get("aislar")))
+        red = c.get("red_permitida")
+        self.txt_red_permitida.setText(", ".join(red) if isinstance(red, list) else "")
         self.txt_costo_max.setText(
             str(c.get("costo_max", cfg.LAUNCH_DEFECTO["costo_max"])))
         self.txt_costo_iter.setText(
