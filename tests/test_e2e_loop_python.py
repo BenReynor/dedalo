@@ -650,3 +650,23 @@ def test_el_loop_para_al_terminar_una_fase_y_sigue_al_relanzar(tmp_path):
     assert "fase terminada «FASE 1»" in log
     assert "## FASE 1 | pausado" in plan
     assert rc == 0
+
+
+def test_claves_de_tarea_llegan_al_loop_y_un_valor_malo_aborta(tmp_path):
+    proyecto = _escenario(tmp_path, "#!/usr/bin/env bash\nexit 0\n")
+    plan = proyecto / "plan.md"
+    plan.write_text("# PLAN\n\n- [ ] t1: crear modulo nuevo\n"
+                    "      criterio: existe src/nuevo.py\n      agente: opencode\n"
+                    "      modelo: opencode/big-pickle\n", encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "claves", cwd=proyecto)
+    rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert "agente=opencode/opencode/big-pickle" in log, log[-1500:]
+    assert "- [x] t1" in plan.read_text(encoding="utf-8")
+    plan.write_text("# PLAN\n\n- [ ] t2\n      peso: enorme\n", encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "malo", cwd=proyecto)
+    rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert rc == 1 and "ABORTADO: plan inválido: línea 4: peso" in log

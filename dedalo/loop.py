@@ -859,6 +859,44 @@ def proxima_tarea(plan_md):
     return None
 
 
+def claves_tarea(plan_md):
+    """Per-task keys (agente, modelo, peso, revisor, modelo_revisor) of the
+    first pending task."""
+    from .plan import claves_de
+    lineas = _leer(plan_md).splitlines()
+    for i, linea in enumerate(lineas):
+        if linea.startswith("- [ ] "):
+            return claves_de(lineas, i)
+    return {}
+
+
+def pesos_del_proyecto(environ):
+    """{peso: (agente_cli, modelo)} from PESOS (launch option «pesos»)."""
+    try:
+        datos = json.loads(environ.get("PESOS", "") or "{}")
+    except ValueError:
+        return {}
+    out = {}
+    for peso, e in (datos.items() if isinstance(datos, dict) else []):
+        if isinstance(e, dict) and e.get("agente_cli") in ("claude", "codex", "opencode"):
+            out[peso] = (e["agente_cli"], str(e.get("agente") or ""))
+    return out
+
+
+def agente_para(claves, proyecto, pesos):
+    """(agente, modelo) for a task: explicit key > its weight > project."""
+    agente, modelo = proyecto
+    if claves.get("peso") in pesos:
+        agente, modelo = pesos[claves["peso"]]
+    if claves.get("agente") and claves["agente"] != "auto":
+        if claves["agente"] != agente:
+            modelo = ""  # a model of another CLI would not apply
+        agente = claves["agente"]
+    if claves.get("modelo"):
+        modelo = claves["modelo"]
+    return agente, modelo
+
+
 def criterio_tarea(plan_md):
     """Criterion of the FIRST pending task (inline or indented), port of
     criterio_tarea(): `- [ ] ` box with an inline criterion, or an indented line
@@ -1374,6 +1412,14 @@ def _run(cfg):
     cfg.lanzador_gate = _lanzador_gate(cfg)
     _avisar_comandos_no_permitidos(cfg)
     dir_gate = backup_gate(cfg)
+    from .plan import validar_claves
+    errores_plan = validar_claves(_leer(cfg.plan_md))
+    if errores_plan:
+        mensaje(cfg, "[dedalo] ✗ plan.md tiene claves de tarea no válidas:\n  "
+                     + "\n  ".join(errores_plan))
+        logx(cfg.log, f"ABORTADO: plan inválido: {'; '.join(errores_plan)[:400]}")
+        _incidencia(cfg, "aborto_plan", "; ".join(errores_plan))
+        return 1
     print("[dedalo] Baseline: gate.sh...")
     rc_base, base_out = _run_gate(cfg, "")
     cfg.tolerados = set()
@@ -1517,6 +1563,24 @@ def _run(cfg):
 
         iteracion += 1
         costo_iter = "0.00"
+        # Per-task agent/model/reviewer from plan.md, back to the project's
+        # values for the next task.
+        if not hasattr(cfg, "_por_defecto"):
+            cfg._por_defecto = (cfg.agente_tarea, cfg.modelo_tarea, cfg.revisor,
+                                cfg.modelo_revisor)
+        cfg.agente_tarea, cfg.modelo_tarea, cfg.revisor, cfg.modelo_revisor = cfg._por_defecto
+        claves = claves_tarea(cfg.plan_md)
+        if claves:
+            cfg.agente_tarea, cfg.modelo_tarea = agente_para(
+                claves, (cfg.agente_tarea, cfg.modelo_tarea), pesos_del_proyecto(cfg.environ))
+            if claves.get("revisor") and claves["revisor"] != "auto":
+                cfg.revisor = claves["revisor"]
+                cfg.modelo_revisor = ""
+            if claves.get("modelo_revisor"):
+                cfg.modelo_revisor = claves["modelo_revisor"]
+            logx(cfg.log, f"Tarea con claves propias: agente={cfg.agente_tarea}"
+                          f"{'/' + cfg.modelo_tarea if cfg.modelo_tarea else ''}, "
+                          f"revisor={cfg.revisor or 'ninguno'}")
         fecha_run = rama_run.split("/")[1]
         rama_tarea = f"dedalo/tareas/{fecha_run}/t{iteracion}"
         criterio = criterio_tarea(cfg.plan_md) or ""

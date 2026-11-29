@@ -154,10 +154,11 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Adaptadores por agente
   criterio: cada agente CLI (claude, codex, opencode y los que ya soporta Dédalo) tiene un adaptador propio en un módulo (cómo se lanza, aislamiento/permisos, cómo se pasa el modelo, cómo se lee la salida y el coste, y los patrones de error de cuota, límite de tokens, límite de velocidad, sesión caducada y agente no instalado); el resto del motor solo habla con la interfaz del adaptador; tests de contrato por adaptador con salidas reales grabadas (fixtures) de cada CLI, que fallan si cambia el formato; el manual explica cómo actualizar un adaptador cuando un CLI cambia; `instalar_proyecto`/GUI muestran la versión detectada de cada CLI
 
-- [ ] Claves por tarea en el plan
+- [x] Claves por tarea en el plan
   criterio: el parser del plan acepta, bajo cada tarea (como `criterio:`), `agente:`, `modelo:`, `peso: ligero|normal|pesado`, `revisor:` y `modelo_revisor:`; si faltan se usan los valores del proyecto; un valor desconocido se rechaza al validar el plan con un mensaje que dice la línea; el MCP `leer_plan` devuelve estas claves por tarea; tests del parser (con y sin claves, valores inválidos, plan antiguo)
 
-- [ ] Pesos configurables por proyecto
+- [x] Pesos configurables por proyecto
+  nota: mapeo de pesos en el lanzamiento/MCP (`pesos`) y resolución tarea > peso > proyecto; mostrarlo junto a cada tarea en la GUI va con «Lista de tareas en Ejecutar».
   criterio: en los ajustes del proyecto (GUI y `configurar_lanzamiento`) cada peso apunta a un agente+modelo (por defecto ligero = el modelo barato del agente, normal = el actual, pesado = el más capaz disponible); cambiar el mapeo no obliga a tocar el plan; la GUI muestra junto a cada tarea el agente/modelo que usará; tests de resolución (tarea con modelo explícito > peso > proyecto)
 
 - [ ] Revisor de otra empresa

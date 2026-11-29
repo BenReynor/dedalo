@@ -425,3 +425,26 @@ def test_el_texto_del_agente_va_a_su_fichero_y_no_al_log(tmp_path):
     assert "He llegado al limit." in open(detalle, encoding="utf-8").read()
     texto = log.read_text(encoding="utf-8")
     assert "limit" not in texto and "DETALLE (agente, intento 1)" in texto
+
+
+def test_claves_por_tarea_y_pesos(tmp_path):
+    from dedalo import loop as _loop
+    from dedalo.plan import Plan, validar_claves
+    plan = tmp_path / "plan.md"
+    plan.write_text("- [x] hecha\n- [ ] dificil\n  criterio: algo\n  peso: pesado\n"
+                    "  revisor: codex\n- [ ] otra\n", encoding="utf-8")
+    claves = _loop.claves_tarea(str(plan))
+    assert claves == {"peso": "pesado", "revisor": "codex"}
+    pesos = {"pesado": ("claude", "anthropic/opus"), "ligero": ("codex", "")}
+    assert _loop.agente_para(claves, ("codex", ""), pesos) == ("claude", "anthropic/opus")
+    # explicit agent/model beat the weight; a plan without keys keeps the project's
+    assert _loop.agente_para({"peso": "pesado", "agente": "codex"}, ("codex", ""), pesos) == ("codex", "")
+    assert _loop.agente_para({"modelo": "anthropic/haiku"}, ("claude", "x"), pesos) == ("claude", "anthropic/haiku")
+    assert _loop.agente_para({}, ("opencode", "m"), pesos) == ("opencode", "m")
+    p = Plan(str(plan))
+    p.cargar()
+    assert p.tareas[1]["claves"]["peso"] == "pesado" and "claves" not in p.tareas[2]
+    assert validar_claves("- [ ] t\n  agente: gemini\n  peso: enorme\n") == [
+        "línea 2: agente: «gemini» no es uno de auto, claude, codex, opencode",
+        "línea 3: peso: «enorme» no es uno de ligero, normal, pesado"]
+    assert validar_claves("- [ ] plan antiguo\n  criterio: x\n") == []
