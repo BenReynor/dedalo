@@ -1579,6 +1579,9 @@ def _run(cfg):
                 cfg.modelo_revisor = ""
             if claves.get("modelo_revisor"):
                 cfg.modelo_revisor = claves["modelo_revisor"]
+            logx(cfg.log, f"Tarea con claves propias: agente={cfg.agente_tarea}"
+                          f"{'/' + cfg.modelo_tarea if cfg.modelo_tarea else ''}, "
+                          f"revisor={cfg.revisor or 'ninguno'}")
         if cfg.revision_cruzada and cfg.revisor and not (claves.get("revisor")
                                                          or claves.get("modelo_revisor")):
             revisor, nota = loop_agentes.revisor_cruzado(
@@ -1587,9 +1590,6 @@ def _run(cfg):
                 cfg.revisor, cfg.modelo_revisor = revisor, ""
             if nota:
                 logx(cfg.log, nota)
-            logx(cfg.log, f"Tarea con claves propias: agente={cfg.agente_tarea}"
-                          f"{'/' + cfg.modelo_tarea if cfg.modelo_tarea else ''}, "
-                          f"revisor={cfg.revisor or 'ninguno'}")
         fecha_run = rama_run.split("/")[1]
         rama_tarea = f"dedalo/tareas/{fecha_run}/t{iteracion}"
         criterio = criterio_tarea(cfg.plan_md) or ""
