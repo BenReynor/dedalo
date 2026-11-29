@@ -8,8 +8,11 @@ HERRAMIENTA = "[node]"
 def run(env):
     ruta = os.path.join(env.proyecto, "package.json")
     if not os.path.isfile(ruta):
-        env.fail(f"{HERRAMIENTA} package.json no existe")
-        return 1
+        # A new project creates it in its first task: until then this is a
+        # warning, like the other templates without their manifest.
+        env.aviso(f"{HERRAMIENTA} sin package.json todavía, se omite (una de las "
+                  "primeras tareas debe crearlo)")
+        return 0
     try:
         with open(ruta, encoding="utf-8") as f:
             datos = json.load(f)

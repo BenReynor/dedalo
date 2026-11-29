@@ -138,7 +138,7 @@ The first three live at the project root. The four run artifacts live under
 
 | Tool | Parameters | Effect |
 |---|---|---|
-| `instalar_proyecto` | `ruta`, `nombre=""` | Creates the folder if needed, installs the Dédalo templates, initializes git (if absent), and registers the project. Returns `{nombre, ruta, creados, git}`. |
+| `instalar_proyecto` | `ruta`, `nombre=""` | Creates the folder if needed, installs the Dédalo templates, initializes git (if absent), and registers the project. Returns `{nombre, ruta, creados, git}`. | The answer includes `avisos_plan`: templates whose checks need a file (package.json, Cargo.toml…) that none of the first 3 pending tasks says it creates.
 | `confiar_gate` | `nombre` | Records consent for the project's current `gate_checks` (same as the GUI prompt). Required before a headless loop can run its gate. Returns `{proyecto, gate_confiado}`. |
 | `correr_gate` | `nombre`, `timeout_s=1800` | Runs the gate **blocking** and returns `{rc, stdout, stderr}`; on timeout returns `{rc: -1, timeout: true, ...}`. Without gate consent it returns `rc: 3` and does not execute the checks. |
 | `configurar_lanzamiento` | `nombre`, optional `iteraciones`, `agente_cli`, `agente`, `revisor_cli`, `revisor`, `costo_max`, `hasta`, `dual`, `reanudar_tras_cuota`, `pausa_por_fase`, `revisor_estricto` | Validates and saves the project's launch settings (the Run panel's fields) in `proyectos.json`; only the given fields change. `iteraciones=0` = automatic (pending tasks + 30 %, at least +3). Applies on the next `iniciar_loop`. |
