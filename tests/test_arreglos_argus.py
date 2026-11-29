@@ -135,3 +135,22 @@ def test_run_y_debug_config_usan_standalone(tmp_path, monkeypatch):
     la._MCP_OPENCODE.clear()
     la.mcp_de_opencode(binario, str(tmp_path))
     assert [binario, "debug", "config", "--standalone"] in llamadas
+
+
+def test_el_path_del_baseline_verde_va_primero(tmp_path):
+    """ARGUS 2026-11-28: a launch from another session found another node."""
+    import os
+    from types import SimpleNamespace
+
+    from dedalo import loop, rutas
+    bueno, malo = tmp_path / "nvm" / "bin", tmp_path / "usr" / "bin"
+    bueno.mkdir(parents=True)
+    malo.mkdir(parents=True)
+    proyecto = tmp_path / "p"
+    os.makedirs(rutas.dir_estado(str(proyecto)), exist_ok=True)
+    assert loop.path_del_baseline({"PATH": str(malo)}, str(proyecto)) == {"PATH": str(malo)}
+    cfg = SimpleNamespace(proyecto=str(proyecto),
+                          environ={"PATH": os.pathsep.join([str(bueno), str(malo)])})
+    loop.guardar_path_del_baseline(cfg)
+    env = loop.path_del_baseline({"PATH": os.pathsep.join([str(malo), "/extra"])}, str(proyecto))
+    assert env["PATH"].split(os.pathsep) == [str(bueno), str(malo), "/extra"]

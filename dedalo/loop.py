@@ -104,6 +104,44 @@ def con_venv_del_proyecto(environ, proyecto):
             return env
     return environ
 
+PATH_BASELINE = "path_baseline.txt"
+
+
+def path_del_baseline(environ, proyecto):
+    """`environ` with the PATH of the last green baseline first.
+
+    The same loop launched from another session (MCP, GUI, a terminal) got a
+    different PATH: on ARGUS (2026-11-28) one launch found a node without
+    TypeScript support and the baseline failed. The PATH that passed is kept
+    in the project's state and its directories go first; the caller's extra
+    ones stay after them.
+    """
+    try:
+        with open(rutas.estado(proyecto, PATH_BASELINE), encoding="utf-8") as f:
+            guardado = f.read().strip()
+    except OSError:
+        return environ
+    if not guardado:
+        return environ
+    antes = [d for d in guardado.split(os.pathsep) if d and os.path.isdir(d)]
+    actual = [d for d in environ.get("PATH", "").split(os.pathsep) if d]
+    environ = dict(environ)
+    environ["PATH"] = os.pathsep.join(antes + [d for d in actual if d not in antes])
+    return environ
+
+
+def guardar_path_del_baseline(cfg):
+    # Only in the .dedalo/estado layout: in legacy projects the state files
+    # live in the repo root and an untracked file would dirty the tree.
+    if not rutas.es_nuevo(cfg.proyecto):
+        return
+    try:
+        with open(rutas.estado(cfg.proyecto, PATH_BASELINE), "w", encoding="utf-8") as f:
+            f.write(cfg.environ.get("PATH", ""))
+    except OSError:
+        pass
+
+
 class Config:
     """Configuration of the run read from the environment (same defaults as the
     script). Instantiated in main() and passed to all functions."""
@@ -111,7 +149,8 @@ class Config:
     def __init__(self, args, environ=None, proyecto=None):
         env = environ if environ is not None else os.environ
         self.proyecto = str(proyecto) if proyecto else os.getcwd()
-        self.environ = dict(con_venv_del_proyecto(env, self.proyecto))
+        self.environ = dict(path_del_baseline(
+            con_venv_del_proyecto(env, self.proyecto), self.proyecto))
         # Agents, judge and gate must not leave __pycache__ in gate_checks/
         # (it used to invalidate the user's gate consent).
         self.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -1189,6 +1228,7 @@ def _run(cfg):
             return 1
     else:
         logx(cfg.log, "Baseline GATE OK")
+        guardar_path_del_baseline(cfg)
     try:
         if base_out:
             os.unlink(base_out)
