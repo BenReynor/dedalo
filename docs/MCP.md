@@ -245,3 +245,25 @@ model starts with Dédalo's vocabulary and file layout already loaded.
 - [README — MCP Server](../README.md#-mcp-server-pilot-agent)
 - [Technical spec](FICHA_TECNICA.md)
 - [Known bugs](BUGS_CONOCIDOS.md)
+
+## Example: a whole run through the MCP
+
+This is the flow `tests/test_mcp_punta_a_punta.py` runs with a real engine and
+a fake agent; a client can follow the same steps.
+
+```text
+configurar_lanzamiento("app", max_agentes=2, propuestas_con_aprobacion=true)
+validar_plan("app")              → errores: []
+ensayo("app")                    → order by levels, agent and cost per task
+confiar_gate("app")              → only once, for a repo you trust
+iniciar_loop("app")              → pid and baseline; FASE 1 runs in 2 lanes
+esperar_evento("app")            → waits for the next commit / pause / end
+grafo("app")                     → state, level, agent and lane of each task
+estado_loop("app")               → pausa_fase: {fase: "FASE 1", verificacion_manual: […]}
+tareas_propuestas("app")         → tasks the agents proposed meanwhile
+tareas_propuestas("app", "aprobar", [1])
+pista_tarea("app", "Unir A y B", "reuse what A and B did")
+continuar_fase("app")            → the next phase runs; the plan ends
+registro_cambios("app")          → what each task changed
+```
+
