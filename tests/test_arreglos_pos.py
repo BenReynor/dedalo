@@ -907,3 +907,37 @@ def test_sin_cuota_al_despertar_las_esperas_crecen(tmp_path, monkeypatch):
     assert esperas == [base, loop.ESPERAS_CUOTA[1], loop.ESPERAS_CUOTA[2], loop.ESPERAS_CUOTA[3]]
     assert len(avisos) == 2  # first stop and the third in a row, not every retry
     assert "vez seguida" in (tmp_path / "progreso.log").read_text(encoding="utf-8")
+
+
+def test_cadena_de_respaldo_sigue_con_el_siguiente_sin_esperar(tmp_path, monkeypatch):
+    """ARGUS 2026-11-28: Codex ran out of quota and the loop sat idle."""
+    import json as _json
+    from types import SimpleNamespace
+
+    from dedalo import loop_agentes
+    usados, esperas = [], []
+
+    def nueva():
+        return SimpleNamespace(**{**vars(cfg), "agente_tarea": loop.os.environ["AGENTE_TAREA"],
+                                  "modelo_tarea": loop.os.environ["MODELO_TAREA"]})
+
+    def _run(c):
+        usados.append(c.agente_tarea)
+        loop.ULTIMO_PARCIAL.update(stash="stash@{0}") if c.agente_tarea == "codex" else None
+        loop_agentes.ULTIMA_CUOTA["texto"] = ""
+        return 5 if len(usados) == 1 else 0
+
+    monkeypatch.setattr(loop, "run", _run)
+    monkeypatch.setattr(loop, "_notificar", lambda *a, **k: None)
+    monkeypatch.setattr(loop.time, "sleep", esperas.append)
+    for k in ("AGENTE_TAREA", "MODELO_TAREA", "DEDALO_RESPALDO_NOTA"):
+        monkeypatch.delenv(k, raising=False)
+    cfg = _cfg_cuota(tmp_path, True)
+    cfg.agente_tarea, cfg.modelo_tarea = "codex", ""
+    cfg.environ = {"CADENA_RESPALDO": _json.dumps(
+        [{"agente_cli": "claude", "agente": "anthropic/sonnet"}])}
+    assert loop._correr_reanudando(cfg, nueva) == 0
+    assert usados == ["codex", "claude"] and esperas == []
+    assert "stash@{0}" in loop.os.environ["DEDALO_RESPALDO_NOTA"]
+    assert "RESPALDO: codex sin cuota; sigue con claude (anthropic/sonnet)" in \
+        (tmp_path / "progreso.log").read_text(encoding="utf-8")

@@ -833,7 +833,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            dual: bool | None = None,
                            reanudar_tras_cuota: bool | None = None,
                            pausa_por_fase: bool | None = None,
-                           revisor_estricto: bool | None = None) -> str:
+                           revisor_estricto: bool | None = None,
+                           respaldo: list[dict] | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -877,6 +878,17 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                          ("revisor_estricto", revisor_estricto)):
         if valor is not None:
             cambios[clave] = bool(valor)
+    if respaldo is not None:
+        validos = []
+        for e in respaldo if isinstance(respaldo, list) else [None]:
+            if (not isinstance(e, dict) or e.get("agente_cli") not in AGENTES_CLI[1:]
+                    or any(c.isspace() for c in str(e.get("agente") or ""))):
+                errores.append("respaldo: lista de {agente_cli: claude|codex|opencode, "
+                               "agente: modelo opcional}")
+                break
+            validos.append({"agente_cli": e["agente_cli"], "agente": str(e.get("agente") or "")})
+        else:
+            cambios["respaldo"] = validos
     if errores:
         return json.dumps({"guardado": False, "errores": errores}, ensure_ascii=False, indent=2)
     config = dict(proyectos.leer_config_proyecto(nombre))
