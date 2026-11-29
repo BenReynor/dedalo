@@ -176,6 +176,8 @@ _ES: dict[str, str] = {
     "Loop stopped": "Loop parado",
     "Max budget (USD, 0 = no limit):": "Presupuesto máx. (USD, 0 = sin límite):",
     "Max iterations:": "Máx. iteraciones:",
+    "🌳 Task tree": "🌳 Árbol de tareas",
+    "No tasks in plan.md yet": "Todavía no hay tareas en plan.md",
     "Tasks": "Tareas",
     "Show:": "Mostrar:",
     "All": "Todas",

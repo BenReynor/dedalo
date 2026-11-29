@@ -70,7 +70,7 @@ La barra lateral izquierda lista tus proyectos (➕ añade uno) y las secciones
 - **Ejecutar**: opciones de lanzamiento y la cabina (abajo).
 - **Logs**: `progreso.log` y la salida del gate en directo. «📄 Abrir el
   detalle de la última iteración» abre el texto completo del agente.
-- **Mapa**: `mapeo.txt`; Regenerar lo reconstruye.
+- **Mapa**: el **árbol de tareas** (tareas unidas por `depende:`, con color por estado: hecha, disponible, en curso, esperando 🔒, bloqueada, para una persona; rueda para acercar, arrastrar para moverse) y `mapeo.txt` en otra pestaña; Regenerar reconstruye el mapa.
 - **Git**: historial de commits.
 - **Métricas**: tareas por iteración, coste estimado, resultados del gate y del
   revisor; Exportar CSV.

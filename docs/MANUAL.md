@@ -67,7 +67,7 @@ The left sidebar lists your projects (➕ adds one) and the sections
 - **Run**: launch options and the cockpit (below).
 - **Logs**: live `progreso.log` and gate output. «📄 Open the last
   iteration's detail» opens the agent's full text of the last iteration.
-- **Map**: `mapeo.txt`; Regenerate rebuilds it.
+- **Map**: the **task tree** (tasks joined by `depende:`, coloured by state: done, available, in progress, waiting 🔒, blocked, for a person; wheel to zoom, drag to move) and `mapeo.txt` in a second tab; Regenerate rebuilds the map.
 - **Git**: commit history.
 - **Metrics**: tasks per iteration, estimated cost, gate and reviewer results;
   Export CSV.
