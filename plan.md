@@ -281,7 +281,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 ## FASE 9 — Documentación y versión 3
 
-- [ ] Documentación del formato nuevo
+- [x] Documentación del formato nuevo
+  nota: `zona:` y el paralelismo se documentan como previstos (FASE 4), sin presentarlos como activos.
   criterio: el manual (docs/MANUAL.md y .es.md) queda completo y revisado de punta a punta con todo Dédalo 3 (sección del plan con un ejemplo grande de 3 pisos y una tabla de todas las claves con su significado, valor por defecto y ejemplo; nuevas entradas en problemas frecuentes: tarea esperando a otra bloqueada, respaldo activado, ciclo en el plan); README.md y README.es.md explican el plan por grafo con un ejemplo de 3 pisos (`id`, `depende`, fases con `depende`, `peso`, `agente`/`modelo`, `revisor`, `respaldo`, `gate`, `zona`), el paralelismo y sus límites (recursos, cuota), la cadena de respaldo, la espera de cuota y la revisión cruzada; `llms.txt` y la plantilla de plan generada por `instalar_proyecto` incluyen las claves nuevas; capturas nuevas de la vista de grafo
 
 - [ ] Windows probado en un PC real

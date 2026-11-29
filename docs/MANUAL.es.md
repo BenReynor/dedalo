@@ -131,27 +131,82 @@ Las tareas se hacen en el orden del archivo. Reglas de una buena tarea:
 
 ### Plan avanzado (proyectos grandes; adóptalo poco a poco)
 
-Todas las claves van con sangría bajo la tarea, como `criterio:`.
+Todas las claves van sangradas bajo la tarea, como `criterio:`; se pueden
+mezclar tareas simples y avanzadas. Un ejemplo grande con tres pisos:
 
-| Clave | Significado |
+```markdown
+# Plan
+
+## FASE 1 — Base
+- [ ] Esqueleto del proyecto
+  id: base
+  peso: ligero
+  criterio: existen package.json y src/main.ts; `npm test` corre un test.
+
+## FASE 2 — Funciones | depende: FASE 1 | pausa
+- [ ] API de login
+  id: api
+  agente: codex
+  modelo: gpt-5
+  gate: node
+  criterio: POST /login devuelve 200/401; tests en tests/login.test.ts.
+- [ ] Pantalla de login
+  id: pantalla
+  peso: normal
+  criterio: el formulario valida email y contraseña; dos tests.
+
+## FASE 3 — Juntas
+- [ ] Recordar la sesión
+  id: sesion
+  depende: api, pantalla
+  peso: pesado
+  revisor: claude
+  gate+: npm run e2e
+  criterio: al recargar el usuario sigue dentro; test e2e. Lo no especificado
+  NO es motivo de rechazo.
+```
+
+Pisos: `base` es el piso 0, `api` y `pantalla` el piso 1 (solo necesitan la
+FASE 1) y `sesion` el piso 2 (espera a las dos). `python -m dedalo.plan check
+plan.md`, el MCP `validar_plan`/`ensayo` y Mapa → Árbol de tareas los muestran
+antes de pulsar Iniciar.
+
+![Árbol de tareas](capturas/es/arbol.png)
+
+Con algún `depende` en el plan, el loop elige la primera tarea **lista** por
+piso; una tarea que espera a otra bloqueada queda anotada como en espera. Sin
+`depende`, todo corre en el orden del archivo, como en el plan simple.
+
+| Clave (bajo la tarea) | Qué hace | Por defecto | Ejemplo |
+|---|---|---|---|
+| `criterio:` | Lo que debe cumplirse para dar la tarea por hecha; lo comprueba el juez. | ninguno (entonces los tests/mapeo son el contrato) | `criterio: /login devuelve 401 con contraseña mala` |
+| `id:` | Nombre que usan otras tareas en `depende:`. | el título en forma de slug | `id: api` |
+| `depende:` | Empieza solo cuando estas tareas (o fases) están `[x]`. | ninguna: orden del archivo | `depende: api, pantalla` |
+| `agente:` | CLI para esta tarea. | el agente del proyecto | `agente: codex` |
+| `modelo:` | Modelo para esta tarea. | el modelo del agente | `modelo: anthropic/sonnet` |
+| `peso:` | Tamaño de la tarea; el proyecto asigna a cada peso un agente/modelo (`pesos`). | el agente del proyecto | `peso: pesado` |
+| `revisor:` / `modelo_revisor:` | Revisor para esta tarea. | el revisor del proyecto | `revisor: claude` |
+| `gate:` | Corre solo estos checks (el juez corre siempre). | todos los checks | `gate: rust, i18n` |
+| `gate+:` | Comando extra después de los checks. | ninguno | `gate+: npm run e2e` |
+
+| En la cabecera de una fase (`## …`) | Qué hace | Ejemplo |
+|---|---|---|
+| `\| depende: FASE 1` | Toda la fase espera a esa fase. | `## FASE 2 — API \| depende: FASE 1` |
+| `\| pausa` | Para al terminar la fase para que la pruebes; `continuar_fase` sigue. | `## FASE 2 \| pausa` |
+| `\| gate: …` / `\| gate+: …` | Selección de gate para todas las tareas de la fase. | `## FASE 3 \| gate+: npm run e2e` |
+
+| Marca | Qué significa |
 |---|---|
-| `id: api` | Id de la tarea (por defecto, una versión corta del título). |
-| `depende: a, b` | Solo empieza cuando esas tareas están `[x]`. |
-| `agente: claude\|codex\|opencode` | Agente para esta tarea. |
-| `modelo: anthropic/sonnet` | Modelo para esta tarea. |
-| `peso: ligero\|normal\|pesado` | Peso; el proyecto lo traduce a agente/modelo. |
-| `revisor:` / `modelo_revisor:` | Revisor de esta tarea. |
-| `gate: rust, i18n` | Corre solo esos checks (más el juez). |
-| `gate+: npm run e2e` | Comando extra después de los checks. |
+| `- [ ]` / `- [x]` / `- [B]` | pendiente / hecha / bloqueada (con una lección) |
+| `- [M]` | para una persona: el loop la salta y la lista al final |
+| `- [PARAR] texto` | para aquí; pasa a `- [PARADO]` y el siguiente lanzamiento sigue |
+| `### Verificación manual` | lista de lo que probar a mano en esa fase (se muestra en la pausa) |
 
-La cabecera de una fase admite `| depende: FASE 1` (la fase entera espera),
-`| pausa` (para al terminarla para probarla), `| gate: …` y `| gate+: …`. Si
-el plan usa `depende` en algún sitio, el loop elige la primera tarea **lista**
-por piso; una tarea que espera a otra bloqueada queda anotada como en espera.
-Comprueba un plan con `python -m dedalo.plan check plan.md` (ids repetidos,
-tareas que no existen, ciclos).
-
-Una línea `- [PARAR] texto` detiene el loop ahí; pasa a ser `- [PARADO]`.
+Opciones de lanzamiento que cambian cómo corren las tareas (panel Ejecutar o
+`configurar_lanzamiento`): `respaldo` (cadena de respaldo cuando un agente se queda sin
+cuota), `reanudar_tras_cuota` (esperar la cuota y seguir), `revision_cruzada` (el revisor
+es de otra empresa), `pesos` (qué significa cada peso), `pausa_por_fase`,
+`propuestas_con_aprobacion`, `trabajo_aislado` y `aislar`.
 
 ## 5. Gates y plantillas
 
@@ -254,6 +309,9 @@ mensaje nunca llega a un agente. Funciona con la app abierta, o solo con
 | Muerto por falta de memoria | Compilaciones pesadas | El MCP lo relanza una vez con compilación ligera; cierra programas pesados. |
 | El revisor rechaza casos extremos | Criterio demasiado abierto | Añade «Lo no especificado NO es motivo de rechazo» o deja una `pista_tarea`. |
 | Atajos en Wayland / Windows | Límites de la plataforma | Los atajos `Ctrl+N` necesitan la ventana enfocada; Windows es parcial. |
+| Una tarea nunca empieza («ESPERANDO: «x» espera a «y» (bloqueada o manual)») | Depende de una tarea bloqueada o `[M]` | Arregla o desbloquea `y` (`pista_tarea` y vuelve a ponerla en `- [ ]`), o quita la dependencia. |
+| «RESPALDO: … sin cuota; sigue con …» | Entró la cadena de respaldo | Es normal: el siguiente agente sigue con el trabajo a medias. Revisa `respaldo` si no lo esperabas. |
+| «ABORTADO: plan inválido: ciclo de dependencias: a → b → a» | Dos tareas se esperan entre sí | Quita un `depende`; `python -m dedalo.plan check plan.md` muestra el ciclo completo. |
 
 ## 11. Glosario
 

@@ -127,26 +127,82 @@ Tasks run in file order. Rules for a good task:
 
 ### Advanced plan (big projects; adopt it bit by bit)
 
-All keys go indented under the task, like `criterio:`.
+All keys go indented under the task, like `criterio:`; you can mix simple and
+advanced tasks. A big example with three levels:
 
-| Key | Meaning |
+```markdown
+# Plan
+
+## FASE 1 — Base
+- [ ] Project skeleton
+  id: base
+  peso: ligero
+  criterio: package.json and src/main.ts exist; `npm test` runs one test.
+
+## FASE 2 — Features | depende: FASE 1 | pausa
+- [ ] Login API
+  id: api
+  agente: codex
+  modelo: gpt-5
+  gate: node
+  criterio: POST /login returns 200/401; tests in tests/login.test.ts.
+- [ ] Login screen
+  id: pantalla
+  peso: normal
+  criterio: the form validates email and password; two tests.
+
+## FASE 3 — Together
+- [ ] Remember the session
+  id: sesion
+  depende: api, pantalla
+  peso: pesado
+  revisor: claude
+  gate+: npm run e2e
+  criterio: reloading keeps the user logged in; e2e test. Lo no especificado
+  NO es motivo de rechazo.
+```
+
+Levels (floors): `base` is level 0, `api` and `pantalla` level 1 (they only
+need FASE 1), `sesion` level 2 (it waits for both). `python -m dedalo.plan
+check plan.md`, the MCP `validar_plan`/`ensayo` and the Map → Task tree show
+them before you press Start.
+
+![Task tree](capturas/en/arbol.png)
+
+With any `depende` in the plan the loop picks the first **ready** task by
+level; a task waiting for a blocked one is logged as waiting. Without
+`depende` everything runs in file order, as in the simple plan.
+
+| Key (under the task) | Meaning | Default | Example |
+|---|---|---|---|
+| `criterio:` | What must be true for the task to count as done; the judge checks it. | none (then tests/mapeo are the contract) | `criterio: /login returns 401 on a bad password` |
+| `id:` | Name other tasks use in `depende:`. | a slug of the title | `id: api` |
+| `depende:` | Starts only when these tasks (or phases) are `[x]`. | none: file order | `depende: api, pantalla` |
+| `agente:` | CLI for this task. | the project's agent | `agente: codex` |
+| `modelo:` | Model for this task. | the agent's model | `modelo: anthropic/sonnet` |
+| `peso:` | Size of the task; the project maps each weight to an agent/model (`pesos`). | the project's agent | `peso: pesado` |
+| `revisor:` / `modelo_revisor:` | Reviewer for this task. | the project's reviewer | `revisor: claude` |
+| `gate:` | Run only these checks (the judge always runs). | all checks | `gate: rust, i18n` |
+| `gate+:` | Extra command after the checks. | none | `gate+: npm run e2e` |
+
+| In a phase header (`## …`) | Meaning | Example |
+|---|---|---|
+| `\| depende: FASE 1` | The whole phase waits for that phase. | `## FASE 2 — API \| depende: FASE 1` |
+| `\| pausa` | Stop after this phase so you can test it; `continuar_fase` goes on. | `## FASE 2 \| pausa` |
+| `\| gate: …` / `\| gate+: …` | Gate selection for every task of the phase. | `## FASE 3 \| gate+: npm run e2e` |
+
+| Marker | Meaning |
 |---|---|
-| `id: api` | Task id (default: a slug of the title). |
-| `depende: a, b` | Starts only when those tasks are `[x]`. |
-| `agente: claude\|codex\|opencode` | Agent for this task. |
-| `modelo: anthropic/sonnet` | Model for this task. |
-| `peso: ligero\|normal\|pesado` | Weight; the project maps it to an agent/model. |
-| `revisor:` / `modelo_revisor:` | Reviewer for this task. |
-| `gate: rust, i18n` | Run only these checks (plus the judge). |
-| `gate+: npm run e2e` | Extra command after the checks. |
+| `- [ ]` / `- [x]` / `- [B]` | pending / done / blocked (with a lesson) |
+| `- [M]` | for a person: the loop skips it and lists it at the end |
+| `- [PARAR] text` | stop here; it becomes `- [PARADO]` so the next launch goes on |
+| `### Verificación manual` | list of what to test by hand in that phase (shown at the pause) |
 
-Phase headers accept `| depende: FASE 1` (the whole phase waits), `| pausa`
-(stop after the phase to test it), `| gate: …` and `| gate+: …`. With any
-`depende` in the plan the loop picks the first **ready** task by level; a
-task waiting for a blocked one is logged as waiting. Check a plan with
-`python -m dedalo.plan check plan.md` (repeated ids, missing tasks, cycles).
-
-A line `- [PARAR] text` stops the loop there; it becomes `- [PARADO]`.
+Launch options that change how tasks run (Run panel or `configurar_lanzamiento`):
+`respaldo` (fallback chain when an agent runs out of quota), `reanudar_tras_cuota`
+(wait for the quota and go on), `revision_cruzada` (the reviewer comes from another
+company), `pesos` (what each weight means), `pausa_por_fase`, `propuestas_con_aprobacion`,
+`trabajo_aislado` and `aislar`.
 
 ## 5. Gates and templates
 
@@ -245,6 +301,9 @@ is planned.
 | Agent not installed or no session | CLI missing or logged out | Log in (§2); the loop stops instead of blocking tasks. |
 | Killed for lack of memory | Heavy builds | The MCP relaunches once with lighter builds; close heavy programs. |
 | Reviewer rejects edge cases | Criterion too loose | Add «Lo no especificado NO es motivo de rechazo», or leave a `pista_tarea`. |
+| A task never starts («ESPERANDO: «x» espera a «y» (bloqueada o manual)») | It depends on a blocked or `[M]` task | Fix or unblock `y` (`pista_tarea`, then set it back to `- [ ]`), or remove the dependency. |
+| «RESPALDO: … sin cuota; sigue con …» | The fallback chain took over | Normal: the next agent goes on with the partial work. Check `respaldo` if you did not expect it. |
+| «ABORTADO: plan inválido: ciclo de dependencias: a → b → a» | Two tasks wait for each other | Remove one `depende`; `python -m dedalo.plan check plan.md` shows the whole cycle. |
 | Shortcuts on Wayland / Windows | Platform limits | `Ctrl+N` shortcuts need the window focused; Windows support is partial. |
 
 ## 11. Glossary

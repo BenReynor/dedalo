@@ -64,7 +64,7 @@ Windows `.zip`), o sigue el [Inicio rápido](#-inicio-rápido) para ejecutarlo d
 - [Cómo funciona el loop](#-cómo-funciona-el-loop)
 - [Consejos de uso](#-consejos-de-uso)
 - [Atajos de teclado](#-atajos-de-teclado)
-- [Temas (9)](#-temas-9)
+- [Temas](#-temas-9-clásicos--4-de-juego)
 - [Ajustes persistentes](#-ajustes-persistentes)
 - [Notificaciones](#-notificaciones)
 - [Añadir un proyecto que ya tiene contenido](#-añadir-un-proyecto-que-ya-tiene-contenido)
@@ -256,6 +256,63 @@ el prompt le pide usarlo antes de terminar.
   archivo a mano para reintentar o reordenar.
 - El orden es el de dependencias: el loop siempre toma la primera tarea pendiente.
 
+### El plan como grafo (Dédalo 3)
+
+Un plan también puede decir **qué depende de qué**. Entonces las tareas corren
+por *pisos* en vez de por orden del archivo, y cada tarea puede elegir su
+agente, modelo, peso, revisor y gate. Todo es opcional: los planes sin estas
+claves funcionan exactamente igual que antes.
+
+```markdown
+## FASE 1 — Base
+- [ ] Esqueleto del proyecto
+  id: base
+  peso: ligero
+  criterio: existen package.json y src/main.ts; `npm test` corre un test.
+
+## FASE 2 — Funciones | depende: FASE 1 | pausa
+- [ ] API de login
+  id: api
+  agente: codex
+  modelo: gpt-5
+  gate: node
+  criterio: POST /login devuelve 200/401; tests en tests/login.test.ts.
+- [ ] Pantalla de login
+  id: pantalla
+  peso: normal
+  criterio: el formulario valida email y contraseña; dos tests.
+
+## FASE 3 — Juntas
+- [ ] Recordar la sesión
+  id: sesion
+  depende: api, pantalla
+  peso: pesado
+  revisor: claude
+  gate+: npm run e2e
+  criterio: al recargar el usuario sigue dentro; test e2e.
+```
+
+`base` es el piso 0, `api` y `pantalla` el piso 1 y `sesion` el piso 2. Revisa
+un plan con `python -m dedalo.plan check plan.md` (ids repetidos, tareas que no
+existen, ciclos); Mapa → **Árbol de tareas** lo dibuja.
+
+![Árbol de tareas](docs/capturas/es/arbol.png)
+ La tabla completa de
+claves, con sus valores por defecto, está en el [manual](docs/MANUAL.es.md#4-cómo-escribir-un-buen-planmd).
+
+- **Cadena de respaldo** (`respaldo`): cuando el agente de la tarea se queda sin
+  cuota, el run sigue al momento con el siguiente agente de la cadena, que
+  recibe el trabajo a medias.
+- **Espera de cuota** (`reanudar_tras_cuota`): cuando toda la cadena está sin
+  cuota, el loop espera hasta la hora de reinicio que indica el proveedor y
+  sigue; si sigue agotada, las esperas crecen. `estado_loop` dice hasta cuándo.
+- **Revisión cruzada** (`revision_cruzada`): el revisor es de otra empresa que
+  el agente que hizo la tarea (claude ↔ codex).
+- **Agentes en paralelo y `zona:`** están previstos para después de la 3.0
+  (experimental): varias tareas listas a la vez, cada una en su copia, con el
+  límite de la memoria de tu equipo y de la cuota del proveedor, que comparten
+  todos los carriles. Hoy las tareas corren de una en una.
+
 ### Costes y presupuesto
 
 Dédalo **no** lee la factura de tu proveedor. Estima el gasto con los valores que
@@ -301,7 +358,7 @@ como salvaguarda y mira el panel de tu proveedor para las cifras reales.
 
 ---
 
-## 🎨 Temas (9)
+## 🎨 Temas (9 clásicos + 4 de juego)
 
 | Tema (nombre en la interfaz) | Estilo |
 |------|--------|
@@ -314,9 +371,18 @@ como salvaguarda y mira el panel de tu proveedor para las cifras reales.
 | **Stone/Emerald Claro** | Verde claro cálido |
 | **Zinc/Sky Claro** | Azul claro |
 | **Slate/Teal Oscuro** | Verde azulado profundo |
+| **🎮 Retro pixel** | Consola de 8 bits: fuente pixelada, esquinas rectas, sin fundidos |
+| **🎮 HUD cyberpunk** | HUD de ciencia ficción: neón cian, fuente técnica |
+| **🎮 Anime** | Pasteles, formas redondas, fuente redondeada |
+| **🎮 Fantasía RPG** | Pergamino y oro, serifa grabada |
 
-Se cambia en vivo desde el selector «Theme» de la barra superior. Los nombres de
-los temas son fijos; el resto de la interfaz sigue al selector de idioma.
+Se cambia en vivo (sin reiniciar) desde el selector de tema de **Ajustes (⚙)**.
+Los temas de juego cambian también la fuente (fuentes libres incluidas, SIL
+OFL), la forma de los bordes, los iconos de las secciones y los colores del
+árbol de tareas. **Modo juego** opcional (Ajustes, apagado por defecto):
+palabras de juego en pantalla, logros guardados en local y una pantalla
+Aventura con experiencia, energía y monedas; plan.md, el motor y el MCP siguen
+igual.
 
 ---
 
