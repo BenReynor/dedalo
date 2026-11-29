@@ -215,3 +215,19 @@ def test_juez_recibe_los_checks_que_ya_pasaron(tmp_path, capsys, monkeypatch):
     salida = capsys.readouterr().out
     assert "VISTO OK=01_ok.py" in salida
     assert "VISTO FALLO=02_falla.py" in salida
+
+
+def test_prompt_del_juez_no_rechaza_por_lo_que_el_criterio_no_pide(tmp_path):
+    """On ARGUS (2026-11-28) judges and reviewers blocked finished tasks over
+    edge cases the criterion never mentioned: both prompts now say so."""
+    import importlib.util
+    from types import SimpleNamespace
+    ruta = os.path.join(os.path.dirname(gate.__file__), "plantillas_data",
+                        "gate_checks", "98_criterio.py")
+    spec = importlib.util.spec_from_file_location("criterio98", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    prompt = mod._prompt(SimpleNamespace(proyecto=str(tmp_path)), "hace X")
+    assert "no pide NO es motivo" in prompt
+    with open(ruta.replace(".py", ".sh"), encoding="utf-8") as f:
+        assert "no pide NO es motivo" in f.read()

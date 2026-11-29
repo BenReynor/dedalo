@@ -622,6 +622,16 @@ def _bloque_gate_ok(gate_ok):
 
 MAX_DIFF_REINTENTO = 60_000
 
+# Reviewer and judge share this rule: on ARGUS (2026-11-28) reviewers blocked
+# finished tasks over edge cases the criterion never asked for (512-char URLs,
+# malformed links). Those become notes, not rejections.
+REGLA_PROPORCION = (
+    "Da VERDICT: FAIL solo si el criterio no se cumple, si hay un fallo que "
+    "rompe el uso normal (errores, pérdida de datos, seguridad) o por (3)/(4). "
+    "Lo que el criterio no pide NO es motivo de rechazo: casos extremos, "
+    "entradas raras, estilo o mejoras posibles van en líneas que empiecen por "
+    "«NOTA:» y no impiden el PASS.\n")
+
 
 def _recortar_diff(vdiff, maximo=MAX_DIFF_REINTENTO):
     """Diff for the reviewer's second try: no binary hunks, capped size."""
@@ -631,6 +641,12 @@ def _recortar_diff(vdiff, maximo=MAX_DIFF_REINTENTO):
     if len(texto) > maximo:
         texto = texto[:maximo] + "\n[... diff recortado para el revisor ...]"
     return texto
+
+
+def notas_revisor(texto):
+    """«NOTA:» lines of a reviewer answer (non-blocking remarks)."""
+    return [m.strip() for m in re.findall(r"^\s*NOTA:\s*(.+)$", texto or "", re.M)
+            if m.strip()]
 
 
 def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
@@ -643,7 +659,8 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
     Returns (result, feedback):
       result: "pass" | "fail" | "sin_auth" | "sin_tokens"
       feedback:  reasons prior to the VERDICT (to inject into the next
-                 attempt) when fail.
+                 attempt) when fail; the joined «NOTA:» lines (or None) when
+                 pass.
     """
     rev_out = cfg.tmp("rev_out")
     ruta_ctx = getattr(cfg, "contexto", "")
@@ -660,6 +677,7 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
               "Evalúa SOLO: (1) la tarea satisface su criterio, (2) no rompe "
               "nada obvio del proyecto,\n(3) sin secretos, (4) sin scope creep "
               "(cambios ajenos a la tarea).\n"
+              f"{REGLA_PROPORCION}"
               "Responde con 2 o 3 líneas de razones y, EN LA ÚLTIMA LÍNEA, "
               "exactamente: VERDICT: PASS o VERDICT: FAIL")
     for intento_rev in (1, 2):
@@ -693,7 +711,8 @@ def revisar_diff(cfg, rev, tarea, vdiff, gate_ok=""):
             veredicto = linea
             break
     if rc == 0 and re.fullmatch(r"VERDICT:\s*PASS", veredicto.strip()):
-        return "pass", None
+        notas = notas_revisor(texto)
+        return "pass", ("; ".join(notas) if notas else None)
     razones = [li for li in texto.splitlines()
                if re.search(r"VERDICT:", li) is None]
     feedback = " ".join(li for li in razones if li.strip()).strip()

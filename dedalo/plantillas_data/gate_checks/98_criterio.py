@@ -78,7 +78,10 @@ def _prompt(env, criterio):
         + "Si el criterio pide que compile, pasen los tests, tsc o el build, eso "
         "lo verifica el propio gate (lista de arriba y checks posteriores): no lo "
         "evalúes ni rechaces por no poder ejecutarlo. Lee los archivos clave y "
-        "juzga el resto del criterio. NO modifiques nada: solo evalúa.\n\n"
+        "juzga el resto del criterio. NO modifiques nada: solo evalúa.\n"
+        "Lo que el criterio no pide NO es motivo para met=false: casos extremos, "
+        "entradas raras o mejoras posibles no cuentan; met=false solo si falta "
+        "algo que el criterio pide o si lo hecho rompe el uso normal.\n\n"
         "Respondes ÚNICAMENTE con JSON en la última línea, sin markdown:\n"
         '{"met": true, "reason": "<por qué se cumple, máx 120 caracteres>"}   o\n'
         '{"met": false, "reason": "<qué falta, máx 120 caracteres>"}'

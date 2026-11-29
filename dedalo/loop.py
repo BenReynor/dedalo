@@ -1634,6 +1634,12 @@ def _run(cfg):
                     if resultado == "pass":
                         print(f"[dedalo] ✔ revisor ({cfg.revisor}): PASS")
                         logx(cfg.log, f"REVISOR PASS ({cfg.revisor}, intento {intento})")
+                        if feedback and resultado_revision == "pass":
+                            # Non-blocking remarks: kept for the user, never a rejection.
+                            logx(cfg.log, f"REVISOR NOTAS: {feedback[:300]}")
+                            _incidencia(cfg, "revisor_nota", feedback,
+                                        tarea=tarea, iteracion=iteracion,
+                                        rama=rama_tarea)
                         rc_manual = _esperar_revision_manual(cfg, tarea)
                         if rc_manual == 4:
                             return 4
