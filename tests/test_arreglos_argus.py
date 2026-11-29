@@ -50,6 +50,7 @@ def test_security_md_se_permite_si_la_tarea_lo_pide():
 def test_commit_con_rutas_versionadas_que_ahora_estan_ignoradas(tmp_path):
     """POS #160: captures were tracked, then added to .gitignore and regenerated."""
     import subprocess
+
     from dedalo import loop_git
 
     def git(*a):
@@ -116,6 +117,7 @@ def test_standalone_se_añade_solo_si_opencode_lo_admite(tmp_path):
 def test_run_y_debug_config_usan_standalone(tmp_path, monkeypatch):
     import subprocess
     from types import SimpleNamespace
+
     from dedalo import loop_agentes as la
     from tests.test_loop_agentes import _opencode_falso
     binario = str(_opencode_falso(tmp_path, standalone=True))
