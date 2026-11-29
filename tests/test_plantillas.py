@@ -714,3 +714,34 @@ def test_check_rust_muestra_solo_errores_sin_color(tmp_path, monkeypatch):
     assert modulo._errores(ruido + "\nsrc/a.rs:1:1: error[E0308]: x") == "src/a.rs:1:1: error[E0308]: x"
     assert modulo.run(_EnvCheck(str(tmp_path))) == 1
     assert vistos["color"] == "never" and "short" in vistos["argv"]
+
+
+def test_validar_orden_avisa_si_las_primeras_tareas_no_crean_el_esqueleto(tmp_path):
+    from dedalo import plantillas
+    plan = tmp_path / "plan.md"
+    plan.write_text("- [ ] Pantalla de login\n  criterio: se ve el login\n", encoding="utf-8")
+    avisos = plantillas.validar_orden(str(tmp_path), ["node", "rust"], str(plan))
+    assert len(avisos) == 2 and "package.json" in avisos[0]
+    plan.write_text("- [ ] Esqueleto\n  criterio: existen package.json y Cargo.toml\n",
+                    encoding="utf-8")
+    assert plantillas.validar_orden(str(tmp_path), ["node", "rust"], str(plan)) == []
+    plan.write_text("- [ ] Pantalla\n", encoding="utf-8")
+    (tmp_path / "package.json").write_text("{}", encoding="utf-8")
+    assert plantillas.validar_orden(str(tmp_path), ["node"], str(plan)) == []
+
+
+def test_check_node_sin_package_json_es_aviso(tmp_path):
+    import importlib.util
+    import os
+    from types import SimpleNamespace
+
+    from dedalo import gate
+    ruta = os.path.join(os.path.dirname(gate.__file__), "plantillas_data", "plantillas",
+                        "node", "gate_checks", "01_package.py")
+    spec = importlib.util.spec_from_file_location("pkg01", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    avisos = []
+    env = SimpleNamespace(proyecto=str(tmp_path), aviso=avisos.append,
+                          fail=lambda m: avisos.append("FAIL " + m), ok=lambda m: None)
+    assert mod.run(env) == 0 and "sin package.json" in avisos[0]

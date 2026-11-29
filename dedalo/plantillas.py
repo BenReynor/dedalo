@@ -589,3 +589,59 @@ def faltan(ruta):
     faltantes = [s for s in MEMORIA if not os.path.exists(os.path.join(ruta, s))]
     faltantes += [s for s in SCRIPTS if not os.path.exists(rutas.script(ruta, s))]
     return faltantes
+
+
+# What each template's checks need before they can test anything.
+MANIFIESTOS = {
+    "node": ("package.json",), "rust": ("Cargo.toml",), "go": ("go.mod",),
+    "python": ("pyproject.toml", "requirements.txt", "setup.py"),
+    "tauri": ("src-tauri/Cargo.toml", "package.json"), "dart": ("pubspec.yaml",),
+    "php": ("composer.json",), "ruby": ("Gemfile",),
+    "java": ("pom.xml", "build.gradle"), "kotlin": ("build.gradle.kts", "build.gradle"),
+    "csharp": (".csproj", ".sln"), "cpp": ("CMakeLists.txt", "Makefile"),
+    "swift": ("Package.swift",),
+}
+PRIMERAS_TAREAS = 3
+
+
+def validar_orden(proyecto, plantillas_activas, plan_md):
+    """Warnings when a template's checks need a file that does not exist yet
+    and none of the first pending tasks says it creates it.
+
+    The checks only warn while the skeleton is missing; this tells the user
+    up front that the plan must start by creating it, in that order.
+    """
+    try:
+        with open(plan_md, encoding="utf-8", errors="replace") as f:
+            lineas = f.read().splitlines()
+    except OSError:
+        return []
+    primeras, actual = [], None
+    for li in lineas:
+        if li.startswith("- [ ] "):
+            if len(primeras) == PRIMERAS_TAREAS:
+                break
+            actual = [li]
+            primeras.append(actual)
+        elif actual is not None and li.startswith(" ") and li.strip():
+            actual.append(li)
+        else:
+            actual = None if not li.startswith(" ") else actual
+    texto = "\n".join("\n".join(t) for t in primeras).lower()
+    avisos = []
+    for nombre in plantillas_activas or []:
+        necesarios = MANIFIESTOS.get(nombre)
+        if not necesarios:
+            continue
+        existe = any(os.path.exists(os.path.join(proyecto, n)) for n in necesarios
+                     if not n.startswith(".")) or any(
+            f.endswith(n) for n in necesarios if n.startswith(".")
+            for f in os.listdir(proyecto))
+        if existe:
+            continue
+        if not any(n.lower() in texto for n in necesarios):
+            avisos.append(f"{nombre}: sus checks necesitan {' o '.join(necesarios)}; haz que "
+                          f"una de las primeras {PRIMERAS_TAREAS} tareas lo cree "
+                          "(nómbralo en su título o su criterio)")
+    return avisos
+

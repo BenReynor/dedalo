@@ -97,7 +97,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota (2026-11-29): hecho en motor y MCP (estado_loop.baseline, iniciar_loop espera el baseline, gate_iter_<n>.log, línea del juez en progreso.log). En la GUI el motivo ya aparece en el log; el panel dedicado queda para la FASE 3B (interfaz).
   criterio: (ya hecho: el aborto nombra los checks y guarda `gate_ultimo.log`) la GUI y `estado_loop` muestran esos checks y las últimas líneas de su salida; `iniciar_loop` espera al resultado del baseline (con límite de tiempo) y lo devuelve junto al pid; la salida del gate se guarda **siempre** por iteración, también cuando pasa, en `.dedalo/estado/gate_iter_<n>.log`, y la línea del juez va a progreso.log; tests con un gate falso (5)
 
-- [ ] Plantillas que validan el orden de las primeras tareas
+- [x] Plantillas que validan el orden de las primeras tareas
   criterio: (ya hecho en 821eaaf: el baseline tolera los checks rojos en un proyecto nuevo) los checks de plantilla que dependen del esqueleto dan «aviso» mientras no existe; `instalar_proyecto` y las plantillas validan que las primeras tareas crean lo que los checks piden, en ese orden; tests de la validación
 
 - [x] Un solo gate para el usuario y para el loop

@@ -489,9 +489,12 @@ def instalar_proyecto(ruta: str, nombre: str = "", plantilla: str = "",
     creados = plantillas.instalar(ruta, plantilla or None)
     git = plantillas.inicializar_git(ruta)
     proyectos.registrar(nombre, ruta)
+    activas = plantillas.plantillas_de(ruta)
     return json.dumps({"nombre": nombre, "ruta": ruta,
-                       "plantillas": plantillas.plantillas_de(ruta),
-                       "creados": creados, "git": git},
+                       "plantillas": activas,
+                       "creados": creados, "git": git,
+                       "avisos_plan": plantillas.validar_orden(
+                           ruta, activas, rutas.proyecto_archivo(ruta, "plan.md"))},
                       ensure_ascii=False, indent=2)
 
 
