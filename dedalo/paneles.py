@@ -1346,6 +1346,22 @@ class PanelEjecucion(QWidget):
         self.chk_modo_pr = QCheckBox(t("PR mode: open a pull request per task and wait for its CI"))
         g.addWidget(self.chk_modo_pr, 22, 0, 1, 2)
 
+        # Expert mode (Settings): these rows stay hidden until it is on, or
+        # until the project already uses one of them.
+        self._filas_avanzadas = []
+        for fila in (14, 17, 18, 19, 20, 21, 22):
+            for col in (0, 1):
+                item = g.itemAtPosition(fila, col)
+                if item and item.widget() and item.widget() not in self._filas_avanzadas:
+                    self._filas_avanzadas.append(item.widget())
+        self._experto = False
+        self.lbl_experto = QLabel(t("More options (parallel agents, isolation, group work, PR "
+                                    "mode…) in Settings → Expert mode."))
+        self.lbl_experto.setWordWrap(True)
+        self.lbl_experto.setProperty("secondary", True)
+        g.addWidget(self.lbl_experto, 23, 0, 1, 2)
+        self._mostrar_avanzados(False)
+
 
         v.addWidget(grupo)
 
@@ -1582,6 +1598,9 @@ class PanelEjecucion(QWidget):
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
         self.chk_aislar.setChecked(bool(c.get("aislar")))
+        usa_avanzadas = bool(c.get("aislar")
+                             or int(c.get("max_agentes") or 1) > 1 or c.get("grupo_usuario")
+                             or c.get("modo_pr"))
         try:
             self.spin_agentes.setValue(max(1, min(8, int(c.get("max_agentes") or 1))))
         except (TypeError, ValueError):
@@ -1598,6 +1617,20 @@ class PanelEjecucion(QWidget):
             str(c.get("costo_iter", cfg.LAUNCH_DEFECTO["costo_iter"])))
         self.blockSignals(previo)
 
+        self._mostrar_avanzados(self._experto or usa_avanzadas)
+
+    def set_experto(self, activo):
+        """Settings → Expert mode: show or hide the advanced launch options."""
+        self._experto = bool(activo)
+        self._mostrar_avanzados(self._experto or any(
+            w.isChecked() for w in (self.chk_aislar, self.chk_modo_pr))
+                                 or self.spin_agentes.value() > 1
+                                 or bool(self.txt_grupo.text().strip()))
+
+    def _mostrar_avanzados(self, visibles):
+        for w in self._filas_avanzadas:
+            w.setVisible(visibles)
+        self.lbl_experto.setVisible(not visibles)
     def nota_net(self, ok):
         if ok is None:
             self.lbl_net.setText(t("Checking internet…"))

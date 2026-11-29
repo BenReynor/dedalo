@@ -213,6 +213,8 @@ class Ventana(QMainWindow):
         self._vocab = Vocabulario(self, idioma())
         self._firma_logros = None
         self.pan_ajustes.modo_juego_cambiado.connect(self._cambiar_modo_juego)
+        self.pan_ajustes.experto_cambiado.connect(self._cambiar_experto)
+        self.pan_ejec.set_experto(self.pan_ajustes.chk_experto.isChecked())
         self.timer_juego = QTimer(self)
         self.timer_juego.timeout.connect(self._tick_modo_juego)
         self.timer_juego.start(2000)
@@ -432,7 +434,9 @@ class Ventana(QMainWindow):
         barra.addStretch()
         # Theme and language live in the Settings section (Dédalo 3).
         self.pan_ajustes = PanelAjustes(self.tema, self._settings.value("modo_juego", False,
-                                                                         type=bool))
+                                                                         type=bool),
+                                        experto=self._settings.value("modo_experto", False,
+                                                                     type=bool))
         self.cmb_tema = self.pan_ajustes.cmb_tema
         self.cmb_idioma = self.pan_ajustes.cmb_idioma
         self.pan_ajustes.tema_cambiado.connect(self._cambiar_tema)
@@ -586,6 +590,10 @@ class Ventana(QMainWindow):
             self._fundido.setStartValue(0.55)
             self._fundido.setEndValue(1.0)
             self._fundido.start()
+
+    def _cambiar_experto(self, activo):
+        self._settings.setValue("modo_experto", bool(activo))
+        self.pan_ejec.set_experto(activo)
 
     def _modo_juego(self):
         return self.pan_ajustes.chk_juego.isChecked()
