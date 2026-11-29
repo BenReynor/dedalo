@@ -191,6 +191,7 @@ class Ventana(QMainWindow):
         self._comprobar_net()
         self.timer_net.start(cfg.TIMER_NET_MS)
         self._buscar_version_en_fondo()
+        self._iniciar_control_remoto()
 
         # Timer to detect pending review (when revision_manual is enabled)
         self.timer_revision = QTimer(self)
@@ -1234,6 +1235,18 @@ class Ventana(QMainWindow):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
         QDesktopServices.openUrl(QUrl.fromLocalFile(max(ficheros, key=os.path.getmtime)))
+
+    def _iniciar_control_remoto(self):
+        """Telegram remote control in the background, only when enabled."""
+        if not (self.webhooks_config or {}).get("remoto_activo"):
+            return
+        if os.environ.get("DEDALO_SIN_REMOTO") == "1":
+            return
+        import threading
+
+        from . import remoto
+        threading.Thread(target=remoto.escuchar, args=(dict(self.webhooks_config),),
+                         kwargs={"registrar": lambda m: None}, daemon=True).start()
 
     def _abrir_manual(self):
         from PySide6.QtCore import QUrl

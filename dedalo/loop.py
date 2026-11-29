@@ -1714,6 +1714,12 @@ def _run(cfg):
                 logx(cfg.log, f"Procesos sobrantes de la iteración {iteracion} "
                               f"terminados: {len(sobrantes)} (pids "
                               f"{', '.join(map(str, sobrantes[:10]))})")
+        pausa_remota = rutas.estado(cfg.proyecto, "pausa_remota")
+        if rutas.es_nuevo(cfg.proyecto) and os.path.exists(pausa_remota):
+            os.remove(pausa_remota)
+            logx(cfg.log, "PAUSA DEL PLAN: pedida desde el móvil; relanza para continuar")
+            _notificar(cfg, "fin", detalle="pausa pedida desde el móvil")
+            break
         archivadas = archivar_lecciones(cfg)
         if archivadas:
             logx(cfg.log, f"lecciones.md compactado: {archivadas} lecciones antiguas archivadas")

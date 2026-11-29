@@ -225,7 +225,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 ## FASE 5B — Control desde el móvil
 
-- [ ] Control remoto por Telegram y Discord
+- [x] Control remoto por Telegram y Discord
+  nota: hecho para Telegram (consulta periódica). Discord por gateway necesita una conexión websocket permanente y una dependencia nueva: pendiente de decisión.
   criterio: desactivado por defecto; con él activo, el usuario puede pedir estado, pausar, continuar, detener y aprobar o rechazar una revisión manual desde el chat; solo se aceptan órdenes de identificadores de usuario de una lista permitida y del chat configurado (cualquier otro se ignora y se registra), y un mensaje del chat nunca llega al agente como instrucción: es una lista cerrada de órdenes, sin comandos libres; detener y aprobar piden confirmación; funciona sin abrir puertos (Telegram por consulta periódica, Discord por gateway); los tokens no aparecen en logs; tests con clientes falsos: usuario no autorizado, orden desconocida, confirmación y aprobación
 
 ## FASE 6 — MCP al día

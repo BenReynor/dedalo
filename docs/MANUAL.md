@@ -198,6 +198,17 @@ URL) or WhatsApp. Choose the events (start, blocked task, plan grew, end,
 quota, error) and press Test. Tokens are stored with user-only permissions
 and never written to logs.
 
+### Remote control (Telegram)
+
+Off by default. In Security → Notifications → Telegram tick «Remote control»
+and list the Telegram user ids allowed to give orders. From that chat:
+`/estado [project]`, `/pausar <project>` (stops after the current task),
+`/continuar <project>`, `/detener <project>`, `/aprobar <project>`,
+`/rechazar <project> [reason]`. Stop and approve ask for `/si <code>`. Any
+other chat, user or text is ignored; a message never reaches an agent. It
+runs with the app, or alone with `python -m dedalo.remoto`. Discord control
+is planned.
+
 ## 10. Common problems
 
 | Problem | Cause | Solution |

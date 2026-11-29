@@ -53,6 +53,9 @@ LAUNCH_DEFECTO = {
 # ----- Webhooks (push notifications) -----
 WEBHOOK_DEFECTO = {
     "telegram_token": "",
+    # Remote control from Telegram (dedalo.remoto): off by default.
+    "remoto_activo": False,
+    "remoto_usuarios": [],
     "telegram_chat_id": "",
     "discord_webhook_url": "",
     "whatsapp_api_url": "",
