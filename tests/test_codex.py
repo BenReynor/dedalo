@@ -395,3 +395,22 @@ def test_riesgo_alto_y_senales_en_el_prompt_del_revisor(tmp_path, codex):
     prompt = json.loads((tmp_path / 'invocation.json').read_text())['prompt']
     assert '~/.ssh' in prompt and 'RIESGO: alto' in prompt
     assert la.riesgo_revisor("nada") == "" and la.riesgo_revisor("RIESGO: Medio") == "medio"
+
+
+def test_codex_tarea_escribe_en_las_caches_de_paquetes(tmp_path, codex, monkeypatch):
+    from dedalo import codex_cli
+    home = tmp_path / "home"
+    for r in (".cargo/registry", ".cache/uv", ".cargo/bin"):
+        (home / r).mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    cfg = config(tmp_path, codex)
+    flags = flags_codex(str(codex), cfg.environ, str(tmp_path))
+    raices = next(f for f in flags if f.startswith("sandbox_workspace_write.writable_roots="))
+    assert str(home / ".cargo/registry") in raices and str(home / ".cache/uv") in raices
+    assert ".cargo/bin" not in raices  # never a dir of executables
+    # Read-only roles and the opt-out get none.
+    assert not any("writable_roots" in f for f in flags_codex(str(codex), cfg.environ,
+                                                               str(tmp_path), rol="revisor"))
+    env = {**cfg.environ, "CODEX_CACHES": "0"}
+    assert not any("writable_roots" in f for f in flags_codex(str(codex), env, str(tmp_path)))
+    assert codex_cli.caches_escribibles(str(tmp_path / "vacio")) == []
