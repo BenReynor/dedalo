@@ -137,7 +137,7 @@ TAREAS_NUEVAS = "tareas_nuevas.md"
 
 
 def incorporar_tareas_nuevas(cfg):
-    """Appends the queued tasks (MCP `añadir_tareas`) to plan.md.
+    """Appends the queued tasks (MCP `agregar_tareas`) to plan.md.
 
     Editing plan.md while a loop runs means editing the task branch it has
     checked out: on ARGUS (2026-11-28) tasks were added that way by hand. The

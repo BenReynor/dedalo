@@ -509,3 +509,14 @@ def test_limpiar_borra_lo_integrado_y_conserva_bloqueadas(proyecto, monkeypatch)
     datos = json.loads(m.limpiar("p1", ["dedalo/bloqueadas/2026-11-29_10-00-00/t2"]))
     assert datos["descartadas"] == ["dedalo/bloqueadas/2026-11-29_10-00-00/t2"]
     assert datos["bloqueadas"] == []
+
+
+def test_nombres_de_herramientas_ascii():
+    """MCP tool names must match [A-Za-z0-9_.-] (SEP-986): clients may hide others."""
+    import re
+
+    async def _listar():
+        return [t.name for t in await m.servidor().list_tools()]
+    nombres = asyncio.run(_listar())
+    assert "agregar_tareas" in nombres
+    assert all(re.fullmatch(r"[A-Za-z0-9_.-]+", n) for n in nombres), nombres

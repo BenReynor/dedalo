@@ -889,7 +889,7 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                       ensure_ascii=False, indent=2)
 
 
-def añadir_tareas(nombre: str, tareas: str) -> str:
+def agregar_tareas(nombre: str, tareas: str) -> str:
     """Adds tasks (`- [ ] …` lines with their `criterio:`) to the end of plan.md.
 
     Safe while the loop runs: the tasks are queued and the engine appends them
@@ -926,6 +926,11 @@ def añadir_tareas(nombre: str, tareas: str) -> str:
                       ensure_ascii=False, indent=2)
 
 
+
+# Old Python name (tests, internal callers). MCP tool names must be ASCII
+# (SEP-986), so the tool is published as `agregar_tareas`.
+añadir_tareas = agregar_tareas
+
 def leer_lecciones(nombre: str) -> str:
     """Returns the content of the project's `lecciones.md`."""
     return _leer_fichero(nombre, "lecciones.md")
@@ -948,7 +953,7 @@ def manual() -> str:
 # ---------------------------------------------------------------------------
 
 def _registrar(server):
-    for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
+    for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, agregar_tareas,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
