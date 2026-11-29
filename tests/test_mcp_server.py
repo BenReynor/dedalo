@@ -489,3 +489,23 @@ def test_coste_acumulado_suma_runs_y_fases(proyecto):
     assert datos["por_fase"]["FASE B"]["costo_usd"] == "no disponible"
     assert datos["reseteo_cuota"] == "18:41"
     assert "acumulado" in json.loads(m.resumen_metricas("p1"))
+
+
+def test_limpiar_borra_lo_integrado_y_conserva_bloqueadas(proyecto, monkeypatch):
+    (proyecto / ".gitignore").write_text("*.log\n*.jsonl\nloops*.json\n", encoding="utf-8")
+    _repo_con_run(proyecto)
+
+    def git(*a):
+        subprocess.run(["git", *a], cwd=proyecto, check=True, capture_output=True)
+    git("checkout", "-q", "main")
+    git("merge", "-q", "--ff-only", "dedalo/2026-11-29_10-00-00")
+    git("branch", "dedalo/tareas/2026-11-29_10-00-00/t1")
+    git("branch", "dedalo/bloqueadas/2026-11-29_10-00-00/t2")
+    monkeypatch.setattr(m.proyectos, "leer_config_proyecto",
+                        lambda n: {"lanzamiento": {"padre": "main"}})
+    datos = json.loads(m.limpiar("p1"))
+    assert datos["borradas"] == 2
+    assert datos["bloqueadas"] == ["dedalo/bloqueadas/2026-11-29_10-00-00/t2"]
+    datos = json.loads(m.limpiar("p1", ["dedalo/bloqueadas/2026-11-29_10-00-00/t2"]))
+    assert datos["descartadas"] == ["dedalo/bloqueadas/2026-11-29_10-00-00/t2"]
+    assert datos["bloqueadas"] == []

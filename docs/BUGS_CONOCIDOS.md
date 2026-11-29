@@ -37,7 +37,11 @@ false 2xx on a mistyped route.
 
 ---
 
-## 2. `proyectos.json` has no schema versioning
+## 2. `proyectos.json` has no schema versioning — RESOLVED (2026-11-29)
+
+The registry now carries `"version": 1`; an old file without it is copied to
+`proyectos.json.antes-v1` before the first write stamps it, and a version
+written by a newer Dédalo is never lowered. Original note:
 
 **Active risk: low.** Technical debt.
 
@@ -52,7 +56,12 @@ registry and validate the number when reading.
 
 ---
 
-## 3. Orphan branches from blocked tasks pile up
+## 3. Orphan branches from blocked tasks pile up — RESOLVED (2026-11-29)
+
+At the end of every run, `dedalo/<run>` and `dedalo/tareas/*` branches whose
+work is already in the work/base branch are deleted; `dedalo/bloqueadas/*`
+are kept and listed by the MCP tool `limpiar`, which also deletes them when
+the user discards them. Original note:
 
 **Active risk: cosmetic.** Consequence of a deliberate decision.
 

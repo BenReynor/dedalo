@@ -92,6 +92,9 @@ def _escribir(datos):
     readable by the group or by other users (they used to come out as 0664).
     """
     os.makedirs(cfg.CONFIG_DIR, exist_ok=True, mode=0o700)
+    # Schema version: never lower it (a newer Dédalo may have written it).
+    datos = dict(datos)
+    datos["version"] = max(VERSION_REGISTRO, _version(datos.get("version")))
     tmp = f"{cfg.REGISTRO}.{os.getpid()}.tmp"
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -112,12 +115,34 @@ def _escribir(datos):
         raise
 
 
+VERSION_REGISTRO = 1  # schema of proyectos.json
+
+
+def _version(valor):
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _leer_archivo():
     try:
         with open(cfg.REGISTRO, encoding="utf-8") as f:
-            return json.load(f)
+            datos = json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         return {}
+    if isinstance(datos, dict) and datos and _version(datos.get("version")) < VERSION_REGISTRO:
+        # Old file without a schema version: keep a copy before the first
+        # write stamps it (BUGS_CONOCIDOS #2), so a future migration can
+        # tell an old layout from a corrupt one.
+        copia = f"{cfg.REGISTRO}.antes-v{VERSION_REGISTRO}"
+        if not os.path.exists(copia):
+            try:
+                shutil.copy2(cfg.REGISTRO, copia)
+                os.chmod(copia, 0o600)
+            except OSError:
+                pass
+    return datos
 
 
 def cargar():

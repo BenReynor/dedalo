@@ -341,3 +341,22 @@ if __name__ == "__main__":
     test_guardar_config_no_reañade_proyecto_quitado()
     test_guardar_config_sigue_guardando_proyectos_existentes()
     print("\nTests de regresión de proyectos.py PASARON")
+
+
+def test_registro_lleva_version_y_copia_antes_de_migrar(tmp_path):
+    reg = tmp_path / "proyectos.json"
+    import json as _json
+    reg.write_text(_json.dumps({"proyectos": {"a": {"ruta": "/x"}}}), encoding="utf-8")
+    from dedalo import proyectos as _p
+    viejo = _p.cfg.REGISTRO, _p.cfg.CONFIG_DIR
+    _p.cfg.REGISTRO, _p.cfg.CONFIG_DIR = str(reg), str(tmp_path)
+    try:
+        assert _p.cargar() == {"a": {"ruta": "/x"}}
+        assert (tmp_path / "proyectos.json.antes-v1").exists()
+        _p._escribir(_p._leer_archivo())
+        assert _json.loads(reg.read_text(encoding="utf-8"))["version"] == _p.VERSION_REGISTRO
+        # a newer version written by a later Dédalo is never lowered
+        _p._escribir({"version": 99, "proyectos": {}})
+        assert _json.loads(reg.read_text(encoding="utf-8"))["version"] == 99
+    finally:
+        _p.cfg.REGISTRO, _p.cfg.CONFIG_DIR = viejo

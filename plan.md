@@ -124,7 +124,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: el «máximo de agentes en paralelo» se añadirá a configurar_lanzamiento con la FASE 4.
   criterio: el máximo de iteraciones por defecto es «tareas pendientes + 30 %» (mínimo +3) en vez de un número fijo; sigue pudiendo fijarse a mano; el MCP gana `configurar_lanzamiento(nombre, …)` (iteraciones, agentes, modelos, revisor, presupuesto, máximo de agentes en paralelo) que valida y guarda en proyectos.json, para no editarlo a mano; tests del cálculo y de la validación
 
-- [ ] Fallos conocidos pendientes y ramas acumuladas
+- [x] Fallos conocidos pendientes y ramas acumuladas
+  nota: versión del registro con copia antes de migrar, limpieza de ramas al terminar cada run y MCP `limpiar` (con descarte de bloqueadas). No hecho: ofrecer al agente su stash parcial al reiniciar y borrar stashes (la pila de stash se comparte con otras sesiones y worktrees; borrarla automáticamente es arriesgado). Botón de la GUI: FASE 3B.
   criterio: resueltos los puntos 2 y 3 de docs/BUGS_CONOCIDOS.md: proyectos.json lleva `"version"` de esquema con migración automática de los archivos antiguos (copia de seguridad antes de migrar), y las ramas de tareas bloqueadas, abortadas o integradas se limpian solas al terminar un run (las bloqueadas se conservan en una lista consultable hasta que el usuario las descarta); comando/botón «Integrar run en <rama principal>» y limpieza de ramas de run ya integradas; BUGS_CONOCIDOS.md actualizado; al reiniciar una tarea se le ofrece al agente su stash parcial, y el comando `limpiar` borra las ramas ya integradas y los stashes de tareas completadas; tests de migración, de limpieza y de la reutilización del stash (23)
 
 - [x] Pausa para probar al terminar cada fase

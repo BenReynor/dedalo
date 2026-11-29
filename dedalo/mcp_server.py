@@ -797,6 +797,29 @@ def esperar_evento(nombre: str, tipos: list[str] | None = None, timeout: int = 3
         time.sleep(2)
 
 
+def limpiar(nombre: str, descartar: list[str] | None = None) -> str:
+    """Deletes the project's dedalo/* branches whose work is already in the
+    launch's parent branch, and lists the kept work of blocked tasks
+    (dedalo/bloqueadas/*). `descartar`: blocked branches to delete for good.
+    """
+    from . import loop_git
+    ruta = _ruta_de(nombre)
+    if _estado_loop(nombre)["corriendo"]:
+        return json.dumps({"limpiado": False, "motivo": "el loop está corriendo"},
+                          ensure_ascii=False, indent=2)
+    padre = (loop_launch.config_de_proyecto(nombre)[0].get("padre") or "").strip()
+    borradas = loop_git.limpiar_ramas(ruta, padre)
+    bloqueadas = loop_git.ramas_bloqueadas(ruta)
+    descartadas = []
+    for rama in descartar or []:
+        if rama in bloqueadas and loop_git.run_git(ruta, "branch", "-q", "-D", rama)[0] == 0:
+            descartadas.append(rama)
+    return json.dumps({"limpiado": True, "borradas": len(borradas),
+                       "descartadas": descartadas,
+                       "bloqueadas": [b for b in bloqueadas if b not in descartadas]},
+                      ensure_ascii=False, indent=2)
+
+
 AGENTES_CLI = ("auto", "claude", "codex", "opencode")
 
 
@@ -923,7 +946,7 @@ def manual() -> str:
 
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
-               configurar_lanzamiento, integrar_run, esperar_evento,
+               configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,
