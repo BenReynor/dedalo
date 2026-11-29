@@ -378,3 +378,35 @@ def ultima_rama_run(proyecto, rama_base):
             return rama
         return None  # newest descendant is already merged: nothing pending
     return None
+
+
+def limpiar_ramas(proyecto, principal, conservar=()):
+    """Deletes dedalo/<run> and dedalo/tareas/* branches whose work is fully in
+    `principal`; keeps dedalo/bloqueadas/*, the checked-out branch and
+    `conservar`. Returns the deleted names (BUGS_CONOCIDOS #3: 120 branches
+    piled up in one project).
+    """
+    if not principal or not _ok(proyecto, "rev-parse", "--verify", "-q", principal):
+        return []
+    _rc, actual, _ = run_git(proyecto, "rev-parse", "--abbrev-ref", "HEAD")
+    _rc, out, _ = run_git(proyecto, "for-each-ref", "--format=%(refname:short)",
+                          "refs/heads/dedalo/")
+    borradas = []
+    for rama in (r.strip() for r in out.splitlines()):
+        if (not rama or rama.startswith("dedalo/bloqueadas/") or rama == actual.strip()
+                or rama == principal or rama in conservar):
+            continue
+        if not (_RAMA_RUN.match(rama) or rama.startswith("dedalo/tareas/")):
+            continue
+        if _ok(proyecto, "merge-base", "--is-ancestor", rama, principal):
+            if run_git(proyecto, "branch", "-q", "-D", rama)[0] == 0:
+                borradas.append(rama)
+    return borradas
+
+
+def ramas_bloqueadas(proyecto):
+    """dedalo/bloqueadas/* branches (kept work of blocked tasks)."""
+    _rc, out, _ = run_git(proyecto, "for-each-ref", "--format=%(refname:short)",
+                          "refs/heads/dedalo/bloqueadas/")
+    return [r.strip() for r in out.splitlines() if r.strip()]
+

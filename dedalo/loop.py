@@ -2202,6 +2202,14 @@ def _run(cfg):
             mensaje(cfg, "[dedalo] ℹ sin remote origin (repo no creado). "
                          "Trabajo queda local.")
 
+    # Branches whose work is already in the main line are noise (BUGS_CONOCIDOS
+    # #3). Without a work branch the run branch IS the result: keep it.
+    principal = cfg.rama_trabajo or cfg.rama_base
+    borradas = loop_git.limpiar_ramas(
+        cfg.proyecto, principal, conservar=() if cfg.rama_trabajo else (rama_run,))
+    if borradas:
+        logx(cfg.log, f"Ramas ya integradas en {principal} borradas: {len(borradas)}")
+
     print()
     resumen = _resumen_bloqueadas(cfg)
     if resumen:
