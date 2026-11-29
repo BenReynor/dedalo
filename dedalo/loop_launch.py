@@ -64,8 +64,6 @@ VARS_ENTORNO = frozenset({
     "MODELO_JUEZ", "TIMEOUT_JUEZ", "ESPERA_JUEZ", "CRITERIO", "SKIP_RUFF",
     "RETOMAR", "BASELINE", "PAUSAR_SI_CRECE", "COMANDOS_EXTRA",
     "REANUDAR_TRAS_CUOTA",
-    "AGENTE_FICHA", "MODELO_FICHA", "TIMEOUT_FICHA", "FICHAS_DIR",
-    "FICHA_MAX_DIFF", "FICHA_MAX_SALIDA", "FICHA_DIFF_COMPLETO",
     # Opt-in agent API keys (the agents normally keep their own session).
     "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY",
     "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY",
@@ -272,6 +270,9 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     extra = conf.get("comandos_extra")
     if extra:
         env["COMANDOS_EXTRA"] = " ".join(extra) if isinstance(extra, list) else str(extra)
+    if conf.get("protegidos"):
+        env["PROTEGIDOS"] = ",".join(conf["protegidos"]) if isinstance(
+            conf["protegidos"], list) else str(conf["protegidos"])
     if conf.get("revision_cruzada"):
         env["REVISION_CRUZADA"] = "1"
     if conf.get("pesos"):

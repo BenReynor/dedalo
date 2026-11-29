@@ -448,3 +448,15 @@ def test_claves_por_tarea_y_pesos(tmp_path):
         "línea 2: agente: «gemini» no es uno de auto, claude, codex, opencode",
         "línea 3: peso: «enorme» no es uno de ligero, normal, pesado"]
     assert validar_claves("- [ ] plan antiguo\n  criterio: x\n") == []
+
+
+def test_archivos_protegidos(tmp_path):
+    from types import SimpleNamespace
+
+    from dedalo import loop as _loop
+    cfg = SimpleNamespace(environ={"PROTEGIDOS": "config/prod.yml, secretos/"})
+    tocados = _loop.protegidos_tocados(cfg, [".github/workflows/ci.yml", "src/app.py", "plan.md",
+                                             "config/prod.yml", "secretos/a.txt",
+                                             ".dedalo/scripts/gate.sh"])
+    assert tocados == [".dedalo/scripts/gate.sh", ".github/workflows/ci.yml", "config/prod.yml",
+                       "secretos/a.txt"]

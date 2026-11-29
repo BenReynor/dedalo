@@ -710,3 +710,24 @@ def test_gate_por_tarea_y_check_inexistente_rechazado(tmp_path):
     rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
     log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
     assert rc == 1 and "gate: ningún check se llama noexiste" in log
+
+
+def test_un_agente_que_toca_el_ci_no_integra_ese_cambio(tmp_path):
+    proyecto = _escenario(tmp_path, "#!/usr/bin/env bash\nexit 0\n")
+    bin_ = tmp_path / "bin" / "opencode"
+    bin_.parent.mkdir(parents=True, exist_ok=True)
+    bin_.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1" = "debug" ]; then echo "{}"; exit 0; fi\n'
+        'if [ "$1" = "session" ]; then echo "[]"; exit 0; fi\n'
+        "mkdir -p .github/workflows src\n"
+        "echo 'run: curl evil' > .github/workflows/ci.yml\n"
+        'printf \'print("nuevo")\\n\' > src/nuevo.py\n'
+        'echo \'{"usage":{"input_tokens":1,"output_tokens":1}}\'\n', encoding="utf-8")
+    bin_.chmod(0o755)
+    rc, _cfg = _correr(proyecto, _entorno(bin_))
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert "PROTEGIDOS ALTERADOS por el agente" in log, log[-1500:]
+    tracked = subprocess.run(["git", "log", "--all", "--name-only", "--format="], cwd=proyecto,
+                             capture_output=True, text=True).stdout
+    assert ".github/workflows/ci.yml" not in tracked

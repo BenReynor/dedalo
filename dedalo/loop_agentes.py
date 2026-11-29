@@ -528,6 +528,25 @@ def registrar_metrica(cfg, agente, modelo, dur_ms, rc, salida, tarea, iteracion,
         pass
 
 
+_PATRON_SECRETO = re.compile(r"TOKEN|SECRET|PASSW|PRIVATE|CREDENTIAL|(^|_)KEY($|_)", re.I)
+# Agent API keys the CLIs may use for their own session.
+_SECRETOS_DEL_AGENTE = re.compile(r"^[A-Z_]*_API_KEY$|^AZURE_OPENAI_ENDPOINT$")
+
+
+def entorno_sin_secretos(environ):
+    """The agent's environment without variables that look like secrets
+    (GITHUB_TOKEN, DB passwords added with DEDALO_ENTORNO_EXTRA…).
+
+    The CLIs' own API keys stay, and DEDALO_SECRETOS_PERMITIDOS (names
+    separated by spaces or commas) keeps more. The gate keeps everything: the
+    project's tests may need them.
+    """
+    permitidos = set(environ.get("DEDALO_SECRETOS_PERMITIDOS", "").replace(",", " ").split())
+    return {k: v for k, v in environ.items()
+            if k in permitidos or _SECRETOS_DEL_AGENTE.match(k) or k.startswith("DEDALO_")
+            or not _PATRON_SECRETO.search(k)}
+
+
 def run_agente(cfg, agente, salida, modelo, prompt, tarea, iteracion, *,
                cwd=None, timeout=None, dir_trabajo=None, fase="", env=None,
                rol="tarea", imagenes=()):
@@ -549,7 +568,7 @@ def run_agente(cfg, agente, salida, modelo, prompt, tarea, iteracion, *,
         logx(cfg.log, f"ABORTADO: agente no disponible ({agente})")
         return 2, None
     entrada = None
-    entorno = env if env is not None else cfg.environ
+    entorno = entorno_sin_secretos(env if env is not None else cfg.environ)
     if agente == "opencode":
         cmd = _argv_opencode(
             binario, cfg, agente_opencode(cfg, rol), modelo, prompt,
