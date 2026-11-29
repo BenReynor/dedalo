@@ -340,3 +340,19 @@ def test_reviewer_prompt_says_unrequested_edge_cases_are_notes(tmp_path, codex):
     revisar_diff(cfg, 'codex', 'tarea', 'diff')
     prompt = json.loads((tmp_path / 'invocation.json').read_text())['prompt']
     assert 'NO es motivo de rechazo' in prompt and 'NOTA:' in prompt
+
+
+@pytest.mark.parametrize("texto", [
+    "error: could not resolve host: index.crates.io",
+    "npm ERR! code ENOTFOUND",
+    "warning: spurious network error: failed to download from https://static.crates.io",
+    "Temporary failure in name resolution",
+])
+def test_sin_red_reconoce_fallos_de_descarga(texto):
+    from dedalo import codex_cli
+    assert codex_cli.sin_red(texto)
+
+
+def test_sin_red_no_salta_con_texto_normal():
+    from dedalo import codex_cli
+    assert not codex_cli.sin_red("He resuelto la tarea y descargado nada")

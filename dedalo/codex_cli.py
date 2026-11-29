@@ -23,6 +23,17 @@ MENSAJE_SANDBOX_ROTO = (
     "revisor y juez; el loop sigue trabajando en ramas aisladas)")
 
 
+_PATRON_SIN_RED = re.compile(
+    r"could not resolve|failed to download|\bENOTFOUND\b|\bEAI_AGAIN\b|"
+    r"Temporary failure in name resolution|Network is unreachable",
+    re.IGNORECASE)
+
+
+def sin_red(texto):
+    """True if the agent failed because it had no network (downloads, DNS)."""
+    return bool(_PATRON_SIN_RED.search(texto or ""))
+
+
 def sandbox_roto(texto):
     """True if Codex output shows the Linux sandbox could not start."""
     return bool(_PATRON_SANDBOX_ROTO.search(texto or ""))

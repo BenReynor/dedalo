@@ -1548,6 +1548,18 @@ def _run(cfg):
                 alerta(cfg.voz, "Tokens agotados, se detiene el dedalo")
                 return 5
 
+            if (cfg.agente_tarea == "codex"
+                    and str(cfg.environ.get("CODEX_RED_TAREA", "1")) == "0"
+                    and codex_cli.sin_red(contenido + "\n" + _leer(out + ".err"))):
+                # Without network the agent cannot download what the task needs;
+                # retrying only spends the same attempt again.
+                logx(cfg.log, "AGENTE SIN RED: la tarea necesita descargar algo y "
+                              "la red del agente está desactivada (red_agente)")
+                _incidencia(cfg, "sin_red",
+                            "el agente no tiene red (red_agente desactivada) y la "
+                            "tarea necesita descargar dependencias",
+                            tarea=tarea, iteracion=iteracion, rama=rama_tarea)
+                break
             if rc != 0 and iter_sin_trabajo:
                 # The agent failed and left nothing: a green gate here would only
                 # prove the previous state, so the attempt must not count as
