@@ -1673,6 +1673,62 @@ def _integrar_carril(cfg, d, tarea, estado):
     return "hecha"
 
 
+def _pausas_antes_de_tarea(cfg, iteracion):
+    """Checks done before starting a task: pause asked from the phone,
+    lessons archive, queued tasks, end-of-phase pause and `[PARAR]`. True when
+    the run must stop here (shared by the loop in a row and the lanes)."""
+    pausa_remota = rutas.estado(cfg.proyecto, "pausa_remota")
+    if rutas.es_nuevo(cfg.proyecto) and os.path.exists(pausa_remota):
+        os.remove(pausa_remota)
+        logx(cfg.log, "PAUSA DEL PLAN: pedida desde el móvil; relanza para continuar")
+        _notificar(cfg, "fin", detalle="pausa pedida desde el móvil")
+        return True
+    archivadas = archivar_lecciones(cfg)
+    if archivadas:
+        logx(cfg.log, f"lecciones.md compactado: {archivadas} lecciones antiguas archivadas")
+        _commit_memoria(cfg, "lecciones archivadas", iteracion)
+    if incorporar_tareas_nuevas(cfg):
+        _commit_memoria(cfg, "tareas añadidas", iteracion)
+    nuevo_formato = rutas.es_nuevo(cfg.proyecto)
+    ruta_pf = rutas.estado(cfg.proyecto, PAUSA_FASE)
+    de_fase = _pausa_de_fase(cfg.plan_md, cfg.pausa_por_fase and nuevo_formato,
+                             _leer(ruta_pf).strip() if nuevo_formato else "")
+    if de_fase is not None:
+        fase, puntos = de_fase
+        nombre_fase = fase.lstrip("# ").split("|")[0].strip()
+        if re.search(r"\|\s*pausa\b", fase, re.I):
+            # Header marker: consumed in plan.md itself, like [PARAR].
+            texto_plan = _leer(cfg.plan_md)
+            with open(cfg.plan_md, "w", encoding="utf-8") as f:
+                f.write(texto_plan.replace(
+                    fase, re.sub(r"(\|\s*)pausa\b", r"\1pausado", fase, flags=re.I), 1))
+            _commit_memoria(cfg, f"pausa de fase: {nombre_fase}", iteracion)
+        else:
+            try:
+                os.makedirs(os.path.dirname(ruta_pf), exist_ok=True)
+                with open(ruta_pf, "w", encoding="utf-8") as f:
+                    f.write(fase)
+            except OSError:
+                pass
+        lista = "".join(f"\n  - {p}" for p in puntos)
+        logx(cfg.log, f"PAUSA DEL PLAN: fase terminada «{nombre_fase}»; pruébala y "
+                      "relanza para seguir" + (f". Verificación manual:{lista}" if lista else ""))
+        print(f"[dedalo] ⏸ Fase terminada: {nombre_fase}")
+        _notificar(cfg, "fin", detalle=f"fase terminada: {nombre_fase}"
+                   + (f" — comprobar:{lista}" if lista else ""))
+        return True
+    pausa = _pausa_pendiente(cfg.plan_md)
+    if pausa is not None:
+        _consumir_pausa(cfg.plan_md)
+        _commit_memoria(cfg, f"pausa: {pausa}", iteracion)
+        logx(cfg.log, f"PAUSA DEL PLAN: {pausa} (marcada [PARADO]; relanza "
+                      "para continuar)")
+        print(f"[dedalo] ⏸ Pausa del plan: {pausa}")
+        _notificar(cfg, "fin", detalle=f"pausa del plan: {pausa}")
+        return True
+    return False
+
+
 def _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate):
     """Experimental: up to cfg.max_agentes ready tasks at once, each in its
     own copy (carril) and thread; the coordinator integrates one by one.
@@ -1706,10 +1762,18 @@ def _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate):
                  and not (cfg.max_costo > 0 and float(costo_total) >= cfg.max_costo))
         if puede and libres and iteracion < cfg.max_iter:
             checkout(cfg.proyecto, rama_run)
-            if incorporar_tareas_nuevas(cfg):
+            if not estado["en_curso"] and not estado["esperan"]:
+                if _pausas_antes_de_tarea(cfg, iteracion):
+                    break
+            elif _pausa_pendiente(cfg.plan_md) is not None or _pausa_de_fase(
+                    cfg.plan_md, cfg.pausa_por_fase and rutas.es_nuevo(cfg.proyecto),
+                    _leer(rutas.estado(cfg.proyecto, PAUSA_FASE)).strip()) is not None:
+                puede = False  # a pause is due: let the running lanes finish first
+            if puede and incorporar_tareas_nuevas(cfg):
                 _commit_memoria(cfg, "tareas añadidas", iteracion)
             ocupadas = set(estado["en_curso"]) | set(estado["esperan"])
-            for tarea in carriles.listas(_leer(cfg.plan_md), ocupadas, len(libres)):
+            for tarea in (carriles.listas(_leer(cfg.plan_md), ocupadas, len(libres))
+                          if puede else []):
                 if iteracion >= cfg.max_iter:
                     break
                 iteracion += 1
@@ -1769,6 +1833,7 @@ def _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate):
                 pre = estado["contexto"].pop(tarea, "")
                 pista = tomar_pista(cfg.proyecto, tarea)
                 if pista:
+                    logx(cfg.log, f"PISTA del usuario para esta tarea: {pista[:200]}")
                     pre += f"PISTA DEL USUARIO (tenla en cuenta antes que nada): {pista} "
                 st = EstadoTarea(
                     after=after, before=before, checks_gate=[], costo_iter="0.00",
@@ -2657,54 +2722,7 @@ def _run(cfg):
                 logx(cfg.log, f"Procesos sobrantes de la iteración {iteracion} "
                               f"terminados: {len(sobrantes)} (pids "
                               f"{', '.join(map(str, sobrantes[:10]))})")
-        pausa_remota = rutas.estado(cfg.proyecto, "pausa_remota")
-        if rutas.es_nuevo(cfg.proyecto) and os.path.exists(pausa_remota):
-            os.remove(pausa_remota)
-            logx(cfg.log, "PAUSA DEL PLAN: pedida desde el móvil; relanza para continuar")
-            _notificar(cfg, "fin", detalle="pausa pedida desde el móvil")
-            break
-        archivadas = archivar_lecciones(cfg)
-        if archivadas:
-            logx(cfg.log, f"lecciones.md compactado: {archivadas} lecciones antiguas archivadas")
-            _commit_memoria(cfg, "lecciones archivadas", iteracion)
-        if incorporar_tareas_nuevas(cfg):
-            _commit_memoria(cfg, "tareas añadidas", iteracion)
-        nuevo_formato = rutas.es_nuevo(cfg.proyecto)
-        ruta_pf = rutas.estado(cfg.proyecto, PAUSA_FASE)
-        de_fase = _pausa_de_fase(cfg.plan_md, cfg.pausa_por_fase and nuevo_formato,
-                                 _leer(ruta_pf).strip() if nuevo_formato else "")
-        if de_fase is not None:
-            fase, puntos = de_fase
-            nombre_fase = fase.lstrip("# ").split("|")[0].strip()
-            if re.search(r"\|\s*pausa\b", fase, re.I):
-                # Header marker: consumed in plan.md itself, like [PARAR].
-                texto_plan = _leer(cfg.plan_md)
-                with open(cfg.plan_md, "w", encoding="utf-8") as f:
-                    f.write(texto_plan.replace(
-                        fase, re.sub(r"(\|\s*)pausa\b", r"\1pausado", fase, flags=re.I), 1))
-                _commit_memoria(cfg, f"pausa de fase: {nombre_fase}", iteracion)
-            else:
-                try:
-                    os.makedirs(os.path.dirname(ruta_pf), exist_ok=True)
-                    with open(ruta_pf, "w", encoding="utf-8") as f:
-                        f.write(fase)
-                except OSError:
-                    pass
-            lista = "".join(f"\n  - {p}" for p in puntos)
-            logx(cfg.log, f"PAUSA DEL PLAN: fase terminada «{nombre_fase}»; pruébala y "
-                          "relanza para seguir" + (f". Verificación manual:{lista}" if lista else ""))
-            print(f"[dedalo] ⏸ Fase terminada: {nombre_fase}")
-            _notificar(cfg, "fin", detalle=f"fase terminada: {nombre_fase}"
-                       + (f" — comprobar:{lista}" if lista else ""))
-            break
-        pausa = _pausa_pendiente(cfg.plan_md)
-        if pausa is not None:
-            _consumir_pausa(cfg.plan_md)
-            _commit_memoria(cfg, f"pausa: {pausa}", iteracion)
-            logx(cfg.log, f"PAUSA DEL PLAN: {pausa} (marcada [PARADO]; relanza "
-                          "para continuar)")
-            print(f"[dedalo] ⏸ Pausa del plan: {pausa}")
-            _notificar(cfg, "fin", detalle=f"pausa del plan: {pausa}")
+        if _pausas_antes_de_tarea(cfg, iteracion):
             break
 
         tarea = siguiente_tarea(cfg)
