@@ -65,3 +65,18 @@ def test_cli_check(tmp_path, capsys):
     malo = tmp_path / "malo.md"
     malo.write_text("- [ ] a\n  depende: nada\n", encoding="utf-8")
     assert plan_main(["check", str(malo)]) == 1
+
+
+def test_disposicion_del_arbol_estados_y_aristas():
+    from dedalo.arbol import disposicion
+    nodos, aristas = disposicion(PLAN.replace("- [ ] Informes", "- [B] Informes"),
+                                 en_curso="API de usuarios")
+    estado = {n["id"]: n["estado"] for n in nodos}
+    assert estado == {"esqueleto": "hecha", "api-de-usuarios": "en_curso",
+                      "pantalla-de-login": "esperando", "informes": "bloqueada"}
+    assert ("esqueleto", "api-de-usuarios") in aristas
+    assert {n["id"]: n["col"] for n in nodos}["pantalla-de-login"] == 2
+    # a plan without dependencies: one column per phase, no edges
+    nodos, aristas = disposicion("## A\n- [ ] x\n- [ ] y\n## B\n- [ ] z\n")
+    assert [(n["col"], n["fila"]) for n in nodos] == [(0, 0), (0, 1), (1, 0)] and aristas == []
+    assert [n["estado"] for n in nodos] == ["disponible", "disponible", "disponible"]

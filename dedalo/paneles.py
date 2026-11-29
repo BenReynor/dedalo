@@ -947,10 +947,17 @@ class PanelMapa(QWidget):
         self.lbl_estado = _LabelMuted(t("No project"))
         v.addWidget(self.lbl_estado)
 
+        # The task tree is the project's progress view; mapeo.txt (for the
+        # agents) stays one tab away.
+        from .arbol import ArbolTareas
+        self.pestanas = QTabWidget()
+        self.arbol = ArbolTareas()
+        self.pestanas.addTab(self.arbol, t("🌳 Task tree"))
         self.editor = QPlainTextEdit()
         self.editor.setReadOnly(True)
         _fuente_monospace(self.editor)
-        v.addWidget(self.editor, 1)
+        self.pestanas.addTab(self.editor, "mapeo.txt")
+        v.addWidget(self.pestanas, 1)
 
         h = QHBoxLayout()
         h.setSpacing(8)
@@ -970,6 +977,7 @@ class PanelMapa(QWidget):
             self._proyecto = None
         if ruta is not None:
             self._ruta = ruta or None
+        self.arbol.set_proyecto(self._proyecto or "")
         if not self._ruta or not os.path.isfile(self._ruta):
             self.editor.setPlainText(
                 t("(mapeo.txt does not exist — press Regenerate)"))
