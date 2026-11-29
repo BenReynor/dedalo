@@ -100,7 +100,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Plantillas que validan el orden de las primeras tareas
   criterio: (ya hecho en 821eaaf: el baseline tolera los checks rojos en un proyecto nuevo) los checks de plantilla que dependen del esqueleto dan «aviso» mientras no existe; `instalar_proyecto` y las plantillas validan que las primeras tareas crean lo que los checks piden, en ese orden; tests de la validación
 
-- [ ] Un solo gate para el usuario y para el loop
+- [x] Un solo gate para el usuario y para el loop
   criterio: (ya hecho en 821eaaf: `--solo` y el lanzador del agente) `gate.sh` ejecutado a mano corre exactamente los mismos checks que el loop (incluidos los `gate_checks/*.py`), o delega en `python -m dedalo.gate`; README explica cómo correr el gate a mano; test que compara la lista de checks de las dos vías
 
 - [ ] Sin procesos huérfanos al acabar la iteración

@@ -979,7 +979,7 @@ dedalo/
 | Symptom | What to do |
 |---|---|
 | “no agent CLI with a session” | Log in to at least one CLI (`opencode`, `codex` or `claude`) or pick another one in the Run panel. The probe is cached; refresh models to re-check. |
-| The gate is red | Open **Logs** and read the gate pane for the failing check; run `bash .dedalo/scripts/gate.sh` (or the portable gate) by hand and fix the project. The loop will not commit red work. |
+| The gate is red | Open **Logs** and read the gate pane for the failing check; run `.dedalo/estado/gate` by hand (the same gate the loop runs, `.py` checks and judge included; `--solo <n>` runs one check) and fix the project. `bash .dedalo/scripts/gate.sh` delegates to it once the loop has run. The loop will not commit red work. |
 | “gate_checks sin consentimiento” / exit code `3` | Approve the gate once in the GUI, call `confiar_gate` from MCP, or set `DEDALO_GATE_CONSENT=1` for an unattended run. |
 | Manual review never finishes | Send `APPROVE`/`REJECT` from the Revision panel. An agent's approval is ignored unless `REVISION_APRUEBA_AGENTE=1`; on timeout the task is marked `[B]`. |
 | The loop will not start | It is already running for that project, there is no internet, or no agent has a session. Check the loop status in the status bar and `progreso.log`. |

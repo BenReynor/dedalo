@@ -256,3 +256,28 @@ def test_el_lanzador_del_agente_marca_su_gate(tmp_path):
     (tmp_path / ".dedalo").mkdir()
     rel = loop._lanzador_gate(SimpleNamespace(proyecto=str(tmp_path)))
     assert "DEDALO_GATE_AGENTE=1" in (tmp_path / rel).read_text(encoding="utf-8")
+
+
+def test_gate_sh_a_mano_corre_el_mismo_gate_que_el_loop(tmp_path):
+    """gate.sh by hand only ran the bash checks; the loop also runs the .py
+    ones. With the loop's launcher present, gate.sh delegates to it."""
+    bash = shutil.which("bash")
+    if not bash or os.name == "nt":
+        pytest.skip("sin bash")
+    plantilla = os.path.join(os.path.dirname(gate.__file__), "plantillas_data", "gate.sh")
+    scripts = tmp_path / ".dedalo" / "scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "gate.sh").write_text(open(plantilla, encoding="utf-8").read(), encoding="utf-8")
+    (scripts / "gate_checks").mkdir()
+    (scripts / "gate_checks" / "01_x.py").write_text(CHECK_OK, encoding="utf-8")
+    estado = tmp_path / ".dedalo" / "estado"
+    estado.mkdir()
+    (estado / "gate").write_text("#!/bin/sh\necho LANZADOR \"$@\"\n", encoding="utf-8")
+    (estado / "gate").chmod(0o755)
+    import subprocess
+    p = subprocess.run([bash, str(scripts / "gate.sh"), "--solo", "01"],
+                       capture_output=True, text=True)
+    assert p.stdout.strip() == "LANZADOR --solo 01"
+    (estado / "gate").unlink()
+    p = subprocess.run([bash, str(scripts / "gate.sh")], capture_output=True, text=True)
+    assert "checks .py que este script no ejecuta" in p.stdout

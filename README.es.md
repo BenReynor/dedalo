@@ -999,7 +999,7 @@ dedalo/
 | Síntoma | Qué hacer |
 |---|---|
 | «no agent CLI with a session» | Inicia sesión en al menos una CLI (`opencode`, `codex` o `claude`) o elige otra en el panel Ejecutar. La comprobación se guarda en caché; refresca los modelos para repetirla. |
-| El gate está en rojo | Abre **Logs** y lee el panel del gate para ver qué check falla; ejecuta `bash .dedalo/scripts/gate.sh` (o el gate portable) a mano y arregla el proyecto. El loop no hace commit de trabajo en rojo. |
+| El gate está en rojo | Abre **Logs** y lee el panel del gate para ver qué check falla; ejecuta `.dedalo/estado/gate` a mano (el mismo gate que corre el loop, con los checks `.py` y el juez; `--solo <n>` corre uno solo) y arregla el proyecto. `bash .dedalo/scripts/gate.sh` delega en él cuando el loop ya se ha lanzado una vez. El loop no hace commit de trabajo en rojo. |
 | «gate_checks sin consentimiento» / código de salida `3` | Aprueba el gate una vez en la interfaz, llama a `confiar_gate` por MCP o define `DEDALO_GATE_CONSENT=1` para una ejecución sin supervisión. |
 | La revisión manual no termina nunca | Envía `APPROVE`/`REJECT` desde el panel de revisión. La aprobación de un agente se ignora salvo con `REVISION_APRUEBA_AGENTE=1`; si vence el tiempo, la tarea se marca `[B]`. |
 | El loop no arranca | Ya hay uno en marcha en ese proyecto, no hay internet o ningún agente tiene sesión. Mira el estado del loop en la barra de estado y en `progreso.log`. |

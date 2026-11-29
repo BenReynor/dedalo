@@ -30,6 +30,18 @@ fi
 
 export PROYECTO
 
+# Same gate as the loop: this script only knows the bash checks, while the
+# loop also runs the gate_checks/*.py ones (tsc, cargo test, the judge...).
+# The loop writes .dedalo/estado/gate, which runs the real gate; use it.
+# DEDALO_GATE_SH_NATIVO=1 keeps the old bash-only behaviour.
+if [ -z "${DEDALO_GATE_SH_NATIVO:-}" ] && [ -x "$PROYECTO/.dedalo/estado/gate" ]; then
+    exec "$PROYECTO/.dedalo/estado/gate" "$@"
+fi
+if [ -d "$CHECKS_DIR" ] && ls "$CHECKS_DIR"/*.py >/dev/null 2>&1; then
+    echo "[GATE] ⚠ hay checks .py que este script no ejecuta; lanza el loop una vez" \
+         "o usa: python -m dedalo.gate (desde el proyecto)"
+fi
+
 # ---- Load checks ----
 if [ ! -d "$CHECKS_DIR" ]; then
     echo "[GATE] ⚠ No existe $CHECKS_DIR — se asume OK"
