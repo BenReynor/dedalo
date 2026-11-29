@@ -403,3 +403,20 @@ def test_esperar_baseline_vuelve_al_decidirse(proyecto):
                 f.write(texto)
     proc = SimpleNamespace(poll=lambda: None)
     assert m._esperar_baseline(str(proyecto), proc, desde, espera=30, dormir=dormir) == {"estado": "ok"}
+
+
+def test_configurar_lanzamiento_valida_y_guarda(proyecto, monkeypatch):
+    guardado = {}
+    monkeypatch.setattr(m.proyectos, "leer_config_proyecto",
+                        lambda n: {"tema": "x", "lanzamiento": {"hasta": "22:00"}})
+    monkeypatch.setattr(m.proyectos, "guardar_config_proyecto",
+                        lambda reg, n, c: guardado.update({n: c}))
+    malo = json.loads(m.configurar_lanzamiento("p1", agente_cli="gemini", hasta="25:00"))
+    assert malo["guardado"] is False and len(malo["errores"]) == 2 and not guardado
+    bueno = json.loads(m.configurar_lanzamiento("p1", iteraciones=0, agente_cli="claude",
+                                                agente="anthropic/sonnet", hasta=""))
+    assert bueno["guardado"] is True
+    lanz = guardado["p1"]["lanzamiento"]
+    assert lanz == {"hasta": "", "iteraciones": 0, "agente_cli": "claude",
+                    "agente": "anthropic/sonnet"}
+    assert guardado["p1"]["tema"] == "x"

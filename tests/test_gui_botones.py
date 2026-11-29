@@ -349,7 +349,7 @@ def test_ejecucion_botones_emiten_senales(app, proyecto_git):
 
     # config() returns what the user sees
     conf = p.config()
-    assert conf["iteraciones"] == 40
+    assert conf["iteraciones"] == 0  # automatic
     assert "agente" in conf and "revisor" in conf
 
 

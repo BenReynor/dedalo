@@ -683,6 +683,68 @@ def leer_plan(nombre: str) -> str:
     return _leer_fichero(nombre, "plan.md")
 
 
+AGENTES_CLI = ("auto", "claude", "codex", "opencode")
+
+
+def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
+                           agente_cli: str | None = None, agente: str | None = None,
+                           revisor_cli: str | None = None, revisor: str | None = None,
+                           costo_max: float | None = None, hasta: str | None = None,
+                           dual: bool | None = None,
+                           reanudar_tras_cuota: bool | None = None) -> str:
+    """Validates and saves the project's launch settings (what the GUI's Run
+    panel shows), so nobody has to edit proyectos.json by hand.
+
+    Only the given fields change. iteraciones 0 = automatic (pending + 30 %).
+    agente_cli / revisor_cli: auto, claude, codex or opencode; agente / revisor
+    are models («anthropic/sonnet», empty = the CLI's default). hasta is HH:MM
+    or empty (no limit).
+    """
+    _ruta_de(nombre)
+    cambios, errores = {}, []
+    if iteraciones is not None:
+        if not isinstance(iteraciones, int) or iteraciones < 0 or iteraciones > 1000:
+            errores.append("iteraciones: entero entre 0 (automático) y 1000")
+        else:
+            cambios["iteraciones"] = iteraciones
+    for clave, valor in (("agente_cli", agente_cli), ("revisor_cli", revisor_cli)):
+        if valor is not None:
+            if valor not in AGENTES_CLI:
+                errores.append(f"{clave}: uno de {', '.join(AGENTES_CLI)}")
+            else:
+                cambios[clave] = valor
+    for clave, valor in (("agente", agente), ("revisor", revisor)):
+        if valor is not None:
+            if len(valor) > 120 or any(c.isspace() for c in valor):
+                errores.append(f"{clave}: modelo sin espacios (p. ej. anthropic/sonnet)")
+            else:
+                cambios[clave] = valor
+    if costo_max is not None:
+        if costo_max < 0:
+            errores.append("costo_max: 0 (sin límite) o más")
+        else:
+            cambios["costo_max"] = float(costo_max)
+    if hasta is not None:
+        import re as _re
+        if hasta and not _re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", hasta):
+            errores.append("hasta: HH:MM o vacío")
+        else:
+            cambios["hasta"] = hasta
+    for clave, valor in (("dual", dual), ("reanudar_tras_cuota", reanudar_tras_cuota)):
+        if valor is not None:
+            cambios[clave] = bool(valor)
+    if errores:
+        return json.dumps({"guardado": False, "errores": errores}, ensure_ascii=False, indent=2)
+    config = dict(proyectos.leer_config_proyecto(nombre))
+    lanz = dict(config.get("lanzamiento") or {})
+    lanz.update(cambios)
+    config["lanzamiento"] = lanz
+    proyectos.guardar_config_proyecto(proyectos.cargar(), nombre, config)
+    return json.dumps({"guardado": True, "cambios": cambios,
+                       "nota": "se aplica en el próximo iniciar_loop"},
+                      ensure_ascii=False, indent=2)
+
+
 def añadir_tareas(nombre: str, tareas: str) -> str:
     """Adds tasks (`- [ ] …` lines with their `criterio:`) to the end of plan.md.
 
@@ -743,6 +805,7 @@ def manual() -> str:
 
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
+               configurar_lanzamiento,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,

@@ -44,7 +44,7 @@ SEGURIDAD_DEFECTO = {
 # ----- Launch default values -----
 LAUNCH_DEFECTO = {
     "hasta": "22:00",
-    "iteraciones": 40,
+    "iteraciones": 0,  # 0 = automatic: pending tasks + 30 % (min +3)
     "padre": "master",
     "trabajo": "",
     "costo_max": 0,

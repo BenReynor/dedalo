@@ -107,7 +107,8 @@ def test_rama_run_nombre_formato():
 def test_config_defaults_y_plan_absoluto(tmp_path):
     cfg = _cfg(tmp_path)
     assert cfg.plan_md == str(tmp_path / "plan.md")
-    assert cfg.max_iter == 40 and cfg.max_reintentos == 2
+    from dedalo import loop as _loop
+    assert cfg.max_iter == _loop.iteraciones_auto(0) and cfg.max_reintentos == 2
     assert cfg.rama_base == "master"
     assert cfg.timeout_por_tarea == 900
     assert cfg.navegador == "0"
@@ -382,3 +383,13 @@ def test_commit_memoria_incluye_plan_y_lecciones(tmp_path):
     despues = subprocess.check_output(
         ["git", "-C", str(tmp_path), "rev-list", "--count", "HEAD"], text=True)
     assert antes == despues
+
+
+def test_iteraciones_automaticas_siguen_al_plan(tmp_path):
+    from dedalo import loop as _loop
+    assert _loop.iteraciones_auto(5) == 8 and _loop.iteraciones_auto(40) == 52
+    plan = tmp_path / "p.md"
+    plan.write_text("- [ ] a\n- [ ] b\n- [x] c\n", encoding="utf-8")
+    assert _loop.iteraciones_para("0", str(plan)) == 5
+    assert _loop.iteraciones_para("auto", str(plan)) == 5
+    assert _loop.iteraciones_para("12", str(plan)) == 12

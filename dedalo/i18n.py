@@ -186,6 +186,7 @@ _ES: dict[str, str] = {
     "Loop stopped": "Loop parado",
     "Max budget (USD, 0 = no limit):": "Presupuesto máx. (USD, 0 = sin límite):",
     "Max iterations:": "Máx. iteraciones:",
+    "Max iterations (0 = automatic):": "Máx. iteraciones (0 = automático):",
     "Message": "Mensaje",
     "Model": "Modelo",
     "Model (navigator):": "Modelo (navegador):",
