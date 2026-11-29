@@ -39,9 +39,11 @@ Limits: tools that ignore `HTTPS_PROXY` simply get no network. Package
 installs need their registry in the list. Containers need an image you build.
 - A reviewer is a model: it can miss things. Keep manual review on for
   repositories you do not trust (`revision_manual`).
-- Notification tokens (Telegram, Discord, WhatsApp) are stored in
-  `~/.config/dedalo/proyectos.json` with user-only permissions (0600), not in
-  the system keyring yet.
+- Notification tokens (Telegram, Discord, WhatsApp) live in the system
+  keyring (Secret Service, macOS Keychain, Windows Credential Manager);
+  `proyectos.json` only keeps the marker `keyring:`. Tokens written in clear
+  by older versions are moved there on first read. Without a usable keyring
+  they stay in `proyectos.json`, which is user-only (0600).
 
 ## Reporting a problem
 
