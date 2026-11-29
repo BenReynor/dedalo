@@ -100,6 +100,40 @@ ULTIMO_ERROR = {"git": ""}
 OMITIDAS_IGNORADAS = []
 
 
+# Generated or dependency dirs: new ignored files there are expected.
+_GENERADOS = ("node_modules/", "target/", "dist/", "build/", ".venv/", "venv/",
+              "__pycache__/", ".dedalo/", ".pytest_cache/", ".mypy_cache/",
+              ".ruff_cache/", "coverage/", ".next/", ".svelte-kit/", ".turbo/")
+
+
+def ignoradas_presentes(proyecto):
+    """Untracked paths .gitignore covers right now (ignored dirs collapsed)."""
+    rc, out, _ = run_git(proyecto, "-c", "core.quotepath=false", "ls-files",
+                         "--others", "--ignored", "--exclude-standard", "--directory")
+    return set(out.splitlines()) if rc == 0 else set()
+
+
+def ignoradas_fuente(proyecto, rutas):
+    """New paths among `rutas` that .gitignore keeps out of the commit and that
+    do not look generated (build output, dependencies, caches).
+
+    A gate that passes thanks to such a file proves nothing: the commit will
+    not carry it and the branch can be broken.
+    """
+    fuera = []
+    for a in rutas or []:
+        ruta = a.strip().strip('"')
+        if not ruta or any(("/" + ruta).find("/" + g) != -1 for g in _GENERADOS):
+            continue
+        if ruta.endswith((".pyc", ".log", ".tmp")):
+            continue
+        if (not _ok(proyecto, "ls-files", "--error-unmatch", "--", ruta)
+                and os.path.lexists(os.path.join(proyecto, ruta))
+                and _ok(proyecto, "check-ignore", "-q", "--", ruta)):
+            fuera.append(ruta)
+    return fuera
+
+
 def commit_tarea(proyecto, archivos, subject, cuerpo):
     """`git add -A -- <archivos> && git commit -q -m <subject> -m <cuerpo>`.
 

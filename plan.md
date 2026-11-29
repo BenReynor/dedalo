@@ -90,7 +90,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [x] El gate del agente no lanza al juez
   criterio: `.dedalo/estado/gate` (el que corre el agente) omite `98_criterio` con un aviso claro («el juez se ejecuta después, fuera del sandbox»); el gate real del loop no cambia; tests del lanzador (9)
 
-- [ ] El gate corre sobre lo que se commitea
+- [x] El gate corre sobre lo que se commitea
   criterio: el gate se ejecuta sobre exactamente lo que se va a commitear (copia limpia o equivalente) y el commit incluye todo lo nuevo de la rama frente a su base, para que un residuo no dé un gate verde con un commit roto; tests con un archivo residual ignorado por el commit (11)
 
 - [ ] El motivo del baseline fallido se ve
