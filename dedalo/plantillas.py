@@ -11,7 +11,7 @@ from . import rutas
 
 PLANTILLA_DIR = os.path.join(os.path.dirname(__file__), "plantillas_data")
 PLANTILLAS_DIR = os.path.join(PLANTILLA_DIR, "plantillas")
-SCRIPTS = ("dedalo.sh", "gate.sh", "mapear.sh")
+SCRIPTS = ("gate.sh", "mapear.sh")  # the bash engine dedalo.sh was removed
 MEMORIA = ("plan.md", "lecciones.md", "CONTEXTO.md")
 ARCHIVOS = SCRIPTS + MEMORIA
 GATE_CHECKS_DIR = "gate_checks"
@@ -541,7 +541,8 @@ def quitar_framework_del_git(ruta):
     """
     if not _es_repo_git(ruta):
         return []
-    patrones = ([rutas.DIR, GATE_CHECKS_DIR] + list(SCRIPTS)
+    # dedalo.sh: removed engine, but old projects may still track it.
+    patrones = ([rutas.DIR, GATE_CHECKS_DIR] + list(SCRIPTS) + ["dedalo.sh"]
                 + ["progreso.log", "metrics.jsonl", "incidencias.jsonl",
                    "mapeo.txt", "endpoints.txt", ".dedalo_review"])
     try:

@@ -124,12 +124,12 @@ class Ventana(QMainWindow):
         if not self.proyectos:
             candidato = os.getcwd()
             # Only auto-registers the current directory if it looks like a real
-            # Dédalo project (has plan.md + dedalo.sh + .git) and it is NOT the
+            # Dédalo project (has plan.md + gate.sh + .git) and it is NOT the
             # GUI's own folder. Prevents starting inside the app's repo from
             # registering itself as a "project" (source of confusion).
             parece_proyecto = (
                 os.path.isfile(rutas.proyecto_archivo(candidato, "plan.md"))
-                and os.path.isfile(rutas.dedalo_sh(candidato))
+                and os.path.isfile(rutas.gate_sh(candidato))
                 and os.path.isdir(os.path.join(candidato, ".git"))
             )
             dir_gui = os.path.dirname(os.path.abspath(__file__))

@@ -24,7 +24,7 @@ No modifica la configuración global de Codex ni lee sus archivos de credenciale
   que el agente no podía añadir crates ni paquetes npm y programaba a ciegas.
   Dédalo pasa `-c sandbox_workspace_write.network_access=true` a la tarea
   (desactívalo con `"red_agente": false` en el lanzamiento del proyecto o
-  `CODEX_RED_TAREA=0`). Revisor, juez y navegador siguen en `read-only`.
+  `CODEX_RED_TAREA=0`). Revisor y juez siguen en `read-only`.
 - **Razonamiento por rol**: `"razonamiento_tarea"`, `"razonamiento_revisor"` y
   `"razonamiento_juez"` en `lanzamiento` de `~/.config/dedalo/proyectos.json`
   (o `CODEX_RAZONAMIENTO_TAREA|REVISOR|JUEZ`), valores `minimal`, `low`,
@@ -48,9 +48,7 @@ La interfaz conserva estas claves al guardar el lanzamiento.
 |---|---|
 | Tarea | `workspace-write`, modelo elegido, proyecto explícito y prompt por stdin. |
 | Revisor dual | `read-only`, modelo propio y veredicto extraído del mensaje final. |
-| Navegador | `read-only`, modelo y timeout del navegador. |
 | Juez de criterio | `read-only`; se prepara el entorno de los checks Bash/Python existentes. |
-| Ficha | Observador `read-only` en directorio temporal; respeta el modelo Codex elegido. |
 | Sesión | `login status`; un error desconocido se muestra como estado desconocido. |
 | Métricas | Tokens de entrada/salida de `turn.completed.usage`; se guarda el JSONL como evidencia. |
 | MCP piloto | Herramientas de proyectos, plan, gate, ejecución, parada, revisión y métricas. |
@@ -69,16 +67,16 @@ La revisión manual, los timeouts, los reintentos, los presupuestos estimados y
 el control de ramas siguen a cargo del motor. El coste de las métricas no es una
 factura de OpenAI ni una lectura de la cuota de la suscripción.
 
-Estas mejoras son del motor Python usado por GUI/MCP. El `dedalo.sh` obsoleto no
-se ha convertido en un segundo motor nuevo.
+Estas mejoras son del motor Python usado por GUI/MCP (el antiguo `dedalo.sh` se
+retiró en Dédalo 3).
 
 ## Verificación
 
 Las pruebas `tests/test_codex.py` usan un CLI simulado en un proceso real y
 repositorios Git temporales, sin llamadas a modelos ni credenciales reales.
 Cubren sesión, modelos, permisos, aislamiento de MCP, respuesta final, tokens,
-selector GUI y gate iniciado por MCP. Dos recorridos completos usan navegador,
-tarea, juez (Bash o Python), revisor, commit, marcado del plan y ficha.
+selector GUI y gate iniciado por MCP. Dos recorridos completos usan tarea, juez
+(Bash o Python), revisor, commit y marcado del plan.
 
 ```bash
 .venv/bin/python -m pytest tests/test_codex.py -o addopts='' -q

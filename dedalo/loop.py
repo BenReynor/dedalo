@@ -2250,8 +2250,7 @@ def asegurar_remote_origin(cfg):
             "automático.",
             "Crea el repo manualmente en GitHub y ejecuta: "
             "git remote add origin <url>",
-            "dedalo.sh tiene asistencia para crear el repo con "
-            "gh/GITHUB_TOKEN.")
+            "Con gh autenticado o GITHUB_TOKEN, Dédalo crea el repo solo.")
         logx(cfg.log, "lección registrada: remote origin ausente (sin "
                       "credenciales)")
 

@@ -203,11 +203,11 @@ def test_actualizar_no_toca_gate_checks_custom():
     try:
         plantillas.instalar(tmp)
 
-        # Customize a check and force a difference in dedalo.sh
+        # Customize a check and force a difference in gate.sh
         custom = os.path.join(rutas.gate_checks(tmp), "99_custom.sh")
         with open(custom, "w", encoding="utf-8") as f:
             f.write("echo 'check custom'\n")
-        script = rutas.dedalo_sh(tmp)
+        script = rutas.gate_sh(tmp)
         with open(script, encoding="utf-8") as f:
             original = f.read()
         with open(script, "w", encoding="utf-8") as f:
@@ -216,7 +216,7 @@ def test_actualizar_no_toca_gate_checks_custom():
         desact = plantillas._desactualizados(tmp)
         assert "gate_checks/99_custom.sh" not in desact
         assert "gate_checks/98_criterio.sh" not in desact
-        assert "dedalo.sh" in desact
+        assert "gate.sh" in desact
 
         plantillas.actualizar(tmp)
         with open(custom, encoding="utf-8") as f:
