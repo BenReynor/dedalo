@@ -42,11 +42,13 @@ from . import (
     rutas,
 )
 from . import configuracion as cfg
+from . import modo_juego as logros
 from .ajustes import PanelAjustes
 from .carga import PantallaCarga, precalentar_agentes
 from .gate import argv_gate
 from .i18n import idioma, set_idioma, t
 from .i18n import idioma as _idioma_ui
+from .modo_juego import Vocabulario
 from .paneles import (
     LoopPill,
     PanelContexto,
@@ -203,6 +205,14 @@ class Ventana(QMainWindow):
         self.timer_metricas = QTimer(self)
         self.timer_metricas.timeout.connect(self._actualizar_metricas)
         self.timer_metricas.start(cfg.TIMER_METRICAS_MS)
+
+        # Optional game mode: game words on screen and achievements (off by default).
+        self._vocab = Vocabulario(self, idioma())
+        self._firma_logros = None
+        self.pan_ajustes.modo_juego_cambiado.connect(self._cambiar_modo_juego)
+        self.timer_juego = QTimer(self)
+        self.timer_juego.timeout.connect(self._tick_modo_juego)
+        self.timer_juego.start(2000)
 
         # Auto-reload plan.md if it changes on disk (loop/external)
         self.timer_plan = QTimer(self)
@@ -536,6 +546,51 @@ class Ventana(QMainWindow):
             self._fundido.setStartValue(0.55)
             self._fundido.setEndValue(1.0)
             self._fundido.start()
+
+    def _modo_juego(self):
+        return self.pan_ajustes.chk_juego.isChecked()
+
+    def _cambiar_modo_juego(self, activo):
+        self._settings.setValue("modo_juego", bool(activo))
+        self._firma_logros = None
+        if activo:
+            self._tick_modo_juego()
+        else:
+            self._vocab.quitar()
+            self.pan_ajustes.mostrar_logros([])
+
+    def _tick_modo_juego(self):
+        """Game words on screen and new achievements (only in game mode)."""
+        if not self._modo_juego():
+            return
+        self._vocab.aplicar()
+        nombre, ruta = self._proyecto_actual()
+        if not ruta:
+            return
+        plan, metricas = rutas.proyecto_archivo(ruta, "plan.md"), rutas.metrics(ruta)
+        firma = (nombre, *(os.path.getmtime(p) if os.path.exists(p) else 0
+                           for p in (plan, metricas)))
+        if firma == self._firma_logros:
+            return
+        self._firma_logros = firma
+        try:
+            with open(plan, encoding="utf-8") as f:
+                texto = f.read()
+        except OSError:
+            texto = ""
+        try:
+            with open(metricas, encoding="utf-8", errors="replace") as f:
+                lineas = f.readlines()
+        except OSError:
+            lineas = []
+        nuevos = logros.registrar(nombre, logros.evaluar(texto, lineas))
+        for logro in nuevos:
+            self.statusBar().showMessage(
+                t("Achievement unlocked: {logro}", logro=logros.nombre_logro(logro, idioma())),
+                8000)
+        propios = logros.leer().get(nombre, {})
+        self.pan_ajustes.mostrar_logros(
+            [logros.nombre_logro(x, idioma()) for x in logros.LOGROS if x in propios])
 
     def _iconos_seccion(self, iconos):
         """Sidebar labels with the theme's icons (classic themes: their own)."""

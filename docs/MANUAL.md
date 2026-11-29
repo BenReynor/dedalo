@@ -76,6 +76,10 @@ The left sidebar lists your projects (➕ adds one) and the sections
   The 🎮 game themes (Retro pixel, HUD cyberpunk, Anime, Fantasy RPG) also
   change the font (free fonts bundled with Dédalo), the shape of borders, the
   section icons and the task tree's colours.
+- **Game mode** (Settings, off by default): the screen speaks like a game
+  (task → quest, gate → trial, blocked → defeated…) without touching plan.md,
+  the engine or the MCP, and each project earns local achievements (first
+  quest, a phase without failures, phase and plan completed).
 
 ![Run view](capturas/en/run.png)
 

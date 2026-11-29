@@ -224,7 +224,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Interfaz reorganizada con barra de estado de juego
   criterio: solo con el modo juego activado (por defecto todo sigue como hoy, y el árbol vive en su sección Mapa): el árbol de tareas pasa a ser la pantalla principal del proyecto; una barra superior muestra de un vistazo el progreso del plan (como experiencia), la cuota restante si se conoce (como energía) y el coste (como monedas), y quién trabaja ahora; las secciones se reordenan como el menú de un juego; cada agente se muestra como un personaje y elegir modelo y peso de una tarea se presenta como equiparlo; con un agente se ve uno y con varios, un grupo; las funciones y atajos actuales siguen accesibles; textos con i18n; smoke (QT offscreen)
 
-- [ ] Modo juego opcional: vocabulario y logros
+- [x] Modo juego opcional: vocabulario y logros
   criterio: opción en Ajustes, apagada por defecto, que cambia el vocabulario visible (tarea → misión, gate → prueba, bloqueada → derrotada…) sin tocar `plan.md` ni el MCP; logros sencillos por proyecto (primera tarea, sin fallos en una fase, fase completada) guardados en local y sin efecto en el motor; tests del vocabulario, de los logros y de que con la opción apagada la interfaz no cambia
 
 ## FASE 5B — Control desde el móvil

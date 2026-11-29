@@ -69,5 +69,16 @@ class PanelAjustes(QWidget):
         nota.setWordWrap(True)
         nota.setProperty("secondary", True)
         caja.addWidget(nota)
+        self.lbl_logros = QLabel("")
+        self.lbl_logros.setWordWrap(True)
+        caja.addWidget(self.lbl_logros)
         raiz.addWidget(juego)
         raiz.addStretch()
+
+    def mostrar_logros(self, textos):
+        """Achievements of the current project (shown only in game mode)."""
+        if not self.chk_juego.isChecked():
+            self.lbl_logros.setText("")
+            return
+        self.lbl_logros.setText(t("Achievements: {lista}", lista=", ".join(textos))
+                                if textos else t("No achievements yet in this project."))
