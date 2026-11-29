@@ -205,6 +205,17 @@ del webhook) o WhatsApp. Elige los eventos (inicio, tarea bloqueada, el plan
 creció, fin, cuota, error) y pulsa Probar. Los tokens se guardan con permisos
 solo de tu usuario y nunca se escriben en los logs.
 
+### Control remoto (Telegram)
+
+Desactivado por defecto. En Seguridad → Notificaciones → Telegram marca
+«Control remoto» y escribe los ids de usuario de Telegram que pueden dar
+órdenes. Desde ese chat: `/estado [proyecto]`, `/pausar <proyecto>` (para al
+terminar la tarea actual), `/continuar <proyecto>`, `/detener <proyecto>`,
+`/aprobar <proyecto>`, `/rechazar <proyecto> [motivo]`. Detener y aprobar
+piden `/si <código>`. Cualquier otro chat, usuario o texto se ignora; un
+mensaje nunca llega a un agente. Funciona con la app abierta, o solo con
+`python -m dedalo.remoto`. El control por Discord está previsto.
+
 ## 10. Problemas frecuentes
 
 | Problema | Causa | Solución |

@@ -98,6 +98,16 @@ class PanelWebhooks(QWidget):
         self.tg_activo.setChecked(bool(self.config.get("telegram_token")))
         gtg.addWidget(self.tg_activo, 3, 0, 1, 2)
 
+        # Remote control: closed list of orders from allowed user ids only.
+        self.tg_remoto = QCheckBox(t("Remote control from this chat (status, pause, stop, approve)"))
+        self.tg_remoto.setChecked(bool(self.config.get("remoto_activo")))
+        gtg.addWidget(self.tg_remoto, 4, 0, 1, 2)
+        self.tg_usuarios = self._crear_lineedit(
+            ", ".join(str(u) for u in self.config.get("remoto_usuarios", [])),
+            t("Allowed Telegram user ids, comma-separated"))
+        gtg.addWidget(QLabel(t("Allowed users:")), 5, 0)
+        gtg.addWidget(self.tg_usuarios, 5, 1)
+
         v.addWidget(g_tg)
 
         # --- Discord ---
@@ -239,6 +249,9 @@ class PanelWebhooks(QWidget):
             "whatsapp_phone_id": self.wa_phone.text().strip(),
             "whatsapp_to": self.wa_to.text().strip(),
             "eventos": {k: v.isChecked() for k, v in self.chk_eventos.items()},
+            "remoto_activo": self.tg_remoto.isChecked(),
+            "remoto_usuarios": [u.strip() for u in self.tg_usuarios.text().split(",")
+                                if u.strip().isdigit()],
         }
         self.config.update(nueva)
         self.webhook.configurar(self.config)
@@ -257,6 +270,8 @@ class PanelWebhooks(QWidget):
         self.wa_phone.setText(self.config.get("whatsapp_phone_id", ""))
         self.wa_to.setText(self.config.get("whatsapp_to", ""))
         self.tg_activo.setChecked(bool(self.config.get("telegram_token")))
+        self.tg_remoto.setChecked(bool(self.config.get("remoto_activo")))
+        self.tg_usuarios.setText(", ".join(str(u) for u in self.config.get("remoto_usuarios", [])))
         self.dc_activo.setChecked(bool(self.config.get("discord_webhook_url")))
         self.wa_activo.setChecked(bool(self.config.get("whatsapp_token")))
         eventos = self.config.get("eventos", {})

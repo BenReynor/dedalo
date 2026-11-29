@@ -12,6 +12,7 @@ import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("DEDALO_SIN_AVISO_VERSION", "1")  # tests never reach the network
+os.environ.setdefault("DEDALO_SIN_REMOTO", "1")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
