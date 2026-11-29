@@ -341,6 +341,18 @@ class Config:
         # Group work on GitHub: this person's user; tasks are reserved in main.
         self.grupo_usuario = env.get("GRUPO_USUARIO", "").strip().lstrip("@")
         self.grupo_rama = env.get("GRUPO_RAMA", "main") or "main"
+        # PR mode: open a pull request per task and wait for its CI.
+        self.modo_pr = env.get("MODO_PR", "0") == "1"
+        self.pr_base = env.get("PR_BASE", "") or "main"
+        try:
+            self.pr_espera_s = int(env.get("PR_ESPERA_S", "1800") or 1800)
+        except ValueError:
+            self.pr_espera_s = 1800
+        try:
+            self.pr_cada_s = max(1, int(env.get("PR_CADA_S", "20") or 20))
+        except ValueError:
+            self.pr_cada_s = 20
+        self.ultimo_pr = ""
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.capturas_cmd = env.get("CAPTURAS_CMD", "")
         self.revision_cruzada = env.get("REVISION_CRUZADA", "0") == "1"
@@ -1147,6 +1159,45 @@ def siguiente_tarea(cfg):
         for tid, culpable in sorted(esperando.items()):
             logx(cfg.log, f"ESPERANDO: «{tid}» espera a «{culpable}» (bloqueada o manual)")
     return elegida["titulo"] if elegida else None
+
+
+def _ciclo_pr(cfg, st, tarea, rama_tarea, iteracion):
+    """PR mode: push the task branch, open its pull request and wait for CI.
+    A red CI is fed back to the agent for another attempt (the gate runs
+    here first, as always). True when green (or the repo has no CI)."""
+    from . import modo_pr
+    for intento in range(1, max(1, cfg.max_reintentos) + 1):
+        numero, url = modo_pr.abrir(cfg.proyecto, rama_tarea, cfg.pr_base,
+                                    f"dedalo: {tarea[:100]}",
+                                    f"Tarea de plan.md: {tarea}\n\nCriterio: {st.criterio}")
+        if numero is None:
+            cfg.ultimo_pr = url
+            logx(cfg.log, f"PR: no se pudo abrir: {url}")
+            return False
+        logx(cfg.log, f"PR abierto para «{tarea}»: {url or numero}; esperando el CI")
+        estado, detalle = modo_pr.esperar_ci(cfg.proyecto, numero, cfg.pr_espera_s,
+                                             cada_s=cfg.pr_cada_s,
+                                             sin_checks_s=min(60, cfg.pr_espera_s))
+        cfg.ultimo_pr = f"{estado}: {detalle}"
+        logx(cfg.log, f"PR CI {estado}: {detalle}")
+        if estado in ("verde", "sin_ci"):
+            return True
+        if estado == "agotado" or intento >= cfg.max_reintentos:
+            return False
+        # Red: the reason goes back to the agent; new attempt on the same branch.
+        st.pre = (f"El CI del pull request falló: {detalle}. Corrígelo; tu cambio anterior "
+                  "ya está commiteado en esta rama. ")
+        snapshot(cfg.proyecto, st.before)
+        st.hecho = 0
+        rc = ejecutar_tarea(cfg, st)
+        if rc is not None or st.hecho != 1:
+            return False
+        snapshot(cfg.proyecto, st.after)
+        nuevos, _b = cambios_entre(st.before, st.after)
+        if nuevos and commit_tarea(cfg.proyecto, nuevos, "dedalo: arreglo del CI: " + tarea[:30],
+                                   tarea) != 0:
+            return False
+    return False
 
 
 def _siguiente_en_grupo(cfg, texto):
@@ -2932,7 +2983,23 @@ def _run(cfg):
                 logx(cfg.log, "tarea completada sin cambios nuevos")
                 print("[dedalo] ✔ tarea completada sin cambios nuevos")
 
-            if (checkout(cfg.proyecto, rama_run) == 0
+            pr_ok = True
+            if getattr(cfg, "modo_pr", False):
+                pr_ok = _ciclo_pr(cfg, st, tarea, rama_tarea, iteracion)
+            if not pr_ok:
+                # The PR stays open with the work; the task waits for a person.
+                checkout(cfg.proyecto, rama_run)
+                _marcar(cfg, "B", tarea)
+                cfg.vivo.cerrar_tarea("bloqueada")
+                logx(cfg.log, f"tarea BLOQUEADA por el CI del pull request: {tarea} "
+                              f"(rama {rama_tarea} con su PR abierto)")
+                _incidencia(cfg, "ci_pr", cfg.ultimo_pr or "CI del PR en rojo o sin terminar",
+                            tarea=tarea, iteracion=iteracion, rama=rama_tarea)
+                registrar_leccion(cfg.lecciones, f"CI del PR: {tarea}",
+                                  "El CI del pull request no quedó en verde.",
+                                  cfg.ultimo_pr or "sin detalle",
+                                  "Revisa el PR y el log del CI; corrígelo a mano o en otra tarea.")
+            elif (checkout(cfg.proyecto, rama_run) == 0
                     and merge_ff(cfg.proyecto, rama_tarea) == 0):
                 borrar_rama(cfg.proyecto, rama_tarea)
                 logx(cfg.log, f"mergeada {rama_tarea} -> {rama_run}")

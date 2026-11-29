@@ -1039,3 +1039,62 @@ def test_conflicto_se_rehace_y_luego_bloquea(tmp_path, monkeypatch):
     # A and B end up done (one redone after the other) or the clashing one blocked.
     assert plan.count("- [x] Tarea") + plan.count("- [B] Tarea") == 3
     assert plan.count("- [x] Tarea") >= 1
+
+
+GH_FALSO = r"""#!/usr/bin/env bash
+cuenta="$GH_ESTADO/llamadas"
+if [ "$1 $2" = "pr view" ]; then exit 1; fi
+if [ "$1 $2" = "pr create" ]; then echo "https://github.com/u/r/pull/5"; exit 0; fi
+if [ "$1 $2" = "pr checks" ]; then
+  n=$(cat "$cuenta" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$cuenta"
+  case "$GH_CI" in
+    verde) echo '[{"name":"ci","bucket":"pass","state":"SUCCESS"}]' ;;
+    rojo_y_verde) if [ "$n" -le 1 ]; then echo '[{"name":"tests","bucket":"fail","state":"FAILURE","link":"http://ci/9"}]'; else echo '[{"name":"ci","bucket":"pass"}]'; fi ;;
+    agotado) echo '[{"name":"ci","bucket":"pending"}]' ;;
+  esac
+  exit 0
+fi
+exit 1
+"""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="bash fake gh")
+@pytest.mark.parametrize("ci, hecha, intentos", [("verde", True, 1), ("rojo_y_verde", True, 2),
+                                                 ("agotado", False, 1)])
+def test_modo_pr_con_gh_falso(tmp_path, monkeypatch, ci, hecha, intentos):
+    from unittest import mock
+
+    import dedalo.net
+    from dedalo import loop as _loop
+    origen = tmp_path / "origen.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "master", str(origen)], check=True)
+    proyecto = _repo_paralelo(tmp_path, "# PLAN\n\n- [ ] t1: crear modulo\n"
+                                        "      criterio: existe un archivo\n")
+    _git("remote", "add", "origin", str(origen), cwd=proyecto)
+    _git("push", "-q", "origin", "master", cwd=proyecto)
+    bin_ = _agente_paralelo(tmp_path, 'mkdir -p src\necho x > "src/f_$(date +%s%N).txt"\n'
+                                      'echo "$*" >> "$GH_ESTADO/prompts"\n')
+    gh = bin_.parent / "gh"
+    gh.write_text(GH_FALSO, encoding="utf-8")
+    gh.chmod(0o755)
+    estado = tmp_path / "gh"
+    estado.mkdir()
+    for k, v in {**_entorno(bin_), "MODO_PR": "1", "PR_BASE": "master", "PR_ESPERA_S": "3",
+                 "PR_CADA_S": "1", "GH_CI": ci, "GH_ESTADO": str(estado),
+                 "MAX_REINTENTOS": "2"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.chdir(proyecto)
+    with mock.patch.object(dedalo.net, "hay_internet", lambda: True):
+        _loop.main([str(proyecto / "plan.md")])
+    log = (proyecto / ".dedalo" / "estado" / "progreso.log").read_text(encoding="utf-8")
+    plan = (proyecto / "plan.md").read_text(encoding="utf-8")
+    assert "PR abierto para" in log, log[-2000:]
+    assert ("- [x] t1" in plan) is hecha, log[-2000:]
+    assert log.count("PR abierto para") == intentos
+    if ci == "rojo_y_verde":
+        assert "El CI del pull request falló: tests: FAILURE" in (estado / "prompts").read_text()
+    if ci == "agotado":
+        assert "tarea BLOQUEADA por el CI" in log and "- [B] t1" in plan
+    ramas = subprocess.run(["git", "branch", "-r"], cwd=proyecto, capture_output=True,
+                           text=True).stdout
+    assert "origin/dedalo/tareas/" in ramas  # the task branch was pushed for its PR

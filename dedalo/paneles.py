@@ -1343,6 +1343,8 @@ class PanelEjecucion(QWidget):
             "reserves a free one in main (pull, commit, push) before starting it."))
         g.addWidget(QLabel(t("GitHub user (group work):")), 21, 0)
         g.addWidget(self.txt_grupo, 21, 1)
+        self.chk_modo_pr = QCheckBox(t("PR mode: open a pull request per task and wait for its CI"))
+        g.addWidget(self.chk_modo_pr, 22, 0, 1, 2)
 
 
         v.addWidget(grupo)
@@ -1547,6 +1549,7 @@ class PanelEjecucion(QWidget):
             "revision_manual": self.chk_revision_manual.isChecked(),
             "aislar": self.chk_aislar.isChecked(),
             "max_agentes": self.spin_agentes.value(),
+            "modo_pr": self.chk_modo_pr.isChecked(),
             "grupo_usuario": re.sub(r"[^\w-]", "", self.txt_grupo.text().strip().lstrip("@")),
             "compilacion": self.cmb_compilacion.currentData() or "compartida",
             "red_permitida": lista_hosts(self.txt_red_permitida.text()),
@@ -1584,6 +1587,7 @@ class PanelEjecucion(QWidget):
         except (TypeError, ValueError):
             self.spin_agentes.setValue(1)
         self.txt_grupo.setText(str(c.get("grupo_usuario") or ""))
+        self.chk_modo_pr.setChecked(bool(c.get("modo_pr")))
         i = self.cmb_compilacion.findData(c.get("compilacion") or "compartida")
         self.cmb_compilacion.setCurrentIndex(max(0, i))
         red = c.get("red_permitida")

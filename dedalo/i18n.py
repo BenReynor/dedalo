@@ -396,6 +396,7 @@ _ES: dict[str, str] = {
     "🚀 Loop started": "🚀 Loop iniciado",
     "🚀 Started from MCP / CLI": "🚀 Iniciado por MCP / CLI",
     "🛡 Security": "🛡 Seguridad",
+    "PR mode: open a pull request per task and wait for its CI": "Modo PR: abre un pull request por tarea y espera su CI",
     "empty = working alone": "vacío = trabajas solo",
     "Group work: your GitHub user. Dédalo skips tasks with another responsable: and reserves a free one in main (pull, commit, push) before starting it.": "Trabajo en grupo: tu usuario de GitHub. Dédalo salta las tareas con otro responsable: y reserva una libre en main (pull, commit, push) antes de empezarla.",
     "GitHub user (group work):": "Usuario de GitHub (en grupo):",
