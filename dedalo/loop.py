@@ -1733,16 +1733,30 @@ def _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate):
     """Experimental: up to cfg.max_agentes ready tasks at once, each in its
     own copy (carril) and thread; the coordinator integrates one by one.
     Returns None when done, or the exit code that stopped the run."""
+    from . import carriles
+    fecha_run = rama_run.split("/")[1]
+    original = rutas.carpeta_real(cfg.proyecto)
+    base = carriles.dir_carriles(original, fecha_run)
+    previo = {k: os.environ.get(k) for k in ("DEDALO_CARRILES", "DEDALO_CARPETA_USUARIO")}
+    os.environ["DEDALO_CARRILES"] = os.path.dirname(base)
+    os.environ["DEDALO_CARPETA_USUARIO"] = original
+    try:
+        return _bucle_paralelo_dentro(cfg, rama_run, usa_codex, dir_gate, base, original)
+    finally:
+        for clave, valor in previo.items():  # never leak into a later run
+            if valor is None:
+                os.environ.pop(clave, None)
+            else:
+                os.environ[clave] = valor
+
+
+def _bucle_paralelo_dentro(cfg, rama_run, usa_codex, dir_gate, base, original):
     import copy
     import queue
     import threading
 
     from . import carriles
     fecha_run = rama_run.split("/")[1]
-    original = rutas.carpeta_real(cfg.proyecto)
-    base = carriles.dir_carriles(original, fecha_run)
-    os.environ["DEDALO_CARRILES"] = os.path.dirname(base)
-    os.environ.setdefault("DEDALO_CARPETA_USUARIO", original)
     aviso, sugeridos = carriles.aviso_memoria(cfg.max_agentes, carriles.memoria_libre_mb())
     if aviso:
         logx(cfg.log, f"AVISO DE MEMORIA: {aviso} (sigue con {cfg.max_agentes})")
