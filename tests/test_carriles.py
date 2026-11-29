@@ -229,3 +229,23 @@ def test_conflicto_repetido_bloquea_la_tarea(tmp_path, monkeypatch):
                                 text=True).stdout
     assert not (r / ".git" / "MERGE_HEAD").exists()
     assert "UU " not in estado_git and (r / "a.txt").read_text() == "del run\n"
+
+
+def test_el_modo_paralelo_no_deja_variables_de_entorno(tmp_path, monkeypatch):
+    """A later run in the same process must not inherit the lanes' folder."""
+    from types import SimpleNamespace
+
+    from dedalo import loop
+    monkeypatch.delenv("DEDALO_CARRILES", raising=False)
+    monkeypatch.setenv("DEDALO_CARPETA_USUARIO", "/previa")
+    vistos = {}
+
+    def dentro(cfg, *a):
+        vistos.update({k: os.environ.get(k) for k in ("DEDALO_CARRILES", "DEDALO_CARPETA_USUARIO")})
+        return None
+    monkeypatch.setattr(loop, "_bucle_paralelo_dentro", dentro)
+    monkeypatch.setattr(loop.rutas, "carpeta_real", lambda p: str(tmp_path))
+    loop._bucle_paralelo(SimpleNamespace(proyecto=str(tmp_path)), "dedalo/r", False, "")
+    assert vistos["DEDALO_CARPETA_USUARIO"] == str(tmp_path) and vistos["DEDALO_CARRILES"]
+    assert os.environ["DEDALO_CARPETA_USUARIO"] == "/previa"
+    assert "DEDALO_CARRILES" not in os.environ

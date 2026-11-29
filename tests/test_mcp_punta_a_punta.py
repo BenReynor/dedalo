@@ -83,6 +83,8 @@ def test_run_completo_solo_por_mcp(tmp_path, monkeypatch):
     agente.chmod(0o755)
     monkeypatch.setenv("PATH", f"{agente.parent}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("CLI_OPENCODE", str(agente))
+    for clave in ("DEDALO_CARRILES", "DEDALO_CARPETA_USUARIO", "DEDALO_COPIA"):
+        monkeypatch.delenv(clave, raising=False)
     registro = {"e2e": {"ruta": str(proyecto)}}
     monkeypatch.setattr(m.proyectos, "cargar", lambda: registro)
     config = {}
