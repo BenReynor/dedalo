@@ -29,7 +29,19 @@ attempt of every task, most of them about unrelated past tasks.
   extra agent call, and nothing is lost.
 - **CONTEXTO.md is capped** at 12 000 chars in the prompt, with a notice.
 
-## Not changed yet (waiting for numbers)
+## Optimizations applied and their effect
+
+| Optimization | Before | After |
+|---|---|---|
+| Lessons bounded in the prompt (ARGUS) | ≈ 13 500 tokens per attempt | ≈ 2 000 tokens per attempt |
+| Agent's long text out of progreso.log | agent prose in the log the GUI repaints and parsers scan | one DETALLE line per attempt |
+| MCP read tools short by default | 50 incidents / 60 log lines / 25 iterations | 10 / 30 / 5, more on request |
+
+Regression tests: `test_lecciones_acotadas_en_el_prompt_y_archivado`,
+`test_el_texto_del_agente_va_a_su_fichero_y_no_al_log`,
+`test_respuestas_cortas_por_defecto`.
+
+## Not changed (the measurements do not justify it yet)
 
 - Gate check times: now recorded per check; decide timeouts or caching once
   a few real runs have data (`checks_lentos`).

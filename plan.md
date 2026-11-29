@@ -255,7 +255,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: las lecciones viejas se archivan (no las resume un agente: sin llamada extra y sin perder nada); el mapeo no se pega en el prompt, así que no hay nada que recortar.
   criterio: lecciones.md y CONTEXTO.md se compactan cuando pasan de un tamaño configurable (un agente ligero resume lo antiguo conservando lo vigente; el original se archiva en `.dedalo/estado/archivo/`); el prompt de cada tarea incluye solo las partes del mapeo relevantes (archivos de su zona y los que nombra el criterio) además de un resumen global; archivos enormes nunca se pegan enteros (tope por archivo con aviso); tests de compactación, de selección del mapeo y del tope
 
-- [ ] Optimizaciones medidas
+- [x] Optimizaciones medidas
+  nota: aplicadas las que justificó la medición (lecciones, texto del agente fuera del log, MCP corto) con su antes/después en docs/rendimiento.md; límite por check y caché entre copias esperan a tener tiempos reales de checks_lentos.
   criterio: se aplican solo las optimizaciones que la medición justificó (p. ej. límite de tiempo por check, cachear dependencias entre copias, GUI que no se congela con logs de miles de líneas), cada una con su antes/después en docs/rendimiento.md; tests de regresión de lo optimizado
 
 ## FASE 8 — Seguridad
