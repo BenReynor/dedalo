@@ -330,7 +330,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 Para grupos pequeños, no empresas, y opcional. Sin sistema propio de invitaciones, roles ni firmas: colaboradores, permisos, revisiones, historial y expulsiones ya los da GitHub. El CI y la protección del repo son responsabilidad del líder o de quien lo administre; Dédalo no los gestiona. Cada persona usa su propio Dédalo con sus cuentas y modelos. El líder decide a quién da acceso; quien sale del repo conserva su copia. Se decidió así tras descartar un diseño con el PC del líder como centro: era más trabajo y menos seguro, porque ejecutaba código ajeno en ese PC.
 
-- [ ] Archivos compartidos por el repo
+- [x] Archivos compartidos por el repo
+  nota: `python -m dedalo.grupo preparar` escribe .gitattributes (`merge=union` para lecciones y CONTEXTO, driver `dedalo-plan` para plan.md) y registra el driver; test con dos clones de un repo temporal.
   criterio: en el repo solo van los archivos de Dédalo pensados para compartir (`plan.md`, `lecciones.md` y `CONTEXTO.md`); los gates, el estado, los logs y la configuración de cuentas y modelos siguen siendo locales de cada persona; cuando varias personas tocan esos archivos no hay conflictos evitables: `lecciones.md` se fusiona sumando las dos partes y las marcas de `plan.md` se resuelven sin perder tareas de nadie; tests con dos clones de un repo temporal
 
 - [ ] Reparto de tareas entre personas
