@@ -631,3 +631,22 @@ def test_un_residuo_ignorado_no_da_un_gate_verde(tmp_path):
     plan = (proyecto / "plan.md").read_text(encoding="utf-8")
     assert "- [x] t1" not in plan, log[-2000:]
     assert "rutas nuevas ignoradas fuera del commit: src/" in log
+
+
+def test_el_loop_para_al_terminar_una_fase_y_sigue_al_relanzar(tmp_path):
+    proyecto = _escenario(tmp_path, "#!/usr/bin/env bash\nexit 0\n")
+    (proyecto / "plan.md").write_text(
+        "# PLAN\n\n## FASE 1 | pausa\n- [ ] t1: crear modulo nuevo\n"
+        "      criterio: existe src/nuevo.py\n\n## FASE 2\n- [ ] t2: otra\n"
+        "      criterio: algo\n", encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "plan con fases", cwd=proyecto)
+    env = _entorno(_agente_falso(tmp_path / "bin"))
+    env["MAX_ITER"] = "5"
+    rc, _cfg = _correr(proyecto, env)
+    plan = (proyecto / "plan.md").read_text(encoding="utf-8")
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert "- [x] t1" in plan and "- [ ] t2" in plan, log[-2000:]
+    assert "fase terminada «FASE 1»" in log
+    assert "## FASE 1 | pausado" in plan
+    assert rc == 0

@@ -226,6 +226,7 @@ class Config:
         self.vivo = estado_loop.NULO  # live state for observers (set by run)
 
         self.max_iter = iteraciones_para(env.get("MAX_ITER", "0"), args.plan)
+        self.pausa_por_fase = env.get("PAUSA_POR_FASE", "0") == "1"
         self.timeout_por_tarea = int(env.get("TIMEOUT_POR_TAREA", "900"))
         self.timeout_navegador = int(env.get("TIMEOUT_NAVEGADOR", "60"))
         self.max_reintentos = 2  # hardcoded in the script (not passed via env)
@@ -519,6 +520,56 @@ def _pausa_pendiente(plan_md):
         if linea.upper().startswith("- [PARAR]"):
             return linea[len("- [PARAR]"):].strip() or "pausa del plan"
     return None
+
+
+PAUSA_FASE = "pausa_fase.txt"
+
+
+def _pausa_de_fase(plan_md, siempre=False, ya=""):
+    """(phase, manual checks) when the next pending task opens a new phase and
+    the phase just finished asks for a pause (`| pausa` in its `## ` header, or
+    `siempre` = the project option «stop after each phase»); else None.
+
+    `ya` is the phase already paused at (state file), so a relaunch goes on.
+    """
+    lineas = _leer(plan_md).splitlines()
+    fase, previa, hubo_tarea = "", "", False
+    for linea in lineas:
+        if linea.startswith("## "):
+            if hubo_tarea:
+                previa = fase
+            fase, hubo_tarea = linea, False
+            continue
+        if linea.startswith("- [ ] "):
+            if hubo_tarea or not previa or previa == ya:
+                return None
+            if not (siempre or re.search(r"\|\s*pausa\b", previa, re.I)):
+                return None
+            return previa, _verificacion_manual(lineas, previa)
+        if re.match(r"- \[[xXB]\] ", linea):
+            hubo_tarea = True
+    return None
+
+
+def _verificacion_manual(lineas, cabecera):
+    """Bullets under a «Verificación manual» heading inside that phase."""
+    dentro = en_lista = False
+    puntos = []
+    for linea in lineas:
+        if linea == cabecera:
+            dentro = True
+            continue
+        if dentro and linea.startswith("## "):
+            break
+        if dentro and re.match(r"#{3,}\s*verificaci[oó]n manual", linea, re.I):
+            en_lista = True
+            continue
+        if en_lista:
+            if linea.startswith("#"):
+                break
+            if re.match(r"\s*[-*] ", linea):
+                puntos.append(linea.strip()[2:].strip())
+    return puntos
 
 
 def _consumir_pausa(plan_md):
@@ -1384,6 +1435,34 @@ def _run(cfg):
                               f"{', '.join(map(str, sobrantes[:10]))})")
         if incorporar_tareas_nuevas(cfg):
             _commit_memoria(cfg, "tareas añadidas", iteracion)
+        nuevo_formato = rutas.es_nuevo(cfg.proyecto)
+        ruta_pf = rutas.estado(cfg.proyecto, PAUSA_FASE)
+        de_fase = _pausa_de_fase(cfg.plan_md, cfg.pausa_por_fase and nuevo_formato,
+                                 _leer(ruta_pf).strip() if nuevo_formato else "")
+        if de_fase is not None:
+            fase, puntos = de_fase
+            nombre_fase = fase.lstrip("# ").split("|")[0].strip()
+            if re.search(r"\|\s*pausa\b", fase, re.I):
+                # Header marker: consumed in plan.md itself, like [PARAR].
+                texto_plan = _leer(cfg.plan_md)
+                with open(cfg.plan_md, "w", encoding="utf-8") as f:
+                    f.write(texto_plan.replace(
+                        fase, re.sub(r"(\|\s*)pausa\b", r"\1pausado", fase, flags=re.I), 1))
+                _commit_memoria(cfg, f"pausa de fase: {nombre_fase}", iteracion)
+            else:
+                try:
+                    os.makedirs(os.path.dirname(ruta_pf), exist_ok=True)
+                    with open(ruta_pf, "w", encoding="utf-8") as f:
+                        f.write(fase)
+                except OSError:
+                    pass
+            lista = "".join(f"\n  - {p}" for p in puntos)
+            logx(cfg.log, f"PAUSA DEL PLAN: fase terminada «{nombre_fase}»; pruébala y "
+                          "relanza para seguir" + (f". Verificación manual:{lista}" if lista else ""))
+            print(f"[dedalo] ⏸ Fase terminada: {nombre_fase}")
+            _notificar(cfg, "fin", detalle=f"fase terminada: {nombre_fase}"
+                       + (f" — comprobar:{lista}" if lista else ""))
+            break
         pausa = _pausa_pendiente(cfg.plan_md)
         if pausa is not None:
             _consumir_pausa(cfg.plan_md)
