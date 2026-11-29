@@ -184,6 +184,8 @@ level; a task waiting for a blocked one is logged as waiting. Without
 | `revisor:` / `modelo_revisor:` | Reviewer for this task. | the project's reviewer | `revisor: claude` |
 | `gate:` | Run only these checks (the judge always runs). | all checks | `gate: rust, i18n` |
 | `gate+:` | Extra command after the checks. | none | `gate+: npm run e2e` |
+| `responsable:` | GitHub user who does the task (group work). | nobody (free) | `responsable: ana` |
+| `issue:` | GitHub issue the task closes; assigned when the task is reserved. | none | `issue: 12` |
 | `zona:` | Area of the repo the task works in (parallel mode): tasks of one zone never run at once; files outside it are flagged. | none | `zona: src/api` |
 
 | In a phase header (`## …`) | Meaning | Example |
@@ -235,7 +237,7 @@ csharp, cpp, dart, php, ruby, swift, shell, generic and the optional **e2e**
   fallback chain it goes on with the next agent at once.
 - **Costs**: an estimate (attempts × cost per iteration) unless the CLI
   reports tokens; set a budget before leaving it unattended.
-- **Group work on GitHub** (optional): only `plan.md`, `lecciones.md` and `CONTEXTO.md` travel in the repo; gates, state, logs and accounts stay in your local `.dedalo/`. Run `python -m dedalo.grupo preparar` once in your clone: lessons merge by adding both sides, and `plan.md` merges task by task (no task is lost, a `[x]` wins over an untouched task).
+- **Group work on GitHub** (optional): only `plan.md`, `lecciones.md` and `CONTEXTO.md` travel in the repo; gates, state, logs and accounts stay in your local `.dedalo/`. Run `python -m dedalo.grupo preparar` once in your clone: lessons merge by adding both sides, and `plan.md` merges task by task (no task is lost, a `[x]` wins over an untouched task). **Who does what**: `responsable: ana` under a task gives it to a GitHub user; with your user in Run → «GitHub user», Dédalo skips other people's tasks and, before starting a free one, pulls, writes `responsable:` for you, commits and pushes to `main` (a rejected push means someone was first: it looks again). With `issue: 12` it also assigns that issue on GitHub (`gh`). A task starts only when its dependencies are done in `main`, whoever did them. This mode pushes reservations, so it is GUI-only.
 - **Parallel agents** (⚠ experimental; Run → «Agents at once», `max_agentes`): ready tasks of a graph plan run at once, each in its own copy. Logs colour each lane, the cockpit shows «N lanes active», the task list adds floor, depends-on and lane. `zona: src/api` keeps tasks of one zone apart and flags files outside it in the change log (`registro_cambios`).
 - **Isolated mode** (`aislar`, Run panel «Isolate agents and gate»): agents and gate run in a sandbox (bubblewrap on Linux, Podman/Docker with an image) that only sees the repo copy, with the network closed except the model provider and package registries. See [SEGURIDAD.md](SEGURIDAD.md).
 - **Your folder stays free** (`trabajo_aislado`, on for new projects): the loop works in its own copy in `~/.cache/dedalo/copias/` (a git worktree, outside your repo so linters and test runners in your folder never see it, that borrows `node_modules`, `.venv` and `target` from your folder), so you can open, test and edit your folder while it runs. At the end it integrates into your work branch; if your folder has uncommitted changes it leaves the work on `dedalo/<run>` for `integrar_run`.

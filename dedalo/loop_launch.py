@@ -295,6 +295,10 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
         env["MAX_AGENTES"] = str(min(agentes, 8))
         if conf.get("compilacion") in ("compartida", "propia"):
             env["COMPILACION_CARRILES"] = conf["compilacion"]
+    if conf.get("grupo_usuario"):
+        env["GRUPO_USUARIO"] = str(conf["grupo_usuario"])
+        if conf.get("grupo_rama"):
+            env["GRUPO_RAMA"] = str(conf["grupo_rama"])
     if conf.get("aislar"):
         env["AISLAR"] = "1"
         for clave, variable in (("aislar_herramienta", "AISLAR_HERRAMIENTA"),

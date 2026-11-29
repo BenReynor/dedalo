@@ -1336,6 +1336,13 @@ class PanelEjecucion(QWidget):
         self.cmb_compilacion.addItem(t("build dir per lane"), "propia")
         g.addWidget(QLabel(t("Builds:")), 20, 0)
         g.addWidget(self.cmb_compilacion, 20, 1)
+        self.txt_grupo = QLineEdit()
+        self.txt_grupo.setPlaceholderText(t("empty = working alone"))
+        self.txt_grupo.setToolTip(t(
+            "Group work: your GitHub user. Dédalo skips tasks with another responsable: and "
+            "reserves a free one in main (pull, commit, push) before starting it."))
+        g.addWidget(QLabel(t("GitHub user (group work):")), 21, 0)
+        g.addWidget(self.txt_grupo, 21, 1)
 
 
         v.addWidget(grupo)
@@ -1540,6 +1547,7 @@ class PanelEjecucion(QWidget):
             "revision_manual": self.chk_revision_manual.isChecked(),
             "aislar": self.chk_aislar.isChecked(),
             "max_agentes": self.spin_agentes.value(),
+            "grupo_usuario": re.sub(r"[^\w-]", "", self.txt_grupo.text().strip().lstrip("@")),
             "compilacion": self.cmb_compilacion.currentData() or "compartida",
             "red_permitida": lista_hosts(self.txt_red_permitida.text()),
             "costo_max": _numero(self.txt_costo_max.text(),
@@ -1575,6 +1583,7 @@ class PanelEjecucion(QWidget):
             self.spin_agentes.setValue(max(1, min(8, int(c.get("max_agentes") or 1))))
         except (TypeError, ValueError):
             self.spin_agentes.setValue(1)
+        self.txt_grupo.setText(str(c.get("grupo_usuario") or ""))
         i = self.cmb_compilacion.findData(c.get("compilacion") or "compartida")
         self.cmb_compilacion.setCurrentIndex(max(0, i))
         red = c.get("red_permitida")

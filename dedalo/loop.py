@@ -338,6 +338,9 @@ class Config:
         except ValueError:
             self.max_agentes = 1
         self.compilacion = env.get("COMPILACION_CARRILES", "compartida")
+        # Group work on GitHub: this person's user; tasks are reserved in main.
+        self.grupo_usuario = env.get("GRUPO_USUARIO", "").strip().lstrip("@")
+        self.grupo_rama = env.get("GRUPO_RAMA", "main") or "main"
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.capturas_cmd = env.get("CAPTURAS_CMD", "")
         self.revision_cruzada = env.get("REVISION_CRUZADA", "0") == "1"
@@ -1135,6 +1138,8 @@ def siguiente_tarea(cfg):
     """Next task title: the first pending one, or in graph mode (plan with
     `depende`) the first ready one by level; logs what is waiting and why."""
     texto = _leer(cfg.plan_md)
+    if getattr(cfg, "grupo_usuario", ""):
+        return _siguiente_en_grupo(cfg, texto)
     if not grafo.con_dependencias(texto):
         return proxima_tarea(cfg.plan_md)
     elegida, esperando = grafo.siguiente(texto)
@@ -1142,6 +1147,26 @@ def siguiente_tarea(cfg):
         for tid, culpable in sorted(esperando.items()):
             logx(cfg.log, f"ESPERANDO: «{tid}» espera a «{culpable}» (bloqueada o manual)")
     return elegida["titulo"] if elegida else None
+
+
+def _siguiente_en_grupo(cfg, texto):
+    """Group work: the next task that is free or already ours, with its
+    dependencies done in main; a free one is reserved there first (git pull,
+    `responsable:`, commit and push; a rejected push means someone was first)."""
+    from . import grupo
+    from .lista_tareas import poner_clave
+    titulo, nota = grupo.tomar_tarea(cfg.proyecto, texto, cfg.grupo_usuario, cfg.grupo_rama)
+    if titulo is None:
+        logx(cfg.log, f"GRUPO: {nota}")
+        return None
+    logx(cfg.log, f"GRUPO: «{titulo}» para {cfg.grupo_usuario} ({nota})")
+    lineas = texto.split("\n")
+    linea = next((i + 1 for i, li in enumerate(lineas) if li.startswith("- [ ] ")
+                  and li[6:].strip() == titulo), None)
+    if linea is not None:
+        with open(cfg.plan_md, "w", encoding="utf-8") as f:
+            f.write(poner_clave(texto, linea, "responsable", cfg.grupo_usuario))
+    return titulo
 
 
 def pesos_del_proyecto(environ):

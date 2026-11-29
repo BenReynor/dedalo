@@ -334,7 +334,8 @@ Para grupos pequeños, no empresas, y opcional. Sin sistema propio de invitacion
   nota: `python -m dedalo.grupo preparar` escribe .gitattributes (`merge=union` para lecciones y CONTEXTO, driver `dedalo-plan` para plan.md) y registra el driver; test con dos clones de un repo temporal.
   criterio: en el repo solo van los archivos de Dédalo pensados para compartir (`plan.md`, `lecciones.md` y `CONTEXTO.md`); los gates, el estado, los logs y la configuración de cuentas y modelos siguen siendo locales de cada persona; cuando varias personas tocan esos archivos no hay conflictos evitables: `lecciones.md` se fusiona sumando las dos partes y las marcas de `plan.md` se resuelven sin perder tareas de nadie; tests con dos clones de un repo temporal
 
-- [ ] Reparto de tareas entre personas
+- [x] Reparto de tareas entre personas
+  nota: `responsable:`/`issue:`, reserva en main por push (rechazo = otro llegó antes), dependencias hechas en main; campo en la GUI (no por MCP: hace push). Tests con dos clones y una dependencia entre personas.
   criterio: `responsable:` en `plan.md` asigna una tarea a una persona (su usuario de GitHub), y Dédalo salta las de otros; antes de empezar una tarea sin responsable, Dédalo hace `git pull`, se la asigna, hace commit y push: si el push se rechaza es que otro llegó antes, y vuelve a mirar el plan; así todos ven quién hace cada cosa al actualizar, y el rechazo de git evita que dos hagan la misma; opcionalmente, si la tarea enlaza una issue, la asigna también en GitHub con `gh issue edit --add-assignee`; una tarea no se inicia hasta que sus dependencias estén integradas en `main`, las haya hecho quien las haya hecho; sin estas claves todo funciona como antes; tests con dos clones y una dependencia entre personas
 
 - [ ] Modo PR

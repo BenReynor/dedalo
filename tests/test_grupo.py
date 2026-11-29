@@ -73,3 +73,100 @@ def test_dos_clones_sin_conflictos(tmp_path):
     assert "<<<<<<<" not in plan + lecciones
     # Local things never travel: .dedalo/ stays out of the repo.
     assert ".dedalo" not in _git(b, "ls-files").stdout
+
+
+PLAN_GRUPO = """# PLAN
+
+## FASE 1
+- [ ] uno
+  id: uno
+- [ ] dos
+  id: dos
+- [ ] tres
+  id: tres
+  depende: uno
+- [ ] de beto
+  id: suya
+  responsable: beto
+"""
+
+
+def _dos_clones(tmp_path, plan):
+    origen = tmp_path / "origen.git"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origen))
+    clones = []
+    for nombre in ("ana", "beto"):
+        c = tmp_path / nombre
+        _git(tmp_path, "clone", "-q", str(origen), str(c))
+        _git(c, "config", "user.email", f"{nombre}@x")
+        _git(c, "config", "user.name", nombre)
+        clones.append(c)
+    (clones[0] / "plan.md").write_text(plan, encoding="utf-8")
+    _git(clones[0], "add", "-A")
+    _git(clones[0], "commit", "-q", "-m", "base")
+    _git(clones[0], "push", "-q", "origin", "main")
+    _git(clones[1], "pull", "-q", "origin", "main")
+    return clones
+
+
+def test_reparto_con_push_rechazado_y_dependencia_entre_personas(tmp_path):
+    ana, beto = _dos_clones(tmp_path, PLAN_GRUPO)
+    asignadas = []
+    gh = lambda repo, issue, user: asignadas.append((issue, user))  # noqa: E731
+    # Ana takes «uno»: reserved in main.
+    titulo, nota = grupo.tomar_tarea(str(ana), PLAN_GRUPO, "ana", gh=gh)
+    assert (titulo, nota) == ("uno", "reservada en main")
+    remoto = grupo.plan_remoto(str(beto))
+    assert "- [ ] uno\n  id: uno\n  responsable: ana" in remoto
+    # Beto still has the old plan locally: «uno» is not offered (taken in main),
+    # «dos» is free; «tres» waits for «uno» to be done in main; his own task too.
+    opciones = grupo.candidatas(PLAN_GRUPO, remoto, "beto")
+    assert [t for t, _ in opciones] == ["dos", "de beto"]
+    titulo, _nota = grupo.tomar_tarea(str(beto), PLAN_GRUPO, "beto", gh=gh)
+    assert titulo == "dos"
+    # Ana finishes «uno» and pushes it; now Beto may start «tres».
+    _git(ana, "pull", "-q", "--no-rebase", "origin", "main")
+    plan_ana = (ana / "plan.md").read_text(encoding="utf-8").replace("- [ ] uno", "- [x] uno")
+    (ana / "plan.md").write_text(plan_ana, encoding="utf-8")
+    _git(ana, "commit", "-q", "-am", "uno hecha")
+    _git(ana, "push", "-q", "origin", "main")
+    opciones = grupo.candidatas(PLAN_GRUPO, grupo.plan_remoto(str(beto)), "beto")
+    assert "tres" in [t for t, _ in opciones]
+
+
+def test_push_rechazado_vuelve_a_mirar_el_plan(tmp_path, monkeypatch):
+    ana, beto = _dos_clones(tmp_path, PLAN_GRUPO)
+    reales = grupo.reservar
+    llamadas = []
+
+    def reservar(repo, titulo, usuario, *a, **k):
+        llamadas.append(titulo)
+        if len(llamadas) == 1:
+            # Ana pushes her reservation of «uno» just before Beto's push.
+            assert reales(str(ana), "uno", "ana")
+            return reales(repo, titulo, usuario, *a, **k)  # rejected: stale base
+        return reales(repo, titulo, usuario, *a, **k)
+    monkeypatch.setattr(grupo, "reservar", reservar)
+    titulo, _nota = grupo.tomar_tarea(str(beto), PLAN_GRUPO, "beto")
+    assert llamadas[0] == "uno" and titulo == "dos"
+
+
+def test_issue_enlazada_se_asigna_en_github(tmp_path):
+    plan = PLAN_GRUPO.replace("  id: uno\n", "  id: uno\n  issue: #12\n")
+    ana, _beto = _dos_clones(tmp_path, plan)
+    asignadas = []
+    assert grupo.reservar(str(ana), "uno", "ana",
+                          gh=lambda repo, issue, user: asignadas.append((issue, user)))
+    assert asignadas == [("12", "ana")]
+
+
+def test_el_motor_toma_la_tarea_del_grupo(tmp_path):
+    from types import SimpleNamespace
+
+    from dedalo import loop
+    ana, _beto = _dos_clones(tmp_path, PLAN_GRUPO)
+    cfg = SimpleNamespace(proyecto=str(ana), plan_md=str(ana / "plan.md"),
+                          log=str(tmp_path / "log"), grupo_usuario="ana", grupo_rama="main")
+    assert loop.siguiente_tarea(cfg) == "uno"
+    assert "- [ ] uno\n  id: uno\n  responsable: ana" in (ana / "plan.md").read_text()
+    assert "GRUPO: «uno» para ana (reservada en main)" in (tmp_path / "log").read_text()
