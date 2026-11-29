@@ -28,3 +28,15 @@ what it protects against, what it does not, and which options tighten it.
 ## Reporting a problem
 
 See [SECURITY.md](../SECURITY.md).
+
+## Audit of Dédalo itself (2026-11-29)
+
+| Area | Finding | State |
+|---|---|---|
+| MCP: files | `leer_fichero` only serves a fixed list of project files; projects are looked up by registered name, not by path. | OK |
+| MCP: paths | `instalar_proyecto` resolves the path and refuses system and home roots; `instalar_skills` now refuses destinations outside the user's home. | Fixed |
+| MCP: actions | A client can start/stop loops, add tasks, integrate or undo runs (with preview + backup branch) and approve manual reviews only when `REVISION_APRUEBA_AGENTE=1`. | Documented |
+| Gate consent | The gate runs only after `confiar_gate`; consent is tied to the checks' contents and asked again when they change. | OK |
+| ~/.config/dedalo | Directory 0700; `proyectos.json` written atomically with 0600 and a schema version. | OK |
+| Notifications | Error messages are sanitized: tokens and webhook URLs are replaced by `***` before logging or showing them. | OK |
+| Dependencies | CI runs `pip-audit` on every push. | Added |

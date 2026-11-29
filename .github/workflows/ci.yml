@@ -45,6 +45,11 @@ jobs:
       - name: Lint (ruff)
         run: python -m ruff check dedalo/ tests/
 
+      - name: Dependency audit (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit --skip-editable
+
       - name: Tests (headless pytest)
         shell: bash
         env:
