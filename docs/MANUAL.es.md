@@ -188,6 +188,7 @@ piso; una tarea que espera a otra bloqueada queda anotada como en espera. Sin
 | `revisor:` / `modelo_revisor:` | Revisor para esta tarea. | el revisor del proyecto | `revisor: claude` |
 | `gate:` | Corre solo estos checks (el juez corre siempre). | todos los checks | `gate: rust, i18n` |
 | `gate+:` | Comando extra después de los checks. | ninguno | `gate+: npm run e2e` |
+| `zona:` | Parte del repo en la que trabaja la tarea (modo paralelo): dos tareas de la misma zona nunca corren a la vez y los archivos fuera de ella se señalan. | ninguna | `zona: src/api` |
 
 | En la cabecera de una fase (`## …`) | Qué hace | Ejemplo |
 |---|---|---|
@@ -240,6 +241,7 @@ configurado). `98_criterio` es el juez.
   respaldo sigue al momento con el siguiente agente.
 - **Costes**: una estimación (intentos × coste por iteración) salvo que el CLI
   informe de tokens; pon un presupuesto antes de dejarlo solo.
+- **Agentes en paralelo** (⚠ experimental; Ejecutar → «Agentes a la vez», `max_agentes`): las tareas listas de un plan con grafo corren a la vez, cada una en su copia. Logs da un color a cada carril, la cabina muestra «N carriles activos» y la lista de tareas añade piso, depende de y carril. `zona: src/api` no junta tareas de una misma zona y marca los archivos fuera de ella en el registro de cambios (`registro_cambios`).
 - **Modo aislado** (`aislar`, casilla «Aislar agentes y gate» en Ejecutar): agentes y gate corren en un sandbox (bubblewrap en Linux, Podman/Docker con una imagen) que solo ve la copia del repo, con la red cerrada salvo el proveedor del modelo y los registros de paquetes. Ver [SEGURIDAD.md](SEGURIDAD.md).
 - **Tu carpeta queda libre** (`trabajo_aislado`, activado en proyectos nuevos): el loop trabaja en su propia copia en `~/.cache/dedalo/copias/` (un git worktree fuera de tu repo, así los linters y tests que corras en tu carpeta no la ven, que toma prestados `node_modules`, `.venv` y `target` de tu carpeta), así que puedes abrir, probar y editar tu carpeta mientras corre. Al terminar integra en tu rama de trabajo; si tu carpeta tiene cambios sin commitear, deja el trabajo en `dedalo/<run>` para `integrar_run`.
 - **Deshacer un run**: `deshacer_run` (MCP) enseña qué se quita y luego mueve

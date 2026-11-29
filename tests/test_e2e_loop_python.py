@@ -934,3 +934,108 @@ def test_aislar_sin_herramienta_aborta_o_sigue_si_se_acepta(tmp_path, monkeypatc
     cfg.aislar_o_seguir = True
     assert _loop.preparar_aislamiento(cfg) is None and cfg.aislamiento is None
     assert "sigue SIN aislar" in log.read_text(encoding="utf-8")
+
+
+def _repo_paralelo(tmp_path, plan):
+    proyecto = tmp_path / "proyecto"
+    proyecto.mkdir()
+    _git("init", "-q", "-b", "master", cwd=proyecto)
+    _git("config", "user.email", "t@t", cwd=proyecto)
+    _git("config", "user.name", "T", cwd=proyecto)
+    (proyecto / ".gitignore").write_text(".dedalo/\n", encoding="utf-8")
+    (proyecto / "plan.md").write_text(plan, encoding="utf-8")
+    (proyecto / "compartido.txt").write_text("base\n", encoding="utf-8")
+    checks = proyecto / ".dedalo" / "scripts" / "gate_checks"
+    checks.mkdir(parents=True)
+    (checks / "01_x.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+    (checks / "01_x.sh").chmod(0o755)
+    (proyecto / ".dedalo" / "estado").mkdir()
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "base", cwd=proyecto)
+    return proyecto
+
+
+def _agente_paralelo(tmp_path, cuerpo):
+    bin_ = tmp_path / "bin" / "opencode"
+    bin_.parent.mkdir(parents=True, exist_ok=True)
+    bin_.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1" = "debug" ]; then echo "{}"; exit 0; fi\n'
+        'if [ "$1" = "session" ]; then echo "[]"; exit 0; fi\n'
+        + cuerpo +
+        'echo \'{"usage":{"input_tokens":1,"output_tokens":1}}\'\n', encoding="utf-8")
+    bin_.chmod(0o755)
+    return bin_
+
+
+PLAN_PARALELO = """# PLAN
+
+## FASE 1
+- [ ] Tarea A
+  id: a
+  criterio: existe un archivo nuevo
+- [ ] Tarea B
+  id: b
+  criterio: existe un archivo nuevo
+- [ ] Tarea C
+  id: c
+  depende: a, b
+  criterio: existe un archivo nuevo
+"""
+
+
+def _correr_paralelo(proyecto, bin_, monkeypatch, extra=None):
+    from unittest import mock
+
+    import dedalo.net
+    from dedalo import loop as _loop
+    for k, v in {**_entorno(bin_), "MAX_AGENTES": "2", "MAX_ITER": "8", **(extra or {})}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("DEDALO_CARRILES", raising=False)
+    monkeypatch.chdir(proyecto)
+    with mock.patch.object(dedalo.net, "hay_internet", lambda: True):
+        rc = _loop.main([str(proyecto / "plan.md")])
+    log = (proyecto / ".dedalo" / "estado" / "progreso.log").read_text(encoding="utf-8")
+    return rc, log
+
+
+def test_dos_tareas_independientes_a_la_vez_y_la_dependiente_espera(tmp_path, monkeypatch):
+    proyecto = _repo_paralelo(tmp_path, PLAN_PARALELO)
+    # Each attempt sleeps, so A and B overlap in time; each creates its own file.
+    bin_ = _agente_paralelo(tmp_path, 'sleep 2\nmkdir -p src\n'
+                                      'echo x > "src/f_$DEDALO_SLOT_$(date +%s%N).txt"\n'
+                                      'echo "$DEDALO_PORT_BASE" > /dev/null\n')
+    rc, log = _correr_paralelo(proyecto, bin_, monkeypatch)
+    assert rc == 0, log[-3000:]
+    assert "MODO PARALELO" in log and "CARRILES ACTIVOS: 2" in log
+    inicio_a = log.index(": Tarea A (rama")
+    inicio_b = log.index(": Tarea B (rama")
+    primera_integracion = log.index("integrada [carril")
+    assert max(inicio_a, inicio_b) < primera_integracion  # both ran at once
+    inicio_c = log.index(": Tarea C (rama")
+    assert inicio_c > log.rindex("integrada [carril", 0, inicio_c)  # C waited for A and B
+    plan = (proyecto / "plan.md").read_text(encoding="utf-8")
+    assert plan.count("- [x] Tarea") == 3
+    ramas = subprocess.run(["git", "branch", "--list", "dedalo/tareas/*"], cwd=proyecto,
+                           capture_output=True, text=True).stdout
+    assert ramas.strip() == ""  # lane branches cleaned after integrating
+    worktrees = subprocess.run(["git", "worktree", "list"], cwd=proyecto,
+                               capture_output=True, text=True).stdout
+    assert len(worktrees.strip().splitlines()) == 1  # lane copies removed
+    registro = (proyecto / ".dedalo" / "estado" / "registro_cambios.jsonl").read_text()
+    assert len(registro.strip().splitlines()) == 3
+
+
+def test_conflicto_se_rehace_y_luego_bloquea(tmp_path, monkeypatch):
+    """A and B both rewrite compartido.txt: the second to integrate conflicts,
+    is redone on the updated branch (and conflicts again with its stale
+    context only if it keeps clashing)."""
+    proyecto = _repo_paralelo(tmp_path, PLAN_PARALELO)
+    bin_ = _agente_paralelo(tmp_path, 'sleep 1\necho "$DEDALO_SLOT $(date +%s%N)" > compartido.txt\n')
+    rc, log = _correr_paralelo(proyecto, bin_, monkeypatch)
+    assert rc == 0, log[-3000:]
+    assert "SOLAPE:" in log or "CONFLICTO al integrar" in log
+    plan = (proyecto / "plan.md").read_text(encoding="utf-8")
+    # A and B end up done (one redone after the other) or the clashing one blocked.
+    assert plan.count("- [x] Tarea") + plan.count("- [B] Tarea") == 3
+    assert plan.count("- [x] Tarea") >= 1

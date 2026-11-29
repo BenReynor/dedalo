@@ -287,6 +287,14 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
         env["REVISOR_ESTRICTO"] = "1"
     if conf.get("pausa_por_fase"):
         env["PAUSA_POR_FASE"] = "1"
+    try:
+        agentes = int(conf.get("max_agentes") or 1)
+    except (TypeError, ValueError):
+        agentes = 1
+    if agentes > 1:
+        env["MAX_AGENTES"] = str(min(agentes, 8))
+        if conf.get("compilacion") in ("compartida", "propia"):
+            env["COMPILACION_CARRILES"] = conf["compilacion"]
     if conf.get("aislar"):
         env["AISLAR"] = "1"
         for clave, variable in (("aislar_herramienta", "AISLAR_HERRAMIENTA"),

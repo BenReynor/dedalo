@@ -14,7 +14,7 @@ ESTADOS = {" ": "pendiente", "x": "hecha", "b": "bloqueada", "m": "manual"}
 _LINEA_TAREA = re.compile(r"^\s*-\s+\[(.)\]\s*(.*)$")
 
 # Per-task keys (indented under the task, like `criterio:`).
-CLAVES_TAREA = ("agente", "modelo", "peso", "revisor", "modelo_revisor", "gate", "gate+")
+CLAVES_TAREA = ("agente", "modelo", "peso", "revisor", "modelo_revisor", "gate", "gate+", "zona")
 AGENTES = ("auto", "claude", "codex", "opencode")
 PESOS = ("ligero", "normal", "pesado")
 _CLAVE = re.compile(r"^[ \t]+(" + "|".join(re.escape(c) for c in CLAVES_TAREA)

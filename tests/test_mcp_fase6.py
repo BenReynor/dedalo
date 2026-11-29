@@ -3,6 +3,7 @@
 estado_loop with quota/phase/lanes and the safe launch options."""
 
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -146,3 +147,33 @@ def test_opcion_propuestas_llega_al_motor():
     assert env.get("PROPUESTAS_CON_APROBACION") == "1"
     env = loop_launch.construir_entorno({}, {}, ["codex"], {"PATH": "/usr/bin"})
     assert "PROPUESTAS_CON_APROBACION" not in env
+
+
+def test_max_agentes_y_registro_de_cambios(proyecto, monkeypatch):
+    guardado = {}
+    monkeypatch.setattr(m.proyectos, "leer_config_proyecto", lambda n: {})
+    monkeypatch.setattr(m.proyectos, "guardar_config_proyecto",
+                        lambda reg, n, c: guardado.update({n: c}))
+    assert json.loads(m.configurar_lanzamiento("p1", max_agentes=3, compilacion="propia"))[
+        "guardado"] is True
+    assert guardado["p1"]["lanzamiento"]["max_agentes"] == 3
+    assert len(json.loads(m.configurar_lanzamiento("p1", max_agentes=20,
+                                                   compilacion="x"))["errores"]) == 2
+    from dedalo import loop_launch
+    env = loop_launch.construir_entorno({"max_agentes": 3, "compilacion": "propia"}, {},
+                                        ["codex"], {"PATH": "/usr/bin"})
+    assert env["MAX_AGENTES"] == "3" and env["COMPILACION_CARRILES"] == "propia"
+    ruta = m.rutas.estado(str(proyecto), "registro_cambios.jsonl")
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as f:
+        f.write(json.dumps({"tarea": "A", "archivos": [], "fuera_de_zona": ["x"]}) + "\nroto\n")
+    assert json.loads(m.registro_cambios("p1"))["cambios"][0]["fuera_de_zona"] == ["x"]
+
+
+def test_estado_loop_con_dos_carriles(proyecto, monkeypatch):
+    _corriendo(monkeypatch, True)
+    _log(proyecto, "[t] == Iteración 1: A (rama dedalo/tareas/r/t1) [carril 1]\n"
+                   "[t] == Iteración 2: B (rama dedalo/tareas/r/t2) [carril 2]\n")
+    estado = json.loads(m.estado_loop("p1"))
+    assert estado["carriles_activos"] == 2
+    assert [c["carril"] for c in estado["carriles"]] == [1, 2]

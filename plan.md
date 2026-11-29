@@ -299,24 +299,31 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 ## FASE 4 — Varios agentes a la vez (después de la versión 3, experimental)
 
 - [ ] Copias aisladas por tarea
+  nota: HECHO salvo el CI: copias en `~/.cache/dedalo/copias/<proyecto>/carriles/<run>/<tN>` (fuera del repo, como la copia de trabajo), `DEDALO_SLOT`, `DEDALO_PORT_BASE`, `CARGO_TARGET_DIR` compartida o por carril, borrado con archivos de solo lectura y rutas largas de Windows; test con dos copias a la vez en Linux. FALTA: correrlo en el CI de macOS y Windows (requiere push).
   criterio: cada tarea en curso trabaja en su propio `git worktree` (rama de tarea actual) en `.dedalo/trabajo/<run>/<id>`; variables de entorno por copia para que el gate no se pise: `DEDALO_SLOT`, un rango de puertos propio (`DEDALO_PORT_BASE`) y, configurable, carpeta de compilación propia (p. ej. `CARGO_TARGET_DIR`) o compartida; las copias se borran al integrar (también en Windows, con rutas largas y archivos bloqueados contemplados); tests con dos tareas simultáneas en un repo temporal, corridos en el CI de Linux, macOS y Windows
 
-- [ ] Ejecución en paralelo con límite
+- [x] Ejecución en paralelo con límite
+  nota: los carriles son hilos del coordinador (un solo proceso escribe plan, lecciones, mapeo, logs y métricas); los agentes CLI no escriben nada de eso. Detener mata el motor y el trabajo queda en las ramas de tarea.
   criterio: hasta `max_agentes` tareas listas a la vez (por defecto 1 = en fila, ajustable en GUI y MCP); antes de lanzar, Dédalo mira la memoria libre y avisa si no alcanza para los agentes elegidos, con una sugerencia de cuántos usar, sin impedir que el usuario siga; el modo paralelo se marca como experimental en el README hasta que tenga uso real; presupuesto y cuota globales del run, no por tarea; solo el coordinador escribe plan.md, lecciones.md, mapeo.txt, progreso.log y metrics.jsonl (los agentes reciben lo que necesitan en el prompt y devuelven su informe); Detener para todas las tareas en curso dejando su trabajo en sus ramas; tests: dos tareas independientes avanzan a la vez y una dependiente espera a ambas, y el aviso de memoria con valores simulados
 
 - [ ] Informe de cambios de cada tarea
+  nota: HECHO a medias: el informe se genera del diff (archivos, +/-, explicación y fuera de zona), va a `registro_cambios.jsonl` y al MCP `registro_cambios`. FALTA: pedirle al agente que explique los archivos fuera de zona.
   criterio: al terminar, cada tarea produce un informe (archivos tocados con el diff resumido, qué hizo y por qué, y si tocó algo fuera de su `zona:` opcional) que el coordinador guarda en un registro de cambios del run; si el agente no lo da, se genera del diff y se le pide la explicación de los archivos fuera de zona; tests del informe generado y de la detección fuera de zona
 
-- [ ] Revisor que vigila a las demás tareas
+- [x] Revisor que vigila a las demás tareas
+  nota: el revisor recibe los archivos y zonas de las tareas en curso y se le pide rechazar si los toca; si una tarea solapa con otra en curso no se integra hasta que la otra termina, y si al integrar choca se rehace.
   criterio: antes de integrar una tarea, el revisor recibe su informe, la lista de archivos que están cambiando las tareas en curso y los de los pilares de pisos superiores pendientes que declaran esas zonas; si la tarea tocó archivos que otra está trabajando o que pertenecen a otra zona, no se integra: el revisor pide al agente que lo justifique o lo deshaga, lo reporta en progreso.log/GUI/MCP y, si persiste, la tarea se rehace después de la otra; tests con dos tareas que tocan el mismo archivo
 
-- [ ] Ejecutar con varios carriles
+- [x] Ejecutar con varios carriles
+  nota: «N carriles activos» en la cabina (la línea de estado ya tenía Iniciar/Detener/Gate), columnas piso, depende de y carril, agentes a la vez y compilación compartida/por carril, color por carril en Logs; smoke con dos carriles.
   criterio: arriba de Ejecutar, el estado resumido pasa a una línea (en curso / esperando cuota / parado, progreso del plan y «N carriles activos») con Iniciar / Detener todo / Ejecutar gate; la lista de tareas añade las columnas piso y depende de, y marca el carril de las tareas en curso; las opciones de lanzamiento añaden agentes a la vez y carpeta de compilación compartida/por carril; Logs da un color por carril; smoke de Ejecutar con dos carriles (QT offscreen)
 
 - [ ] Mapeo con varios agentes
+  nota: HECHO a medias: solo el coordinador regenera mapeo.txt tras cada integración; cada carril recibe el mapa con «[en obras por tN]» y el aviso de no tocarlos. FALTA: la actualización incremental y su test frente al mapeo completo (hoy se regenera entero).
   criterio: mapeo.txt lo escribe solo el coordinador, después de cada integración (en el orden de la cola) y a partir de la rama del run, nunca de las copias de las tareas; la actualización es incremental (solo los archivos que tocó la tarea integrada) y al final del run se hace un mapeo completo; cada agente recibe el mapa más reciente al empezar o al rehacer su tarea; el mapa que recibe marca como «en obras por [id]» los archivos que están cambiando otras tareas en curso y las zonas declaradas, y el prompt le pide no tocarlos (el revisor lo comprueba después); tests: mapeo incremental igual al completo, marcas «en obras» con dos tareas simultáneas
 
 - [ ] Integración en cola y conflictos
+  nota: HECHO salvo un test: integración en cola en la rama del run, conflicto que se rehace sobre la rama actualizada hasta 2 veces y luego `[B]`, y `zona:` que no lanza a la vez dos tareas de la misma zona; tests de integración limpia y de conflicto rehecho. FALTA: un test del conflicto que acaba bloqueando.
   criterio: las tareas terminadas se integran de una en una en la rama del run (cola); si una integración da conflicto, la tarea se rehace automáticamente sobre la rama actualizada (con su informe anterior como contexto) hasta 2 veces y luego se marca `[B]` con el motivo; `zona:` se usa también para no lanzar a la vez dos tareas de la misma zona; tests de integración limpia, conflicto resuelto rehaciendo y conflicto que bloquea
 
 ## FASE 10 — Trabajar en grupo sobre GitHub (después de la versión 3)

@@ -308,10 +308,13 @@ is in the [manual](docs/MANUAL.md#4-writing-a-good-planmd).
   out. `estado_loop` says until when.
 - **Cross review** (`revision_cruzada`): the reviewer comes from a different
   company than the agent that did the task (claude ↔ codex).
-- **Parallel agents and `zona:`** are planned for after 3.0 (experimental):
-  several ready tasks at once, each in its own copy, limited by your machine's
-  memory and by the provider's quota, which all lanes share. Today tasks run
-  one at a time.
+- **Parallel agents** (⚠ **experimental**, `max_agentes` 2–8, default 1 = in a
+  row): ready tasks of a graph plan run at once, each in its own copy (lane)
+  with its own slot, ports and optional build dir; the coordinator integrates
+  them one by one, redoes a task that conflicts (twice, then `[B]`) and keeps
+  `zona:` tasks of the same zone apart. Limits: your machine's memory (Dédalo
+  warns and suggests how many) and the provider's quota, which all lanes
+  share. Plans without `depende` always run in a row.
 
 ### Costs and budget
 
