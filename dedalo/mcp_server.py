@@ -88,7 +88,7 @@ TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
 4. configurar_lanzamiento, then iniciar_loop (returns pid and baseline).
 5. esperar_evento: one long call per event instead of polling; then
    cola_log with few lines only if you need detail.
-6. añadir_tareas while it runs; pista_tarea before retrying a blocked task;
+6. agregar_tareas while it runs; pista_tarea before retrying a blocked task;
    tareas_en_curso for what is being done now. estado_loop also says if the
    run waits for quota (cuota) or stopped at the end of a phase (pausa_fase):
    do its manual checks, then continuar_fase. ensayo = dry run with cost.
@@ -1307,7 +1307,7 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                       ensure_ascii=False, indent=2)
 
 
-def añadir_tareas(nombre: str, tareas: str) -> str:
+def agregar_tareas(nombre: str, tareas: str) -> str:
     """Adds tasks (`- [ ] …` lines with their `criterio:`) to the end of plan.md.
 
     Safe while the loop runs: the tasks are queued and the engine appends them
@@ -1344,6 +1344,11 @@ def añadir_tareas(nombre: str, tareas: str) -> str:
                       ensure_ascii=False, indent=2)
 
 
+
+# Old Python name (tests, internal callers). MCP tool names must be ASCII
+# (SEP-986), so the tool is published as `agregar_tareas`.
+añadir_tareas = agregar_tareas
+
 def leer_lecciones(nombre: str) -> str:
     """Returns the content of the project's `lecciones.md`."""
     return _leer_fichero(nombre, "lecciones.md")
@@ -1366,7 +1371,7 @@ def manual() -> str:
 # ---------------------------------------------------------------------------
 
 def _registrar(server):
-    for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
+    for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, agregar_tareas,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                pista_tarea, deshacer_run, validar_plan, resumen_proyecto, grafo,
                tareas_en_curso, continuar_fase, ensayo, tareas_propuestas,

@@ -583,3 +583,14 @@ def test_respuestas_cortas_por_defecto(proyecto):
     assert len(json.loads(corto)) == 10 and len(corto) < 5000
     assert len(json.loads(m.leer_incidencias("p1", 30, completo=True))[0]["motivo"]) == 2000
     assert len(m.cola_log("p1").splitlines()) <= 30
+
+
+def test_nombres_de_herramientas_ascii():
+    """MCP tool names must match [A-Za-z0-9_.-] (SEP-986): clients may hide others."""
+    import re
+
+    async def _listar():
+        return [t.name for t in await m.servidor().list_tools()]
+    nombres = asyncio.run(_listar())
+    assert "agregar_tareas" in nombres
+    assert all(re.fullmatch(r"[A-Za-z0-9_.-]+", n) for n in nombres), nombres
