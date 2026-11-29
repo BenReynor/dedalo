@@ -83,7 +83,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [x] Lecciones útiles tras un fallo
   criterio: la lección automática tras un fallo del gate o del revisor incluye las líneas concretas del fallo (qué check, qué regla, archivo y mensaje; recortadas a un máximo) y una prevención concreta; si el agente arregla el fallo en el reintento, se le pide una lección de una línea escrita por él a partir del feedback, que sustituye a la genérica; no se repite una lección igual; tests con la salida de un check de reglas que falla (error 4) — **hecha en 821eaaf; queda la lección escrita por el agente como mejora opcional**
 
-- [ ] Codex: sin red detectado y cachés reutilizadas
+- [x] Codex: sin red detectado y cachés reutilizadas
+  nota (2026-11-29): hecha la detección «sin red» (bloquea sin gastar reintentos). Las cachés escribibles NO se hacen: ampliar el sandbox de Codex lo tiene vetado el usuario; queda para su decisión.
   criterio: los mensajes «could not resolve / failed to download / ENOTFOUND» del agente con la red desactivada se detectan y bloquean la tarea con ese motivo sin gastar reintentos; la tarea de Codex puede escribir en las cachés de cargo y npm (`sandbox_workspace_write.writable_roots`, comprobado contra el CLI instalado) o usa un `CARGO_HOME` persistente en `.dedalo/`, para no volver a descargar en cada iteración; tests con CLI simulado (10)
 
 - [ ] El gate del agente no lanza al juez
