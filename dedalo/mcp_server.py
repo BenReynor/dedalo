@@ -686,9 +686,20 @@ def leer_contexto(nombre: str) -> str:
     return _leer_fichero(nombre, "CONTEXTO.md")
 
 
-def leer_plan(nombre: str) -> str:
-    """Returns the content of the project's `plan.md`."""
-    return _leer_fichero(nombre, "plan.md")
+def leer_plan(nombre: str, con_claves: bool = False) -> str:
+    """Returns the content of the project's `plan.md`.
+
+    With `con_claves`, a JSON list of its tasks instead: line, state, text and
+    the per-task keys (agente, modelo, peso, revisor, modelo_revisor), plus
+    `errores` for invalid key values.
+    """
+    if not con_claves:
+        return _leer_fichero(nombre, "plan.md")
+    from .plan import Plan, validar_claves
+    p = Plan(rutas.proyecto_archivo(_ruta_de(nombre), "plan.md"))
+    texto = p.cargar()
+    return json.dumps({"tareas": p.tareas, "errores": validar_claves(texto)},
+                      ensure_ascii=False, indent=2)
 
 
 def _run_sin_integrar(ruta, padre):
@@ -834,7 +845,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            pausa_por_fase: bool | None = None,
                            revisor_estricto: bool | None = None,
                            capturas_cmd: str | None = None,
-                           respaldo: list[dict] | None = None) -> str:
+                           respaldo: list[dict] | None = None,
+                           pesos: dict | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -889,6 +901,15 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
             validos.append({"agente_cli": e["agente_cli"], "agente": str(e.get("agente") or "")})
         else:
             cambios["respaldo"] = validos
+    if pesos is not None:
+        if (not isinstance(pesos, dict) or any(
+                k not in ("ligero", "normal", "pesado") or not isinstance(v, dict)
+                or v.get("agente_cli") not in AGENTES_CLI[1:] for k, v in pesos.items())):
+            errores.append("pesos: {ligero|normal|pesado: {agente_cli, agente}}")
+        else:
+            cambios["pesos"] = {k: {"agente_cli": v["agente_cli"],
+                                    "agente": str(v.get("agente") or "")}
+                                for k, v in pesos.items()}
     if capturas_cmd is not None:
         if len(capturas_cmd) > 500 or "\n" in capturas_cmd:
             errores.append("capturas_cmd: una línea de comando (máx. 500 caracteres)")

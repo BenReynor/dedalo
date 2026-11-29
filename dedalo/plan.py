@@ -13,6 +13,45 @@ ESTADOS = {" ": "pendiente", "x": "hecha", "b": "bloqueada", "m": "manual"}
 
 _LINEA_TAREA = re.compile(r"^\s*-\s+\[(.)\]\s*(.*)$")
 
+# Per-task keys (indented under the task, like `criterio:`).
+CLAVES_TAREA = ("agente", "modelo", "peso", "revisor", "modelo_revisor")
+AGENTES = ("auto", "claude", "codex", "opencode")
+PESOS = ("ligero", "normal", "pesado")
+_CLAVE = re.compile(r"^[ \t]+(" + "|".join(CLAVES_TAREA) + r"):[ \t]*(.*?)\s*$")
+
+
+def claves_de(lineas, inicio):
+    """{clave: valor} of the indented key lines under the task at `inicio`
+    (0-based index of its `- [ ]` line) until the next task or unindented line."""
+    claves = {}
+    for linea in lineas[inicio + 1:]:
+        if not linea.strip():
+            continue
+        if not re.match(r"[ \t]", linea) or _LINEA_TAREA.match(linea):
+            break
+        m = _CLAVE.match(linea)
+        if m:
+            claves[m.group(1)] = m.group(2)
+    return claves
+
+
+def validar_claves(texto):
+    """Errors «línea N: …» for unknown per-task values (agent, weight)."""
+    errores = []
+    lineas = texto.splitlines()
+    for i, linea in enumerate(lineas, start=1):
+        m = _CLAVE.match(linea)
+        if not m:
+            continue
+        clave, valor = m.group(1), m.group(2)
+        if clave in ("agente", "revisor") and valor not in AGENTES:
+            errores.append(f"línea {i}: {clave}: «{valor}» no es uno de {', '.join(AGENTES)}")
+        elif clave == "peso" and valor not in PESOS:
+            errores.append(f"línea {i}: peso: «{valor}» no es uno de {', '.join(PESOS)}")
+        elif clave in ("modelo", "modelo_revisor") and (not valor or any(c.isspace() for c in valor)):
+            errores.append(f"línea {i}: {clave}: modelo vacío o con espacios")
+    return errores
+
 
 class Plan:
     def __init__(self, ruta):
@@ -39,16 +78,21 @@ class Plan:
     def tareas(self):
         """List of dicts {linea, estado, texto}, in file order."""
         out = []
-        for i, linea in enumerate(self.texto.splitlines(), start=1):
+        lineas = self.texto.splitlines()
+        for i, linea in enumerate(lineas, start=1):
             m = _LINEA_TAREA.match(linea)
             if not m:
                 continue
             estado = m.group(1).lower()
-            out.append({
+            tarea = {
                 "linea": i,
                 "estado": ESTADOS.get(estado, "pendiente"),
                 "texto": m.group(2).strip(),
-            })
+            }
+            claves = claves_de(lineas, i - 1)
+            if claves:
+                tarea["claves"] = claves
+            out.append(tarea)
         return out
 
     def conteo(self):
