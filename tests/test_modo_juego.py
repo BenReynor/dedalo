@@ -178,3 +178,16 @@ def test_modo_juego_reordena_el_menu_y_los_atajos_siguen(ventana, app):
     ventana.pan_ajustes.chk_juego.setChecked(False)
     app.processEvents()
     assert [ventana.sidebar.item(i).text() for i in range(ventana.sidebar.count())] == normal
+
+
+def test_modo_experto_muestra_las_opciones_avanzadas(ventana, app):
+    pe = ventana.pan_ejec
+    ventana.pan_ajustes.chk_experto.setChecked(False)
+    assert pe.chk_aislar.isHidden() and pe.spin_agentes.isHidden() and not pe.lbl_experto.isHidden()
+    assert not pe.chk_revision_manual.isHidden()  # the basics stay
+    ventana.pan_ajustes.chk_experto.setChecked(True)
+    assert not pe.chk_aislar.isHidden() and not pe.chk_modo_pr.isHidden()
+    ventana.pan_ajustes.chk_experto.setChecked(False)
+    # A project that already uses an advanced option keeps it visible.
+    pe.aplicar_config({"aislar": True})
+    assert not pe.chk_aislar.isHidden()

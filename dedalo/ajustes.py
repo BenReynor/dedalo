@@ -25,8 +25,9 @@ class PanelAjustes(QWidget):
     tema_cambiado = Signal(str)
     idioma_cambiado = Signal(str)
     modo_juego_cambiado = Signal(bool)
+    experto_cambiado = Signal(bool)
 
-    def __init__(self, tema="", modo_juego=False, parent=None):
+    def __init__(self, tema="", modo_juego=False, parent=None, experto=False):
         super().__init__(parent)
         raiz = QVBoxLayout(self)
         titulo = QLabel(t("⚙ Settings"))
@@ -58,6 +59,15 @@ class PanelAjustes(QWidget):
             lambda _i: self.idioma_cambiado.emit(self.cmb_idioma.currentData()))
         form.addRow(t("Language:"), self.cmb_idioma)
         raiz.addWidget(apariencia)
+
+        avanzado = QGroupBox(t("Expert mode"))
+        caja_av = QVBoxLayout(avanzado)
+        self.chk_experto = QCheckBox(t("Show every option (parallel agents, isolation, group work, "
+                                       "PR mode, cost per task)"))
+        self.chk_experto.setChecked(bool(experto))
+        self.chk_experto.toggled.connect(self.experto_cambiado)
+        caja_av.addWidget(self.chk_experto)
+        raiz.addWidget(avanzado)
 
         juego = QGroupBox(t("Game mode"))
         caja = QVBoxLayout(juego)
