@@ -376,3 +376,22 @@ def test_revisor_estricto_y_registro_de_revisiones(tmp_path, codex):
         r = resumen_revisor(str(tmp_path))
     assert r == {'revisiones': 2, 'rechazos': 1, 'con_notas': 1, 'juez_rechazos': 0,
                  'tasa_hallazgos': 1.0}
+
+
+def test_codex_tarea_escribe_en_las_caches_de_paquetes(tmp_path, codex, monkeypatch):
+    from dedalo import codex_cli
+    home = tmp_path / "home"
+    for r in (".cargo/registry", ".cache/uv", ".cargo/bin"):
+        (home / r).mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    cfg = config(tmp_path, codex)
+    flags = flags_codex(str(codex), cfg.environ, str(tmp_path))
+    raices = next(f for f in flags if f.startswith("sandbox_workspace_write.writable_roots="))
+    assert str(home / ".cargo/registry") in raices and str(home / ".cache/uv") in raices
+    assert ".cargo/bin" not in raices  # never a dir of executables
+    # Read-only roles and the opt-out get none.
+    assert not any("writable_roots" in f for f in flags_codex(str(codex), cfg.environ,
+                                                               str(tmp_path), rol="revisor"))
+    env = {**cfg.environ, "CODEX_CACHES": "0"}
+    assert not any("writable_roots" in f for f in flags_codex(str(codex), env, str(tmp_path)))
+    assert codex_cli.caches_escribibles(str(tmp_path / "vacio")) == []

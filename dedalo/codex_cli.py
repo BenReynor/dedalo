@@ -1,6 +1,7 @@
 """Codex CLI integration shared by the native engine and gate preparation."""
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -76,6 +77,19 @@ def modelo_codex(seleccion):
     return ""
 
 
+# Package caches the task agent may write (downloads only, never bin dirs:
+# an executable planted in ~/.cargo/bin would run outside the sandbox later).
+CACHES_PAQUETES = (".cargo/registry", ".cargo/git", ".cache/uv", ".cache/pip", ".npm",
+                   ".cache/go-build", "go/pkg/mod", ".gradle/caches", ".m2/repository",
+                   ".cache/pnpm", ".local/share/pnpm/store", ".bun/install/cache")
+
+
+def caches_escribibles(home=None, existe=os.path.isdir):
+    """Existing package cache dirs Codex's workspace-write sandbox may write."""
+    home = home or os.path.expanduser("~")
+    return [os.path.join(home, r) for r in CACHES_PAQUETES if existe(os.path.join(home, r))]
+
+
 def flags_codex(binario, env, proyecto, rol="tarea", modelo="", extra=""):
     """Set role permissions and disable nested MCPs without altering user config.
 
@@ -111,6 +125,11 @@ def flags_codex(binario, env, proyecto, rol="tarea", modelo="", extra=""):
     # add crates/npm packages and coded blind. CODEX_RED_TAREA=0 restores it.
     if rol == "tarea" and str((env or {}).get("CODEX_RED_TAREA", "1")) != "0":
         flags += ["-c", "sandbox_workspace_write.network_access=true"]
+    if rol == "tarea" and str((env or {}).get("CODEX_CACHES", "1")) != "0":
+        raices = caches_escribibles()
+        if raices:
+            lista = ", ".join(json.dumps(r) for r in raices)
+            flags += ["-c", f"sandbox_workspace_write.writable_roots=[{lista}]"]
     nivel = razonamiento(env, rol)
     if nivel:
         flags += ["-c", f'model_reasoning_effort="{nivel}"']
