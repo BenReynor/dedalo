@@ -87,7 +87,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota (2026-11-29): hecha la detección «sin red» (bloquea sin gastar reintentos). Las cachés escribibles NO se hacen: ampliar el sandbox de Codex lo tiene vetado el usuario; queda para su decisión.
   criterio: los mensajes «could not resolve / failed to download / ENOTFOUND» del agente con la red desactivada se detectan y bloquean la tarea con ese motivo sin gastar reintentos; la tarea de Codex puede escribir en las cachés de cargo y npm (`sandbox_workspace_write.writable_roots`, comprobado contra el CLI instalado) o usa un `CARGO_HOME` persistente en `.dedalo/`, para no volver a descargar en cada iteración; tests con CLI simulado (10)
 
-- [ ] El gate del agente no lanza al juez
+- [x] El gate del agente no lanza al juez
   criterio: `.dedalo/estado/gate` (el que corre el agente) omite `98_criterio` con un aviso claro («el juez se ejecuta después, fuera del sandbox»); el gate real del loop no cambia; tests del lanzador (9)
 
 - [ ] El gate corre sobre lo que se commitea

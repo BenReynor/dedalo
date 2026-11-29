@@ -197,8 +197,15 @@ def correr(proyecto, bash=None, solo=""):
     entorno = None
     fallos = []
     pasados = []
+    del_agente = os.environ.get("DEDALO_GATE_AGENTE") == "1"
     for clave in sorted(grupos):
         grupo = grupos[clave]
+        if del_agente and clave[1] == "98_criterio":
+            # The agent's gate runs inside its sandbox: a judge there cannot
+            # start or cannot read, and its "no verdict" misled the agent.
+            print("[GATE] ⚠ 98_criterio omitido: el juez se ejecuta después, "
+                  "fuera del sandbox")
+            continue
         # The judge (98_criterio) is read-only: tell it what already ran so it
         # does not reject a criterio over "tsc/cargo test pass" it cannot run.
         os.environ["GATE_CHECKS_OK"] = ", ".join(pasados)

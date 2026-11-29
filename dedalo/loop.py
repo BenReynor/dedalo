@@ -439,6 +439,7 @@ def _lanzador_gate(cfg):
                     "check with --solo <number|name>.\n"
                     f"cd {_citar(cfg.proyecto)} || exit 2\n"
                     f"PYTHONPATH={_citar(raiz)} PYTHONDONTWRITEBYTECODE=1 "
+                    "DEDALO_GATE_AGENTE=1 "
                     f"exec {argv} \"$@\"\n")
         os.chmod(ruta, 0o755)
     except OSError:
