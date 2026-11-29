@@ -176,6 +176,7 @@ _ES: dict[str, str] = {
     "Loop stopped": "Loop parado",
     "Max budget (USD, 0 = no limit):": "Presupuesto máx. (USD, 0 = sin límite):",
     "Max iterations:": "Máx. iteraciones:",
+    "🆕 Dédalo {version} is available: {url}": "🆕 Dédalo {version} ya está disponible: {url}",
     "📄 Open the last iteration's detail": "📄 Abrir el detalle de la última iteración",
     "No iteration detail yet": "Todavía no hay detalle de ninguna iteración",
     "Max iterations (0 = automatic):": "Máx. iteraciones (0 = automático):",

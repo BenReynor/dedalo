@@ -149,6 +149,11 @@ def cargar():
     return _leer_archivo().get("proyectos", {})
 
 
+def cargar_ajuste(clave, defecto=None):
+    """Global setting at the top level of proyectos.json (e.g. avisar_versiones)."""
+    return _leer_archivo().get(clave, defecto)
+
+
 def leer_tema():
     return _leer_archivo().get("tema", cfg.TEMA_DEFECTO)
 

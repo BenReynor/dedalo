@@ -64,6 +64,7 @@ from .proceso import Proceso, Trabajo
 from .proyectos import (
     RegistroCorrupto,
     cargar,
+    cargar_ajuste,
     descartar_registro_corrupto,
     guardar,
     guardar_config_proyecto,
@@ -176,6 +177,7 @@ class Ventana(QMainWindow):
         self._sondear_sesiones_en_fondo()
         self._comprobar_net()
         self.timer_net.start(cfg.TIMER_NET_MS)
+        self._buscar_version_en_fondo()
 
         # Timer to detect pending review (when revision_manual is enabled)
         self.timer_revision = QTimer(self)
@@ -1216,6 +1218,27 @@ class Ventana(QMainWindow):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
         QDesktopServices.openUrl(QUrl.fromLocalFile(max(ficheros, key=os.path.getmtime)))
+
+    def _buscar_version_en_fondo(self):
+        """At most once a day: is there a newer Dédalo? (opt-out, anonymous)."""
+        import threading
+
+        from . import versiones
+        activo = (os.environ.get("DEDALO_SIN_AVISO_VERSION") != "1"
+                  and cargar_ajuste("avisar_versiones", True))
+        self._aviso_version = None
+
+        def _buscar():
+            self._aviso_version = versiones.comprobar(activo=activo)
+        threading.Thread(target=_buscar, daemon=True).start()
+        QTimer.singleShot(8000, self._mostrar_aviso_version)
+
+    def _mostrar_aviso_version(self):
+        aviso = getattr(self, "_aviso_version", None)
+        if aviso:
+            self.statusBar().showMessage(
+                t("🆕 Dédalo {version} is available: {url}", version=aviso["version"],
+                  url=aviso["url"] or "git pull"), 0)
 
     def _procesar_eventos_log(self, texto):
         """Triggers webhooks/notifications from a NEW fragment of the log."""
