@@ -186,6 +186,15 @@ configurado). `98_criterio` es el juez.
   CI ni los scripts de Dédalo; el contenido del repo se trata como datos, no
   como órdenes (ver [SEGURIDAD.md](SEGURIDAD.md)).
 
+### Cuando cambia un CLI de agente
+
+`estado_agentes` (e `instalar_proyecto`) muestran la versión de cada CLI. Si una
+versión nueva deja de entenderse (no se detecta la cuota, «sin veredicto», sin
+tokens), compara su mensaje nuevo con los grabados en
+`tests/fixtures/agentes/`: añade la salida nueva ahí, ajusta el patrón en
+`dedalo/loop_agentes.py` (cuota, sesión) o `dedalo/codex_cli.py` (eventos de
+Codex) y corre `pytest tests/test_contrato_agentes.py`.
+
 ## 8. MCP: manejar Dédalo desde otro agente
 
 Dédalo también es un servidor MCP (instala el extra `mcp`: `pip install -e

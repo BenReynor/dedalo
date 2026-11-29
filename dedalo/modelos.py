@@ -342,12 +342,37 @@ def sesion_agente(nombre):
     return _sesiones[nombre]
 
 
+_versiones = {}
+
+
+def version_agente(agente, correr=None):
+    """`<cli> --version` of an installed agent (cached), or "" if unknown.
+
+    Shown next to each agent so a changed CLI is the first suspect when its
+    output stops being understood.
+    """
+    binario = ruta_binario(agente)
+    if not binario:
+        return ""
+    if binario in _versiones:
+        return _versiones[binario]
+    correr = correr or subprocess.run
+    try:
+        p = correr([binario, "--version"], capture_output=True, text=True, timeout=10)
+        version = (p.stdout or p.stderr or "").strip().splitlines()[0][:80] if p.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired, IndexError):
+        version = ""
+    _versiones[binario] = version
+    return version
+
+
 def estado_agentes(preferidos=None):
-    """Record for each agent: installed, path and session state."""
+    """Record for each agent: installed, path, version and session state."""
     return [{
         "nombre": a,
         "ruta": ruta_binario(a),
         "instalado": bool(ruta_binario(a)),
+        "version": version_agente(a),
         "sesion": sesion_agente(a),
     } for a in (preferidos or cfg.AGENTES_PREFERIDOS)
         if a in cfg.AGENTES_CONOCIDOS]
@@ -360,6 +385,7 @@ def invalidar_cache():
     _proveedores = None
     _modelos_por_proveedor.clear()
     _sesiones.clear()
+    _versiones.clear()
 
 
 def sugerido(modelos):

@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"t1"}
+{"type":"item.completed","item":{"type":"command_execution","command":"ls","aggregated_output":"VERDICT: FAIL"}}
+{"type":"item.completed","item":{"type":"agent_message","text":"Hecho.\nVERDICT: PASS"}}
+{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":300,"output_tokens":80}}

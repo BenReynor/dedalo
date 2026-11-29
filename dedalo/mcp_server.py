@@ -510,7 +510,9 @@ def instalar_proyecto(ruta: str, nombre: str = "", plantilla: str = "",
                        "plantillas": activas,
                        "creados": creados, "git": git,
                        "avisos_plan": plantillas.validar_orden(
-                           ruta, activas, rutas.proyecto_archivo(ruta, "plan.md"))},
+                           ruta, activas, rutas.proyecto_archivo(ruta, "plan.md")),
+                       "agentes": [{"nombre": a["nombre"], "version": a["version"]}
+                                   for a in modelos.estado_agentes() if a["instalado"]]},
                       ensure_ascii=False, indent=2)
 
 

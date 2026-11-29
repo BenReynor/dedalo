@@ -180,6 +180,15 @@ csharp, cpp, dart, php, ruby, swift, shell, generic and the optional **e2e**
   scripts; repo content is treated as data, not orders (see
   [SEGURIDAD.md](SEGURIDAD.md)).
 
+### When an agent CLI changes
+
+`estado_agentes` (and `instalar_proyecto`) show the version of each CLI. If a
+new version stops being understood (quota not detected, «no verdict», no
+tokens), compare its new message with the recorded ones in
+`tests/fixtures/agentes/`: add the new output there, adjust the pattern in
+`dedalo/loop_agentes.py` (quota, session) or `dedalo/codex_cli.py` (Codex
+events) and run `pytest tests/test_contrato_agentes.py`.
+
 ## 8. MCP: driving Dédalo from another agent
 
 Dédalo is also an MCP server (install the `mcp` extra: `pip install -e
