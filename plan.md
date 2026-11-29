@@ -306,8 +306,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: los carriles son hilos del coordinador (un solo proceso escribe plan, lecciones, mapeo, logs y métricas); los agentes CLI no escriben nada de eso. Detener mata el motor y el trabajo queda en las ramas de tarea.
   criterio: hasta `max_agentes` tareas listas a la vez (por defecto 1 = en fila, ajustable en GUI y MCP); antes de lanzar, Dédalo mira la memoria libre y avisa si no alcanza para los agentes elegidos, con una sugerencia de cuántos usar, sin impedir que el usuario siga; el modo paralelo se marca como experimental en el README hasta que tenga uso real; presupuesto y cuota globales del run, no por tarea; solo el coordinador escribe plan.md, lecciones.md, mapeo.txt, progreso.log y metrics.jsonl (los agentes reciben lo que necesitan en el prompt y devuelven su informe); Detener para todas las tareas en curso dejando su trabajo en sus ramas; tests: dos tareas independientes avanzan a la vez y una dependiente espera a ambas, y el aviso de memoria con valores simulados
 
-- [ ] Informe de cambios de cada tarea
-  nota: HECHO a medias: el informe se genera del diff (archivos, +/-, explicación y fuera de zona), va a `registro_cambios.jsonl` y al MCP `registro_cambios`. FALTA: pedirle al agente que explique los archivos fuera de zona.
+- [x] Informe de cambios de cada tarea
+  nota: el informe se genera del diff (archivos, +/-, explicación y fuera de zona) y va a `registro_cambios.jsonl` y al MCP `registro_cambios`; si hay archivos fuera de la `zona:`, se le pide al agente una línea por archivo explicando por qué y se guarda en el informe.
   criterio: al terminar, cada tarea produce un informe (archivos tocados con el diff resumido, qué hizo y por qué, y si tocó algo fuera de su `zona:` opcional) que el coordinador guarda en un registro de cambios del run; si el agente no lo da, se genera del diff y se le pide la explicación de los archivos fuera de zona; tests del informe generado y de la detección fuera de zona
 
 - [x] Revisor que vigila a las demás tareas

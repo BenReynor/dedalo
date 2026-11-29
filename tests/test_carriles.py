@@ -249,3 +249,22 @@ def test_el_modo_paralelo_no_deja_variables_de_entorno(tmp_path, monkeypatch):
     assert vistos["DEDALO_CARPETA_USUARIO"] == str(tmp_path) and vistos["DEDALO_CARRILES"]
     assert os.environ["DEDALO_CARPETA_USUARIO"] == "/previa"
     assert "DEDALO_CARRILES" not in os.environ
+
+
+def test_se_pide_explicacion_de_los_archivos_fuera_de_zona(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from dedalo import loop
+    pedidos = []
+
+    def agente(cfg, agente, salida, modelo, prompt, tarea, iteracion, **k):
+        pedidos.append(prompt)
+        with open(salida, "w", encoding="utf-8") as f:
+            f.write("README.md: hacía falta documentar el endpoint\n")
+        return 0, None
+    monkeypatch.setattr(loop, "run_agente", agente)
+    lane = SimpleNamespace(tmp=lambda s="": str(tmp_path / f"o-{s}"), agente_tarea="codex",
+                           modelo_tarea="")
+    texto = loop._explicar_fuera_de_zona(lane, "Login", "src/api", ["README.md"], 3)
+    assert texto == "README.md: hacía falta documentar el endpoint"
+    assert "README.md" in pedidos[0] and "No cambies nada" in pedidos[0]

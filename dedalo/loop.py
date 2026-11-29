@@ -1600,6 +1600,29 @@ def _bloquear_carril(cfg, lane, d, tarea, motivo_txt):
                       "Reformular la tarea, dividirla o revisar el criterio.")
 
 
+def _explicar_fuera_de_zona(lane, tarea, zona, archivos, iteracion):
+    """Asks the task's agent, once and briefly, why it touched files outside
+    its zone; the answer goes into the change log ("" if it gives none)."""
+    salida = lane.tmp("fuera_zona")
+    prompt = (f"Has terminado la tarea «{tarea}», cuya zona es «{zona}». Tocaste estos "
+              "archivos fuera de esa zona:\n" + "\n".join(f"- {a}" for a in archivos[:20])
+              + "\nNo cambies nada. Responde solo con una línea por archivo: "
+                "«ruta: por qué hacía falta».")
+    try:
+        run_agente(lane, lane.agente_tarea, salida, lane.modelo_tarea, prompt, tarea,
+                   iteracion, rol="revisor")
+        texto = _leer(salida).strip()
+    except OSError:
+        texto = ""
+    finally:
+        for f in (salida, salida + ".err"):
+            try:
+                os.unlink(f)
+            except OSError:
+                pass
+    return texto[-1500:]
+
+
 def _integrar_carril(cfg, d, tarea, estado):
     """Coordinator side of a finished lane: commit in its copy, integrate in
     the run branch (queue), mark plan.md, lessons, map and change report.
@@ -1659,6 +1682,8 @@ def _integrar_carril(cfg, d, tarea, estado):
     if informe["fuera_de_zona"]:
         logx(cfg.log, f"FUERA DE ZONA «{zona}» en «{tarea}»: "
                       + ", ".join(informe["fuera_de_zona"][:8]))
+        informe["explicacion_fuera_de_zona"] = _explicar_fuera_de_zona(
+            lane, tarea, zona, informe["fuera_de_zona"], d["iteracion"])
     _registrar_cambios(cfg, informe)
     try:  # incremental: only the files this task touched are read again
         mapeo.actualizar(cfg.proyecto, estado["cache_mapa"],
