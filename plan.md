@@ -174,7 +174,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Lista de tareas en Ejecutar y registros etiquetados
   criterio: Ejecutar muestra una **lista de tareas** (filtros por fase y estado) con columnas estado, tarea, agente/modelo (desplegable: «Auto (peso)» o uno concreto), peso y un menú ⋯ con «Revisor especial…» (el revisor por defecto no se muestra); se pueden seleccionar varias filas y asignarles el mismo agente/peso; cada cambio se escribe en plan.md bajo esa tarea (`agente:`, `modelo:`, `peso:`, `revisor:`), que sigue siendo la única fuente de verdad (editar plan.md a mano refresca la lista); durante un run solo se editan las tareas que no han empezado; las opciones de lanzamiento marcan agente/modelo de tarea y revisor como «por defecto» y añaden pesos, cadena de respaldo, revisor de otra empresa, iteraciones «auto» y esperar cuota; progreso.log, incidencias.jsonl y metrics.jsonl llevan en cada entrada la tarea y el agente/modelo (`[id · agente/modelo]`), lecciones.md anota en cada lección dónde se aprendió, CONTEXTO.md sigue siendo uno solo y Logs tiene filtro por tarea; tests del etiquetado, del filtro, de que editar la lista escribe las claves correctas en plan.md y de que una tarea en curso no se puede editar, y smoke de Ejecutar (QT offscreen)
 
-- [ ] Avisar de versiones nuevas
+- [x] Avisar de versiones nuevas
+  nota: se desactiva con `"avisar_versiones": false` en proyectos.json o DEDALO_SIN_AVISO_VERSION=1; la casilla en Ajustes va con la FASE 3B.
   criterio: al abrir la app, y como mucho una vez al día, Dédalo consulta la última versión publicada y avisa si hay una nueva, con sus notas y el enlace o comando para actualizar; se puede desactivar y un fallo de red no molesta; no se envía ningún dato del usuario ni de sus proyectos; tests con respuestas falsas (más nueva, igual, error)
 
 - [x] Deshacer una ejecución
