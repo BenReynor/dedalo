@@ -962,6 +962,8 @@ def _parar_limpio(cfg, motivo):
         if stash and getattr(cfg, "verificar_al_reanudar", False):
             _anotar_verificacion(cfg, stash)
         if stash:
+            ULTIMO_PARCIAL.update(stash=stash.split(":", 1)[0], tarea=cfg.tarea_actual,
+                                  agente=cfg.agente_tarea)
             logx(cfg.log, f"Trabajo a medias de '{cfg.tarea_actual}' guardado en "
                           f"{stash.split(':', 1)[0]} ({etiqueta}); recupéralo con "
                           "`git stash list` / `git stash apply`")
@@ -1551,6 +1553,9 @@ def _run(cfg):
         # It used to be reset at the top of every attempt, so none of it ever
         # reached the agent.
         pre = ""
+        nota = cfg.environ.get("DEDALO_RESPALDO_NOTA", "")
+        if nota and iteracion == 1:
+            pre = nota + " "
         fallos_gate = []  # "[GATE] ✗" lines of failed attempts, for lecciones.md
         detalle_gate = ""  # error lines of the last failed gate (for the lesson)
         checks_gate = []
@@ -2501,6 +2506,32 @@ def segundos_hasta_reseteo(texto, ahora=None):
     return (objetivo - actual).total_seconds()
 
 
+ULTIMO_PARCIAL = {"stash": "", "tarea": "", "agente": ""}
+
+
+def cadena_respaldo(environ):
+    """Ordered fallback chain [(agente_cli, modelo), …] from CADENA_RESPALDO."""
+    try:
+        datos = json.loads(environ.get("CADENA_RESPALDO", "") or "[]")
+    except ValueError:
+        return []
+    cadena = []
+    for e in datos if isinstance(datos, list) else []:
+        if isinstance(e, dict) and e.get("agente_cli") in ("claude", "codex", "opencode"):
+            cadena.append((e["agente_cli"], str(e.get("agente") or "")))
+    return cadena
+
+
+def _usar_agente(agente, modelo, nota=""):
+    """Next Config reads os.environ: switch the task agent there."""
+    os.environ["AGENTE_TAREA"] = agente
+    os.environ["MODELO_TAREA"] = modelo
+    if nota:
+        os.environ["DEDALO_RESPALDO_NOTA"] = nota
+    else:
+        os.environ.pop("DEDALO_RESPALDO_NOTA", None)
+
+
 def _correr_reanudando(cfg, nueva_cfg):
     """run(), and with `reanudar_tras_cuota` sleeps through quota stops.
 
@@ -2510,12 +2541,40 @@ def _correr_reanudando(cfg, nueva_cfg):
     """
     intento = 0
     seguidas = 0  # quota stops right after waking, in a row
+    principal = (getattr(cfg, "agente_tarea", ""), getattr(cfg, "modelo_tarea", ""))
+    cadena = [principal] + [e for e in cadena_respaldo(getattr(cfg, "environ", {}))
+                            if e != principal]
+    eslabon = 0
     while True:
         loop_agentes.ULTIMA_CUOTA["texto"] = ""
+        ULTIMO_PARCIAL.update(stash="", tarea="", agente="")
         t0 = time.monotonic()
         rc = run(cfg)
+        if rc == 5 and eslabon + 1 < len(cadena) and not hora_limite(cfg.hasta):
+            # Fallback chain: on a quota stop go on with the next agent at once
+            # instead of waiting for the provider (ARGUS 2026-11-28: Codex ran
+            # out and the loop sat idle until someone switched it to Claude).
+            eslabon += 1
+            agente, modelo = cadena[eslabon]
+            previo = cfg.agente_tarea
+            nota = ""
+            if ULTIMO_PARCIAL["stash"]:
+                nota = (f"El agente anterior ({previo}) se quedó sin cuota a mitad de "
+                        f"esta tarea; su trabajo parcial está en {ULTIMO_PARCIAL['stash']} "
+                        f"(«git stash show -p {ULTIMO_PARCIAL['stash']}» para verlo, "
+                        f"«git stash apply {ULTIMO_PARCIAL['stash']}» si te sirve).")
+            logx(cfg.log, f"RESPALDO: {previo} sin cuota; sigue con {agente}"
+                          + (f" ({modelo})" if modelo else ""))
+            _notificar(cfg, "tokens", reanuda=f"\nSigue con {agente} (cadena de respaldo).")
+            _usar_agente(agente, modelo, nota)
+            cfg = nueva_cfg()
+            continue
         if rc != 5 or not cfg.reanudar_tras_cuota or hora_limite(cfg.hasta):
             return rc
+        if eslabon:
+            # Whole chain out of quota: wait, then start again from the main agent.
+            eslabon = 0
+            _usar_agente(*principal)
         # A run that hits the quota again within seconds of waking did no work:
         # on ARGUS (2026-11-28) Codex kept saying "try again in a few minutes"
         # and the loop woke up 27 times. Those waits grow; a run that worked

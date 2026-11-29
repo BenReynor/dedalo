@@ -143,7 +143,8 @@ Fuente: uso real y `ERROR_DEDALO_BASELINE.txt`. Lo marcado `[x]` ya está en `ma
 - [ ] Revisor de otra empresa
   criterio: opción «revisión cruzada»: el revisor se elige automáticamente de un proveedor distinto al del agente que hizo la tarea, si hay otro instalado (p. ej. código de claude revisado por codex y al revés); si no hay, se usa el revisor configurado y se anota; tests de elección del revisor
 
-- [ ] Cadena de respaldo por cuota
+- [x] Cadena de respaldo por cuota
+  nota: rama `mejora/cadena-respaldo`, a nivel de proyecto (`respaldo` en el lanzamiento/MCP); el agente siguiente recibe el stash parcial del anterior. La clave por tarea `respaldo:` llega con «Claves por tarea». Solo cubre al agente de tarea, no al revisor.
   criterio: el proyecto (y opcionalmente la tarea con `respaldo:`) define una cadena ordenada de agente/modelo; si el agente de una tarea falla por cuota, límite de tokens o de velocidad (los patrones de error ya detectados, por agente), la tarea continúa con el siguiente de la cadena **en la misma rama/copia**, con un prompt que le dice qué hizo el anterior (diff y resumen); cada cambio de agente queda en progreso.log y metrics.jsonl (qué agente/modelo hizo cada parte y su coste); si se agota la cadena, se aplica la espera de cuota (FASE 1); tests con agentes falsos
 
 - [ ] Escalado automático de modelo y pista humana
