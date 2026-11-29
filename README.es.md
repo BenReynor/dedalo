@@ -11,8 +11,11 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 [![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20experimental-informational)](#-compatibilidad)
 
-**Un panel de escritorio que convierte una lista de tareas en Markdown en commits
-terminados, probados y revisados, hechos por agentes de IA mientras tú miras.**
+**Para quien programa solo o en grupos pequeños con agentes de IA.** Dédalo es
+un panel de escritorio que convierte una lista de tareas en Markdown en commits
+terminados, probados y revisados, hechos por agentes de IA mientras tú miras.
+
+![Un plan convirtiéndose en commits](docs/capturas/plan_a_commits.gif)
 
 Escribes `plan.md` (una tarea por línea, cada una con la condición que demuestra
 que está hecha). Dédalo le pasa las tareas una a una a un agente de IA por línea
@@ -1083,6 +1086,9 @@ Las contribuciones son bienvenidas: abre un [issue](https://github.com/BenReynor
 para fallos o ideas, o envía un pull request. Antes, pasa los tests y el lint de
 [Desarrollo](#-desarrollo) (el CI los ejecuta en Linux y Windows). Los informes
 desde un PC con Windows real son especialmente útiles.
+
+Lee la [guía para colaboradores](CONTRIBUTING.es.md); hay plantillas para
+reportar fallos y proponer mejoras.
 
 ## 📝 Licencia
 
