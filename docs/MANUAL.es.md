@@ -1,0 +1,234 @@
+# Manual de Dédalo
+
+Dédalo pone a trabajar agentes de programación con IA (Claude Code, Codex,
+opencode) en tu proyecto sin que estés delante, una tarea cada vez, y solo
+guarda lo que pasa tus comprobaciones. Este manual es para usarlo a mano, sin
+leer su código.
+
+## Índice
+
+1. [Qué es Dédalo: conceptos](#1-qué-es-dédalo-conceptos)
+2. [Instalación y requisitos](#2-instalación-y-requisitos)
+3. [La interfaz, panel por panel](#3-la-interfaz-panel-por-panel)
+4. [Cómo escribir un buen plan.md](#4-cómo-escribir-un-buen-planmd)
+5. [Gates y plantillas](#5-gates-y-plantillas)
+6. [Lanzar, seguir, detener y retomar](#6-lanzar-seguir-detener-y-retomar)
+7. [Agentes y modelos](#7-agentes-y-modelos)
+8. [MCP: manejar Dédalo desde otro agente](#8-mcp-manejar-dédalo-desde-otro-agente)
+9. [Notificaciones](#9-notificaciones)
+10. [Problemas frecuentes](#10-problemas-frecuentes)
+11. [Glosario](#11-glosario)
+
+## 1. Qué es Dédalo: conceptos
+
+Dédalo toma la siguiente tarea de tu `plan.md`, se la da a un agente,
+comprueba el resultado con tu **gate**, pide a un segundo modelo que **revise**
+el diff y solo hace commit si todo pasa. Después sigue con la siguiente.
+
+- **Proyecto**: un repositorio git registrado en Dédalo.
+- **Plan** (`plan.md`): la lista de tareas, agrupadas en fases.
+- **Tarea**: una línea `- [ ] Título` con sus claves debajo. `[x]` hecha,
+  `[B]` bloqueada, `[M]` solo la puede hacer una persona.
+- **Criterio** (`criterio:`): lo que tiene que ser cierto cuando esté hecha.
+- **Gate**: las comprobaciones que debe pasar cada cambio (tests, lint,
+  compilación…), en `gate_checks/`.
+- **Juez**: un modelo que comprueba que se cumple el criterio (`98_criterio`).
+- **Revisor**: un modelo que lee el diff entero y responde PASS o FAIL.
+- **Iteración**: una tarea trabajada (hasta dos intentos).
+- **Run**: un lanzamiento del loop, desde que empieza hasta que se detiene.
+- **Rama de tarea**: cada tarea trabaja en `dedalo/tareas/<run>/t<n>`; el run
+  las reúne en `dedalo/<run>` y puede integrarlas en tu rama.
+- **Lecciones** (`lecciones.md`): lo que salió mal antes, que recibe el agente.
+- **Mapeo** (`mapeo.txt`): módulos, tests, rutas y comandos del proyecto.
+- **Incidencias** (`incidencias.jsonl`): una línea por fallo, con su causa.
+- **Métricas** (`metrics.jsonl`): coste, tokens y tiempo de cada llamada.
+- **Contexto** (`CONTEXTO.md`): de qué trata el proyecto, escrito por ti.
+
+## 2. Instalación y requisitos
+
+- Python 3.10+ y git. Linux es la plataforma de referencia; macOS funciona;
+  Windows es experimental (Git Bash solo hace falta para un `mapear.sh`
+  propio).
+- Al menos un agente CLI con sesión iniciada:
+  - **Claude Code**: instálalo e inicia sesión con `claude` → `/login`.
+  - **Codex**: `codex login`; en Linux su sandbox necesita bubblewrap.
+  - **opencode**: `opencode auth login`.
+- Instala Dédalo con `./install.sh`, o a mano desde su carpeta:
+  `uv venv && uv pip install -e ".[mcp]"`, y ejecuta `python -m dedalo`. Hay
+  versiones empaquetadas en la página de Releases.
+
+## 3. La interfaz, panel por panel
+
+![Vista del plan](capturas/es/plan.png)
+
+La barra lateral izquierda lista tus proyectos (➕ añade uno) y las secciones
+(`Ctrl+1` … `Ctrl+9`). **F1** abre este manual.
+
+- **Plan**: tablero y editor de `plan.md`. Guardar escribe el archivo.
+- **Lecciones**: editor de `lecciones.md`; «+ Nueva lección» añade una plantilla.
+- **Incidencias**: tabla de fallos y bloqueos con su causa real.
+- **Ejecutar**: opciones de lanzamiento y la cabina (abajo).
+- **Logs**: `progreso.log` y la salida del gate en directo. «📄 Abrir el
+  detalle de la última iteración» abre el texto completo del agente.
+- **Mapa**: `mapeo.txt`; Regenerar lo reconstruye.
+- **Git**: historial de commits.
+- **Métricas**: tareas por iteración, coste estimado, resultados del gate y del
+  revisor; Exportar CSV.
+- **Seguridad**: notificaciones al móvil (ver §9).
+
+![Vista de ejecución](capturas/es/run.png)
+
+Campos de **Ejecutar**: hora límite (`HH:MM`), máximo de iteraciones (0 =
+automático: tareas pendientes + 30 %), rama padre (donde empieza el run) y rama
+de trabajo (donde se integra; igual a la padre para integrar al terminar),
+agente y modelo de tarea, revisor y modelo, revisión dual, revisión manual,
+presupuesto y coste por iteración. **Iniciar** lanza; **Detener** para limpio
+(el trabajo a medias va a un stash con nombre). La cabina muestra el estado,
+el avance por fases, la tarea e intento actuales, el recorrido Agente → Gate →
+Revisor → Commit y una línea de tiempo.
+
+## 4. Cómo escribir un buen plan.md
+
+### Plan simple (lo recomendado para proyectos pequeños)
+
+```markdown
+# Plan
+
+## FASE 1 — Base
+- [ ] Crear el esqueleto del proyecto
+  criterio: existen package.json y src/main.ts; `npm test` corre un test.
+- [ ] Pantalla de login
+  criterio: el formulario valida email y contraseña; tests de los dos
+  errores. Lo no especificado NO es motivo de rechazo.
+```
+
+Las tareas se hacen en el orden del archivo. Reglas de una buena tarea:
+
+- **Tamaño**: un cambio que un revisor pueda juzgar en un diff (horas, no días).
+- **Un criterio comprobable** dice qué debe existir o pasar y cómo se prueba.
+  Bueno: «`/login` devuelve 401 con una contraseña errónea; test en
+  tests/test_auth.py». Malo: «el login funciona bien», «mejorar el código».
+- Termina los criterios con «Lo no especificado NO es motivo de rechazo»: así
+  el revisor no bloquea por casos que nunca pediste.
+- Las primeras tareas deben crear lo que necesitan los checks del gate
+  (`package.json`, `Cargo.toml`…); `instalar_proyecto` avisa si no lo hacen.
+- `- [M] Tarea` es para una persona; el loop la salta y la lista al final.
+- Una lista `### Verificación manual` dentro de una fase es lo que pruebas a mano.
+
+### Plan avanzado (proyectos grandes; adóptalo poco a poco)
+
+Todas las claves van con sangría bajo la tarea, como `criterio:`.
+
+| Clave | Significado |
+|---|---|
+| `id: api` | Id de la tarea (por defecto, una versión corta del título). |
+| `depende: a, b` | Solo empieza cuando esas tareas están `[x]`. |
+| `agente: claude\|codex\|opencode` | Agente para esta tarea. |
+| `modelo: anthropic/sonnet` | Modelo para esta tarea. |
+| `peso: ligero\|normal\|pesado` | Peso; el proyecto lo traduce a agente/modelo. |
+| `revisor:` / `modelo_revisor:` | Revisor de esta tarea. |
+| `gate: rust, i18n` | Corre solo esos checks (más el juez). |
+| `gate+: npm run e2e` | Comando extra después de los checks. |
+
+La cabecera de una fase admite `| depende: FASE 1` (la fase entera espera),
+`| pausa` (para al terminarla para probarla), `| gate: …` y `| gate+: …`. Si
+el plan usa `depende` en algún sitio, el loop elige la primera tarea **lista**
+por piso; una tarea que espera a otra bloqueada queda anotada como en espera.
+Comprueba un plan con `python -m dedalo.plan check plan.md` (ids repetidos,
+tareas que no existen, ciclos).
+
+Una línea `- [PARAR] texto` detiene el loop ahí; pasa a ser `- [PARADO]`.
+
+## 5. Gates y plantillas
+
+El gate es el conjunto de checks de `.dedalo/scripts/gate_checks/`
+(`NN_nombre.py` o `.sh`), que se ejecutan por orden de número; cada cambio debe
+pasarlos todos. Las plantillas añaden checks por tecnología: node, python,
+rust, go, tauri, web, java, kotlin, csharp, cpp, dart, php, ruby, swift,
+shell, generic y la opcional **e2e** (`E2E_CMD`, o Playwright si está
+configurado). `98_criterio` es el juez.
+
+- **Correrlo a mano**: `.dedalo/estado/gate` (el mismo gate que corre el
+  loop); `--solo 03` corre uno. `bash .dedalo/scripts/gate.sh` delega en él.
+- **Un check propio**: añade `gate_checks/50_mio.py` con
+  `def run(env): ...; return 0` (usa `env.ok/env.fail/env.aviso`).
+- El primer run te pide **confiar** en el gate (ejecuta código del repo); lo
+  vuelve a pedir si los checks cambian.
+
+## 6. Lanzar, seguir, detener y retomar
+
+- **Iniciar** corre primero el gate de baseline; si falla, se muestra el
+  motivo (qué check) y no empieza nada.
+- Cada tarea: agente → gate → juez → revisor → commit → marca `[x]`. Dos
+  intentos fallidos la marcan `[B]`; su trabajo se guarda en
+  `dedalo/bloqueadas/…`.
+- **Revisión manual**: el loop para antes de cada commit; aprueba o rechaza en
+  la GUI (o con `resolver_revision`). Un **riesgo alto** del revisor también
+  espera tu aprobación.
+- **Detener** deja el repo limpio. **Relanzar** continúa el run interrumpido
+  en vez de repetir tareas.
+- **Cuota**: con «reanudar tras la cuota» espera al reseteo; con una cadena de
+  respaldo sigue al momento con el siguiente agente.
+- **Costes**: una estimación (intentos × coste por iteración) salvo que el CLI
+  informe de tokens; pon un presupuesto antes de dejarlo solo.
+- **Deshacer un run**: `deshacer_run` (MCP) enseña qué se quita y luego mueve
+  la rama atrás, guardando todo en una rama de respaldo.
+
+## 7. Agentes y modelos
+
+- Elige el agente de tarea y el revisor en Ejecutar. La «revisión cruzada»
+  coge un revisor de otra empresa (Claude ↔ Codex).
+- Los **pesos** traducen `peso:` a agente/modelo por proyecto (`pesos`).
+- **Cadena de respaldo** (`respaldo`): si el agente de tarea se queda sin
+  cuota, el run sigue con el siguiente, al que se le dice dónde está el
+  trabajo a medias del anterior.
+- Los agentes no reciben variables con pinta de secreto y no pueden cambiar el
+  CI ni los scripts de Dédalo; el contenido del repo se trata como datos, no
+  como órdenes (ver [SEGURIDAD.md](SEGURIDAD.md)).
+
+## 8. MCP: manejar Dédalo desde otro agente
+
+Dédalo también es un servidor MCP (instala el extra `mcp`: `pip install -e
+".[mcp]"`). Regístralo en tu cliente con la **ruta absoluta** del Python del
+venv de Dédalo, por ejemplo en Claude Code:
+`claude mcp add dedalo -- /ruta/a/dedalo/.venv/bin/python -m dedalo.mcp_server`
+(los ejemplos de opencode y Claude Desktop están en el README). Flujo con
+pocos tokens: `resumen_proyecto` → `validar_plan` → `configurar_lanzamiento` →
+`iniciar_loop` → `esperar_evento` → `cola_log` solo si hace falta.
+`instalar_skills` copia cuatro skills cortas con esta guía. Todas las
+herramientas están en [MCP.md](MCP.md).
+
+## 9. Notificaciones
+
+Seguridad → Notificaciones: Telegram (token del bot + chat id), Discord (URL
+del webhook) o WhatsApp. Elige los eventos (inicio, tarea bloqueada, el plan
+creció, fin, cuota, error) y pulsa Probar. Los tokens se guardan con permisos
+solo de tu usuario y nunca se escriben en los logs.
+
+## 10. Problemas frecuentes
+
+| Problema | Causa | Solución |
+|---|---|---|
+| «baseline falló» | Un check está en rojo antes de empezar | `estado_loop` → `baseline.checks`, o Logs; corre `.dedalo/estado/gate --solo <n>` y arréglalo. Un proyecto nuevo tolera los checks en rojo hasta que pasan una vez. |
+| Tareas repetidas tras un corte | Versión antigua de Dédalo | Las versiones actuales retoman el run interrumpido (`RETOMANDO desde …`). |
+| Cuota agotada | Límite del proveedor | Activa «reanudar tras la cuota» o una cadena de respaldo; las esperas crecen si sigue sin cuota. |
+| El gate pasa a mano y falla en el loop | Otro PATH o checks `.py` | Usa `.dedalo/estado/gate`; Dédalo reutiliza el PATH del último baseline en verde. |
+| Conflicto de git al integrar | Tu rama avanzó mientras tanto | El run queda en `dedalo/<run>`; `integrar_run` avisa si no puede avanzar sin fusionar; fusiónalo a mano. |
+| Agente no instalado o sin sesión | Falta el CLI o cerró sesión | Inicia sesión (§2); el loop se detiene en vez de bloquear tareas. |
+| Muerto por falta de memoria | Compilaciones pesadas | El MCP lo relanza una vez con compilación ligera; cierra programas pesados. |
+| El revisor rechaza casos extremos | Criterio demasiado abierto | Añade «Lo no especificado NO es motivo de rechazo» o deja una `pista_tarea`. |
+| Atajos en Wayland / Windows | Límites de la plataforma | Los atajos `Ctrl+N` necesitan la ventana enfocada; Windows es parcial. |
+
+## 11. Glosario
+
+- **Baseline**: el gate que se corre antes de la primera tarea.
+- **Bloqueada** `[B]`: una tarea que falló dos veces; su trabajo se guarda.
+- **Cadena de respaldo**: agentes que se prueban en orden si uno se queda sin cuota.
+- **Criterio**: la condición de aceptación de una tarea.
+- **Gate**: las comprobaciones del proyecto.
+- **Juez**: el modelo que verifica el criterio.
+- **Peso**: ligero / normal / pesado, traducido a agente/modelo.
+- **Piloto**: un agente que maneja Dédalo por MCP.
+- **Piso**: la profundidad de una tarea en el grafo de dependencias.
+- **Revisor**: el modelo que revisa el diff.
+- **Run**: un lanzamiento del loop.

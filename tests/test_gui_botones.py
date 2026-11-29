@@ -614,3 +614,23 @@ def test_quitar_proyecto_sin_ruta(app, monkeypatch):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
+
+
+def test_f1_abre_el_manual_en_el_idioma_de_la_interfaz():
+    import os
+
+    from dedalo.app import ruta_manual
+    assert ruta_manual("es").endswith(os.path.join("docs", "MANUAL.es.md"))
+    assert ruta_manual("en").endswith(os.path.join("docs", "MANUAL.md"))
+    assert os.path.isfile(ruta_manual("es")) and os.path.isfile(ruta_manual("en"))
+
+
+def test_los_dos_manuales_tienen_las_mismas_secciones():
+    import os
+    import re
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def secciones(nombre):
+        with open(os.path.join(raiz, "docs", nombre), encoding="utf-8") as f:
+            return [int(n) for n in re.findall(r"^## (\d+)\.", f.read(), re.M)]
+    assert secciones("MANUAL.md") == secciones("MANUAL.es.md") == list(range(1, 12))

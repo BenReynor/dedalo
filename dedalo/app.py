@@ -45,6 +45,7 @@ from . import configuracion as cfg
 from .carga import PantallaCarga, precalentar_agentes
 from .gate import argv_gate
 from .i18n import IDIOMAS, NOMBRES_IDIOMA, idioma, set_idioma, t
+from .i18n import idioma as _idioma_ui
 from .paneles import (
     LoopPill,
     PanelContexto,
@@ -108,6 +109,18 @@ def _consultar_catalogo(previos=(), sondear=False):
         modelos.estado_agentes()
     return lista, len(proveedores)
 
+
+
+MANUAL_WEB = "https://github.com/BenReynor/dedalo/blob/main/docs/"
+
+
+def ruta_manual(idioma=None):
+    """Path of the user manual in the interface language (MANUAL.es.md for
+    Spanish), or its web address when docs/ is not shipped (packaged app)."""
+    nombre = "MANUAL.es.md" if (idioma or _idioma_ui()) == "es" else "MANUAL.md"
+    local = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         "docs", nombre)
+    return local if os.path.isfile(local) else MANUAL_WEB + nombre
 
 class Ventana(QMainWindow):
     def __init__(self):
@@ -479,6 +492,9 @@ class Ventana(QMainWindow):
                 lambda _n=i: self._cambiar_seccion(_n))
         self.sidebar.setCurrentRow(0)
         self.sidebar.currentRowChanged.connect(self._cambiar_seccion)
+        # F1: the user manual in the interface language.
+        self._atajo_manual = QShortcut(QKeySequence("F1"), self)
+        self._atajo_manual.activated.connect(self._abrir_manual)
 
         # ===== STATUS BAR =====
         self.barra_estado = QStatusBar()
@@ -1218,6 +1234,13 @@ class Ventana(QMainWindow):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
         QDesktopServices.openUrl(QUrl.fromLocalFile(max(ficheros, key=os.path.getmtime)))
+
+    def _abrir_manual(self):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        destino = ruta_manual()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(destino) if os.path.isfile(destino)
+                                 else QUrl(destino))
 
     def _buscar_version_en_fondo(self):
         """At most once a day: is there a newer Dédalo? (opt-out, anonymous)."""

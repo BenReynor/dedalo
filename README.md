@@ -1,6 +1,6 @@
 <img src="dedalo/icono.svg" width="88" align="right" alt="Dédalo icon">
 
-**English** · [Español](README.es.md)
+**English** · [Español](README.es.md) · 📖 [User manual](docs/MANUAL.md)
 
 # Dédalo
 
@@ -50,6 +50,7 @@ Windows `.zip`), or follow the [Quick Start](#-quick-start) to run it from sourc
 
 ## 📑 Table of Contents
 
+- [📖 User manual](docs/MANUAL.md)
 - [Quick Start](#-quick-start)
 - [What It Does](#-what-it-does)
 - [How the Loop Works](#-how-the-loop-works)

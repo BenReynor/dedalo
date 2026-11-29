@@ -1,6 +1,6 @@
 <img src="dedalo/icono.svg" width="88" align="right" alt="Icono de Dédalo">
 
-[English](README.md) · **Español**
+[English](README.md) · **Español** · 📖 [Manual de usuario](docs/MANUAL.es.md)
 
 # Dédalo
 
@@ -51,6 +51,7 @@ Windows `.zip`), o sigue el [Inicio rápido](#-inicio-rápido) para ejecutarlo d
 
 ## 📑 Índice
 
+- [📖 Manual de usuario](docs/MANUAL.es.md)
 - [Inicio rápido](#-inicio-rápido)
 - [Qué hace](#-qué-hace)
 - [Cómo funciona el loop](#-cómo-funciona-el-loop)
