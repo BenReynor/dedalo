@@ -810,6 +810,63 @@ def esperar_evento(nombre: str, tipos: list[str] | None = None, timeout: int = 3
         time.sleep(2)
 
 
+def deshacer_run(nombre: str, confirmar: bool = False) -> str:
+    """Takes the parent branch back to how it was before the last integrated
+    run, without needing git. Without `confirmar` it only shows what would go
+    away; with it, it keeps everything in a backup branch dedalo/deshecho/<run>
+    first (so it can be recovered) and then moves the branch back.
+
+    Refuses while the loop runs, with uncommitted changes, or when there is no
+    integrated run on the parent branch.
+    """
+    import re as _re
+
+    from . import loop_git
+    ruta = _ruta_de(nombre)
+    if _estado_loop(nombre)["corriendo"]:
+        return json.dumps({"deshecho": False, "motivo": "el loop está corriendo"},
+                          ensure_ascii=False, indent=2)
+    if loop_git.cambios_pendientes(ruta):
+        return json.dumps({"deshecho": False, "motivo": "hay cambios sin commitear: haz "
+                           "commit o guárdalos antes de deshacer"}, ensure_ascii=False, indent=2)
+    conf, _nav = loop_launch.config_de_proyecto(nombre)
+    rama = (conf.get("trabajo") or conf.get("padre") or "").strip()
+    _rc, log, _ = loop_git.run_git(ruta, "log", "--first-parent", "--format=%H %P\t%s",
+                                   "-n", "200", rama)
+    for linea in log.splitlines():
+        cabeza, _t, asunto = linea.partition("\t")
+        m = _re.match(r"dedalo: integrar (dedalo/\S+)", asunto)
+        if m:
+            commit, *padres = cabeza.split()
+            antes, run = padres[0], m.group(1)
+            break
+    else:
+        return json.dumps({"deshecho": False, "motivo": f"no hay ningún run integrado en "
+                           f"{rama or '(sin rama)'}"}, ensure_ascii=False, indent=2)
+    _rc, quitar, _ = loop_git.run_git(ruta, "log", "--format=%h %s", f"{antes}..{rama}")
+    vista = {"rama": rama, "run": run, "volver_a": antes[:10],
+             "commits_que_se_quitan": quitar.splitlines()[:60]}
+    if not confirmar:
+        return json.dumps({"deshecho": False, "vista_previa": vista,
+                           "nota": "llama de nuevo con confirmar=true para deshacerlo"},
+                          ensure_ascii=False, indent=2)
+    respaldo = "dedalo/deshecho/" + run.split("/", 1)[1]
+    if loop_git.run_git(ruta, "branch", "-f", respaldo, rama)[0] != 0:
+        return json.dumps({"deshecho": False, "motivo": "no se pudo crear la rama de respaldo"},
+                          ensure_ascii=False, indent=2)
+    _rc, actual, _ = loop_git.run_git(ruta, "rev-parse", "--abbrev-ref", "HEAD")
+    if actual.strip() == rama:
+        rc = loop_git.run_git(ruta, "reset", "-q", "--hard", antes)[0]
+    else:
+        rc = loop_git.run_git(ruta, "branch", "-f", rama, antes)[0]
+    if rc != 0:
+        return json.dumps({"deshecho": False, "motivo": "git no pudo mover la rama",
+                           "respaldo": respaldo}, ensure_ascii=False, indent=2)
+    return json.dumps({"deshecho": True, **vista, "respaldo": respaldo,
+                       "recuperar": f"git merge --ff-only {respaldo} (en {rama})"},
+                      ensure_ascii=False, indent=2)
+
+
 def pista_tarea(nombre: str, tarea: str, texto: str) -> str:
     """Leaves a hint for the next attempt of a task (e.g. a blocked one you will
     retry): it is added to the agent's prompt once and then discarded.
@@ -1028,7 +1085,7 @@ def manual() -> str:
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
-               pista_tarea,
+               pista_tarea, deshacer_run,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,

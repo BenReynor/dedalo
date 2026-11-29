@@ -520,3 +520,28 @@ def test_pista_tarea_llega_al_siguiente_intento_una_vez(proyecto):
     assert json.loads(m.pista_tarea("p1", "4", "por línea"))["tarea"] == "pendiente"
     assert loop.tomar_pista(str(proyecto), "Bloqueada") == "usa la API nueva"
     assert loop.tomar_pista(str(proyecto), "bloqueada") == ""
+
+
+def test_deshacer_run_y_recuperar(proyecto, monkeypatch):
+    (proyecto / ".gitignore").write_text("*.log\n*.jsonl\nloops*.json\n", encoding="utf-8")
+    _repo_con_run(proyecto)
+
+    def git(*a):
+        return subprocess.run(["git", *a], cwd=proyecto, check=True, capture_output=True,
+                              text=True).stdout.strip()
+    git("checkout", "-q", "main")
+    antes = git("rev-parse", "HEAD")
+    git("merge", "-q", "--no-ff", "dedalo/2026-11-29_10-00-00", "-m",
+        "dedalo: integrar dedalo/2026-11-29_10-00-00")
+    monkeypatch.setattr(m.proyectos, "leer_config_proyecto",
+                        lambda n: {"lanzamiento": {"padre": "main"}})
+    vista = json.loads(m.deshacer_run("p1"))
+    assert vista["deshecho"] is False and vista["vista_previa"]["volver_a"] == antes[:10]
+    assert git("rev-parse", "HEAD") != antes  # preview touches nothing
+    hecho = json.loads(m.deshacer_run("p1", confirmar=True))
+    assert hecho["deshecho"] is True and git("rev-parse", "HEAD") == antes
+    assert not (proyecto / "hecho.txt").exists()
+    git("merge", "-q", "--ff-only", hecho["respaldo"])
+    assert (proyecto / "hecho.txt").exists()
+    (proyecto / "suelto.txt").write_text("x", encoding="utf-8")
+    assert "sin commitear" in json.loads(m.deshacer_run("p1", confirmar=True))["motivo"]
