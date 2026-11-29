@@ -1280,13 +1280,6 @@ class PanelEjecucion(QWidget):
         self.chk_revision_manual.setChecked(False)
         g.addWidget(self.chk_revision_manual, 16, 0, 1, 2)
 
-        self.chk_fichas = QCheckBox(t(
-            "📄 Generate JSON ficha on each accepted task (uses extra tokens)"))
-        self.chk_fichas.setChecked(bool(cfg.LAUNCH_DEFECTO["fichas"]))
-        self.chk_fichas.setToolTip(t(
-            "Runs a separate agent call after the task is accepted. The ficha "
-            "is saved in .dedalo/fichas/ and never blocks the commit."))
-        g.addWidget(self.chk_fichas, 17, 0, 1, 2)
 
         v.addWidget(grupo)
 
@@ -1478,7 +1471,6 @@ class PanelEjecucion(QWidget):
             "revisor": self.cmb_revisor.currentText(),
             "dual": self.chk_dual.isChecked(),
             "revision_manual": self.chk_revision_manual.isChecked(),
-            "fichas": self.chk_fichas.isChecked(),
             "costo_max": _numero(self.txt_costo_max.text(),
                                  cfg.LAUNCH_DEFECTO["costo_max"], float),
             "costo_iter": _numero(self.txt_costo_iter.text(),
@@ -1507,7 +1499,6 @@ class PanelEjecucion(QWidget):
         self.chk_dual.setChecked(bool(c.get("dual")))
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
-        self.chk_fichas.setChecked(bool(c.get("fichas")))
         self.txt_costo_max.setText(
             str(c.get("costo_max", cfg.LAUNCH_DEFECTO["costo_max"])))
         self.txt_costo_iter.setText(

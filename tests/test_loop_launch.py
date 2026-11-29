@@ -60,12 +60,6 @@ def test_construir_entorno_filtra_y_conserva_el_contrato(monkeypatch):
     assert "SECRET_XYZ" not in env
 
 
-def test_fichas_se_mapean_al_entorno(monkeypatch):
-    monkeypatch.setattr(ll.modelos, "ruta_binario", lambda clave: "")
-    assert ll.construir_entorno(_conf(fichas=False), {}, [], {})["FICHA_ACTIVA"] == "0"
-    assert ll.construir_entorno(_conf(fichas=True), {}, [], {})["FICHA_ACTIVA"] == "1"
-
-
 def test_preparar_exporta_identidad_y_filtra(monkeypatch):
     monkeypatch.setattr(ll.modelos, "agentes_operativos", lambda: [])
     monkeypatch.setattr(ll.modelos, "ruta_binario", lambda clave: "")

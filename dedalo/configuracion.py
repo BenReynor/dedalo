@@ -46,8 +46,6 @@ LAUNCH_DEFECTO = {
     "costo_iter": 0.50,
     "dual": True,
     "push": True,
-    # Opt-in: writes a JSON ficha per accepted task using an extra agent call.
-    "fichas": False,
 }
 
 # ----- Navigator (context search before each task) -----

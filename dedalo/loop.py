@@ -35,7 +35,6 @@ from . import (
     codex_cli,
     consentimiento,
     estado_loop,
-    ficha,
     loop_agentes,
     loop_git,
     loop_launch,
@@ -247,22 +246,8 @@ class Config:
         # Security: an agent (MCP origin) may only APPROVE its own diff when
         # explicitly opted in. Default is safe: agent approvals are ignored.
         self.revision_aprueba_agente = env.get("REVISION_APRUEBA_AGENTE", "0")
-        # Opt-in JSON ficha per accepted task. Off by default: it costs an
-        # extra agent call, so the GUI must enable it explicitly per project.
-        self.ficha_activa = env.get("FICHA_ACTIVA", "0")
-        self.agente_ficha = env.get("AGENTE_FICHA", "auto") or "auto"
-        self.modelo_ficha = env.get("MODELO_FICHA", "") or ""
-        self.timeout_ficha = int(env.get("TIMEOUT_FICHA", "120"))
         # Pause before rerunning a gate whose judge did not answer (network).
         self.espera_juez = float(env.get("ESPERA_JUEZ", "10"))
-        self.ficha_max_diff = int(env.get("FICHA_MAX_DIFF", "12000"))
-        self.ficha_max_salida = int(env.get("FICHA_MAX_SALIDA", "20000"))
-        self.ficha_diff_completo = env.get("FICHA_DIFF_COMPLETO", "0") == "1"
-        fichas_dir = (env.get("FICHAS_DIR") or rutas.dir_fichas(self.proyecto))
-        if not os.path.isabs(fichas_dir):
-            fichas_dir = os.path.join(self.proyecto, fichas_dir)
-        self.fichas_dir = fichas_dir
-        self.fichas_index = os.path.join(fichas_dir, "index.jsonl")
         self.max_costo = float(env.get("MAX_COSTO", "0") or 0)
         self.costo_por_iter = env.get("COSTO_POR_ITER", "0.50")
         self.rama_base = args.padre or env.get("RAMA_BASE", "master") or "master"
@@ -1263,7 +1248,7 @@ def _run(cfg):
          f"== DEDALO INICIADO (agente={cfg.agente_tarea}, "
          f"modelo={cfg.modelo_tarea}, revisor={cfg.revisor or 'ninguno'}, "
          f"modelo_rev={cfg.modelo_revisor}, dual={cfg.revision_dual}, "
-         f"manual={cfg.revision_manual}, fichas={cfg.ficha_activa}, "
+         f"manual={cfg.revision_manual}, "
          f"max_iter={cfg.max_iter}, "
          f"hasta={cfg.hasta or 'sin limite'}, base={cfg.rama_base}, "
          f"costo_max={cfg.max_costo}) ==")
@@ -1524,14 +1509,8 @@ def _run(cfg):
         verificacion_restaurada = _restaurar_verificacion(cfg, tarea, criterio)
         hecho = 0
         gate_out = None
-        gate_rc = 1
         gate_salida = ""
-        salida_tarea = ""
         resultado_revision = "no_ejecutado"
-        feedback_revision = ""
-        revisor_modo = "no_ejecutado"
-        merge_ok = False
-        commit_hash = ""
         commit_msg = ""
         cfg.ultimo_motivo = None
 
@@ -1620,7 +1599,6 @@ def _run(cfg):
                 mensaje(cfg, f"[dedalo] ⚠ {cfg.agente_tarea} salió con rc={rc}")
 
             contenido = _leer(out)
-            salida_tarea = contenido
             bloqueo = _BLOQUEO_PERMISO.search(contenido)
             if bloqueo:
                 comando = bloqueo.group(1)
@@ -1813,13 +1791,11 @@ def _run(cfg):
                     logx(cfg.log, f"GATE: rutas nuevas ignoradas fuera del commit: {lista}")
                     _incidencia(cfg, "gate_residuo_ignorado", lista, tarea=tarea,
                                 iteracion=iteracion, rama=rama_tarea)
-            gate_rc = rc_gate
             cfg.vivo.resultado("Gate", rc_gate == 0, "\n".join(
                 li for li in gate_salida.splitlines()
                 if li.startswith("[GATE]")))
             if rc_gate == 0:
                 if cfg.revision_dual == "1" and cfg.revisor:
-                    revisor_modo = "dual"
                     costo_iter = suma_coste(costo_iter,
                                             float(cfg.costo_por_iter) / 2)
                     vstat, vdiff = diff_para_revisor(cfg.proyecto)
@@ -1831,7 +1807,6 @@ def _run(cfg):
                             li for li in gate_salida.splitlines()
                             if li.startswith("[GATE] ✓")))
                     resultado_revision = resultado or "fail"
-                    feedback_revision = feedback or ""
                     if resultado in ("pass", "fail", "sin_respuesta"):
                         loop_agentes.registrar_revision(
                             cfg, iteracion, tarea, resultado,
@@ -1886,7 +1861,6 @@ def _run(cfg):
                             return 4
                         if rc_manual == 0:
                             resultado_revision = "pass"
-                            feedback_revision = ""
                             hecho = 1
                             break
                         if rc_manual == 2:
@@ -1916,15 +1890,12 @@ def _run(cfg):
                             logx(cfg.log, "Feedback del revisor inyectado para "
                                           "siguiente intento")
                 else:
-                    revisor_modo = ("manual" if cfg.revision_manual == "1"
-                                    else "gate")
                     resultado_revision = "pendiente"
                     rc_manual = _esperar_revision_manual(cfg, tarea)
                     if rc_manual == 4:
                         return 4
                     if rc_manual == 0:
                         resultado_revision = "pass"
-                        feedback_revision = ""
                         hecho = 1
                         break
                     if rc_manual == 2:
@@ -1991,8 +1962,6 @@ def _run(cfg):
                 rc_c = commit_tarea(cfg.proyecto, nuevos, subj, tarea)
                 if rc_c == 0:
                     commit_msg = subj
-                    _, head, _ = run_git(cfg.proyecto, "rev-parse", "HEAD")
-                    commit_hash = head.strip()
                     logx(cfg.log, f"commit en {rama_tarea}: {subj}")
                     print(f"[dedalo] ✔ commit: {subj}")
                     if loop_git.OMITIDAS_IGNORADAS:
@@ -2019,7 +1988,6 @@ def _run(cfg):
 
             if (checkout(cfg.proyecto, rama_run) == 0
                     and merge_ff(cfg.proyecto, rama_tarea) == 0):
-                merge_ok = True
                 borrar_rama(cfg.proyecto, rama_tarea)
                 logx(cfg.log, f"mergeada {rama_tarea} -> {rama_run}")
                 _mapear(cfg)
@@ -2120,16 +2088,6 @@ def _run(cfg):
                 logx(cfg.log, "PAUSA: el plan creció; revísalo y relanza para continuar")
                 print("[dedalo] ⏸ El plan creció: revísalo y relanza.")
                 detener_por_plan = True
-
-        if hecho == 1 and merge_ok:
-            ficha.generar(
-                cfg, tarea=tarea, criterio=criterio, iteracion=iteracion,
-                rama=rama_run, commit=commit_hash, commit_msg=commit_msg,
-                gate_rc=gate_rc, gate_salida=gate_salida,
-                salida_agente=salida_tarea,
-                resultado_revision=resultado_revision,
-                feedback_revision=feedback_revision, merge_ok=True,
-                revisor_modo=revisor_modo)
 
         try:
             if gate_out:

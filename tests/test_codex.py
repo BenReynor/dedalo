@@ -309,12 +309,6 @@ def test_complete_codex_loop_with_reviewer_gate_and_commit(tmp_path, codex, judg
     assert all(m['agente'] == 'codex' for m in metrics)
     assert [r['revisor'] for r in lineas if r.get('tipo') == 'revision'] == ['pass']
     assert all(m['tokens_in'] == 123 for m in metrics)
-    fichas = list((proyecto / '.dedalo/fichas').glob('*.json'))
-    assert fichas
-    result = json.loads(fichas[0].read_text())
-    assert result['incompleta'] is False
-    assert result['generado_por']['agente'] == 'codex'
-    assert result['resumen'] == 'Archivo creado y verificado.'
 
 
 def test_reviewer_notes_do_not_block_and_are_returned(tmp_path, codex):

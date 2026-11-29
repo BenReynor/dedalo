@@ -255,7 +255,6 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     env["COSTO_POR_ITER"] = str(
         conf.get("costo_iter", cfg.LAUNCH_DEFECTO["costo_iter"]))
     env["REVISION_MANUAL"] = "1" if conf.get("revision_manual", False) else "0"
-    env["FICHA_ACTIVA"] = "1" if conf.get("fichas", False) else "0"
     # Judge model chosen apart from the task model (only if it suits the judge CLI).
     modelo_juez = _modelo_para(agente_tarea, conf.get("modelo_juez", ""))
     if modelo_juez:
