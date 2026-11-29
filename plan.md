@@ -177,7 +177,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Avisar de versiones nuevas
   criterio: al abrir la app, y como mucho una vez al día, Dédalo consulta la última versión publicada y avisa si hay una nueva, con sus notas y el enlace o comando para actualizar; se puede desactivar y un fallo de red no molesta; no se envía ningún dato del usuario ni de sus proyectos; tests con respuestas falsas (más nueva, igual, error)
 
-- [ ] Deshacer una ejecución
+- [x] Deshacer una ejecución
+  nota: MCP `deshacer_run` con vista previa y rama de respaldo; el botón de la GUI va con la FASE 3B.
   criterio: un botón en la GUI (y tool MCP) devuelve el proyecto al estado anterior a un run sin necesidad de saber git: muestra qué se va a quitar, pide confirmación y deja una rama de respaldo con lo deshecho, de modo que se puede recuperar; con cambios sin commitear se niega y dice por qué; tests con repo temporal: deshacer y recuperar
 
 - [ ] Versión intermedia 2.3.0
