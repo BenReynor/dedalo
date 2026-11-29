@@ -288,7 +288,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Windows probado en un PC real
   criterio: instalador sin bash, acceso directo, bandeja y un run completo con un agente real, probados en un PC con Windows y anotados en una lista de comprobación; los fallos encontrados se corrigen; el README actualiza el estado de Windows según lo comprobado
 
-- [ ] Preparar la publicación
+- [x] Preparar la publicación
+  nota: GIF generado con la GUI real sobre un repo de prueba (árbol + commits), no con un agente real.
   criterio: GIF o vídeo corto en el README de un plan convirtiéndose en commits; guía para colaboradores en español e inglés; plantillas de GitHub para reportar fallos y proponer mejoras; el README abre con el público al que va dirigido (quien programa solo o en grupos pequeños con agentes de IA)
 
 - [ ] Release v3.0.0

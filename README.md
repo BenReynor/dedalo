@@ -11,8 +11,11 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20Windows%20experimental-informational)](#-compatibility)
 
-**A desktop control panel that turns a Markdown task list into finished,
-tested, reviewed commits — done by AI coding agents while you watch.**
+**For people who code alone or in small groups with AI agents.** Dédalo is
+a desktop control panel that turns a Markdown task list into finished,
+tested, reviewed commits — done by AI coding agents while you watch.
+
+![A plan turning into commits](docs/capturas/plan_a_commits.gif)
 
 You write `plan.md` (one task per line, each with the condition that proves it
 is done). Dédalo hands the tasks one by one to an AI agent CLI (`claude`,
@@ -1058,7 +1061,8 @@ reason and a code reference: [`docs/BUGS_CONOCIDOS.md`](docs/BUGS_CONOCIDOS.md).
 ## 🤝 Contributing
 
 Contributions are welcome: open an [issue](https://github.com/BenReynor/dedalo/issues)
-for bugs or ideas, or send a pull request. Run the suite and lint from
+for bugs or ideas (there are templates for both), or send a pull request. See
+the [contributor guide](CONTRIBUTING.md). Run the suite and lint from
 [Development](#-development) first (CI runs them on Linux and Windows). Reports
 from a real Windows PC are especially useful.
 

@@ -1,0 +1,21 @@
+name: "Improvement / Proponer una mejora"
+description: "An idea to make Dédalo better / Una idea para mejorar Dédalo"
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: "What problem does it solve? / ¿Qué problema resuelve?"
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: "What do you propose? / ¿Qué propones?"
+      description: "If you can, write it as a task with its criterio: / Si puedes, escríbelo como una tarea con su criterio:"
+  - type: checkboxes
+    id: compat
+    attributes:
+      label: "Compatibility / Compatibilidad"
+      options:
+        - label: "Existing plan.md files keep working / Los plan.md actuales siguen funcionando"
