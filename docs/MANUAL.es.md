@@ -79,6 +79,10 @@ La barra lateral izquierda lista tus proyectos (➕ añade uno) y las secciones
   Los temas 🎮 de videojuego (Retro pixel, HUD cyberpunk, Anime, Fantasía RPG)
   cambian también la fuente (fuentes libres incluidas con Dédalo), la forma de
   los bordes, los iconos de las secciones y los colores del árbol de tareas.
+- **Modo juego** (Ajustes, apagado por defecto): la pantalla habla como un
+  juego (tarea → misión, gate → prueba, bloqueada → derrotada…) sin tocar
+  plan.md, el motor ni el MCP, y cada proyecto gana logros guardados en local
+  (primera misión, una fase sin fallos, fase y plan completados).
 
 ![Vista de ejecución](capturas/es/run.png)
 

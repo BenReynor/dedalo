@@ -23,6 +23,16 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from dedalo import configuracion as cfg  # noqa: E402
 from dedalo import consentimiento, loops_estado  # noqa: E402
 
+# The GUI keeps preferences in QSettings (~/.config/dedalo/panel.conf); tests
+# must never write the user's real file.
+import tempfile  # noqa: E402
+
+from PySide6.QtCore import QSettings  # noqa: E402
+
+_QSETTINGS_TMP = tempfile.mkdtemp(prefix="dedalo-qsettings-")
+for _formato in (QSettings.NativeFormat, QSettings.IniFormat):
+    QSettings.setPath(_formato, QSettings.UserScope, _QSETTINGS_TMP)
+
 
 @pytest.fixture(autouse=True)
 def notificaciones_sin_esperas(monkeypatch):
