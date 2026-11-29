@@ -105,6 +105,37 @@ def con_venv_del_proyecto(environ, proyecto):
     return environ
 
 PATH_BASELINE = "path_baseline.txt"
+TAREAS_NUEVAS = "tareas_nuevas.md"
+
+
+def incorporar_tareas_nuevas(cfg):
+    """Appends the queued tasks (MCP `añadir_tareas`) to plan.md.
+
+    Editing plan.md while a loop runs means editing the task branch it has
+    checked out: on ARGUS (2026-11-28) tasks were added that way by hand. The
+    queue lives in the project's state (untracked) and is drained here, at the
+    top of every iteration, on the branch the loop is on. Returns the number of
+    tasks added.
+    """
+    ruta = rutas.estado(cfg.proyecto, TAREAS_NUEVAS)
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            texto = f.read().strip("\n")
+    except OSError:
+        return 0
+    n = sum(1 for li in texto.splitlines() if li.startswith("- [ ] "))
+    if n:
+        with open(cfg.plan_md, encoding="utf-8") as f:
+            plan = f.read()
+        with open(cfg.plan_md, "w", encoding="utf-8") as f:
+            f.write(plan.rstrip("\n") + "\n" + texto + "\n")
+    try:
+        os.unlink(ruta)
+    except OSError:
+        pass
+    if n:
+        logx(cfg.log, f"TAREAS AÑADIDAS al plan: {n}")
+    return n
 
 
 def path_del_baseline(environ, proyecto):
@@ -1294,6 +1325,8 @@ def _run(cfg):
             _notificar(cfg, "error", detalle="sin internet (loop detenido)")
             break
 
+        if incorporar_tareas_nuevas(cfg):
+            _commit_memoria(cfg, "tareas añadidas", iteracion)
         pausa = _pausa_pendiente(cfg.plan_md)
         if pausa is not None:
             _consumir_pausa(cfg.plan_md)

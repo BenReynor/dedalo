@@ -635,6 +635,43 @@ def leer_plan(nombre: str) -> str:
     return _leer_fichero(nombre, "plan.md")
 
 
+def añadir_tareas(nombre: str, tareas: str) -> str:
+    """Adds tasks (`- [ ] …` lines with their `criterio:`) to the end of plan.md.
+
+    Safe while the loop runs: the tasks are queued and the engine appends them
+    at the start of its next iteration, on the branch it is working on, and
+    commits them. With the loop stopped they go straight into plan.md.
+    """
+    ruta = _ruta_de(nombre)
+    texto = (tareas or "").strip("\n")
+    nuevas = [li for li in texto.splitlines() if li.startswith("- [ ] ")]
+    if not nuevas or any(li.startswith(("- [x] ", "- [B] ")) for li in texto.splitlines()):
+        return json.dumps({"añadidas": 0, "motivo": "pasa tareas pendientes "
+                           "(líneas «- [ ] …»), sin tareas hechas ni bloqueadas"},
+                          ensure_ascii=False, indent=2)
+    if _estado_loop(nombre)["corriendo"] and rutas.es_nuevo(ruta):
+        from .loop import TAREAS_NUEVAS
+        cola = rutas.estado(ruta, TAREAS_NUEVAS)
+        os.makedirs(os.path.dirname(cola), exist_ok=True)
+        with open(cola, "a", encoding="utf-8") as f:
+            f.write(texto + "\n")
+        return json.dumps({"añadidas": len(nuevas), "en_cola": True,
+                           "nota": "el loop las incorpora al empezar la siguiente iteración"},
+                          ensure_ascii=False, indent=2)
+    if _estado_loop(nombre)["corriendo"]:
+        return json.dumps({"añadidas": 0, "motivo": "proyecto sin carpeta .dedalo: "
+                           "detén el loop antes de añadir tareas"},
+                          ensure_ascii=False, indent=2)
+    plan = rutas.proyecto_archivo(ruta, "plan.md")
+    with open(plan, encoding="utf-8") as f:
+        actual = f.read()
+    with open(plan, "w", encoding="utf-8") as f:
+        f.write(actual.rstrip("\n") + "\n" + texto + "\n")
+    return json.dumps({"añadidas": len(nuevas), "en_cola": False,
+                       "nota": "añadidas a plan.md (sin commit)"},
+                      ensure_ascii=False, indent=2)
+
+
 def leer_lecciones(nombre: str) -> str:
     """Returns the content of the project's `lecciones.md`."""
     return _leer_fichero(nombre, "lecciones.md")
@@ -657,7 +694,7 @@ def manual() -> str:
 # ---------------------------------------------------------------------------
 
 def _registrar(server):
-    for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan,
+    for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,

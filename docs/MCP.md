@@ -119,6 +119,7 @@ are the names registered in Dédalo, not paths.
 | `estado_proyecto` | `nombre` | Project path and existence, plan counts (`pendientes`, `hechas`, `bloqueadas`), size of `lecciones.md`/`CONTEXTO.md`, and the current loop state. |
 | `leer_fichero` | `nombre`, `fichero` | Raw content of an allowed file; empty string if it does not exist. Unknown names raise `ValueError`. |
 | `leer_plan` | `nombre` | Content of `plan.md`. |
+| `añadir_tareas` | `nombre`, `tareas` | Appends `- [ ] …` tasks (with their `criterio:` lines) to plan.md. While the loop runs they are queued and the engine adds and commits them at the start of its next iteration, on the branch it is working on; with the loop stopped they go straight into plan.md (no commit). |
 | `leer_lecciones` | `nombre` | Content of `lecciones.md`. |
 | `leer_contexto` | `nombre` | Content of `CONTEXTO.md`. |
 | `leer_incidencias` | `nombre`, `limite=50` | Last `limite` structured incidents from `incidencias.jsonl` as a JSON array. |
