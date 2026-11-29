@@ -420,3 +420,39 @@ def test_configurar_lanzamiento_valida_y_guarda(proyecto, monkeypatch):
     assert lanz == {"hasta": "", "iteraciones": 0, "agente_cli": "claude",
                     "agente": "anthropic/sonnet"}
     assert guardado["p1"]["tema"] == "x"
+
+
+def _repo_con_run(tmp_path, divergente=False):
+    def git(*a):
+        subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "T")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    git("checkout", "-q", "-b", "dedalo/2026-11-29_10-00-00")
+    (tmp_path / "hecho.txt").write_text("x", encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "tarea")
+    if divergente:
+        git("checkout", "-q", "main")
+        (tmp_path / "otro.txt").write_text("y", encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-q", "-m", "otro")
+        git("checkout", "-q", "dedalo/2026-11-29_10-00-00")
+
+
+@pytest.mark.parametrize("divergente", [False, True])
+def test_integrar_run(proyecto, monkeypatch, divergente):
+    (proyecto / ".gitignore").write_text("*.log\n*.jsonl\nloops*.json\n", encoding="utf-8")
+    _repo_con_run(proyecto, divergente)
+    monkeypatch.setattr(m.proyectos, "leer_config_proyecto",
+                        lambda n: {"lanzamiento": {"padre": "main"}})
+    if not divergente:
+        assert json.loads(m.estado_proyecto("p1"))["run_sin_integrar"] == "dedalo/2026-11-29_10-00-00"
+    datos = json.loads(m.integrar_run("p1"))
+    if divergente:
+        assert datos["integrado"] is False and "fast-forward" in datos["motivo"]
+    else:
+        assert datos == {"integrado": True, "rama": "main", "desde": "dedalo/2026-11-29_10-00-00"}
+        assert json.loads(m.estado_proyecto("p1"))["run_sin_integrar"] == ""

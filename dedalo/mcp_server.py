@@ -336,6 +336,8 @@ def estado_proyecto(nombre: str) -> str:
         "contexto": {"existe": os.path.isfile(contexto),
                      "bytes": os.path.getsize(contexto) if os.path.isfile(contexto) else 0},
         "loop": _estado_loop(nombre),
+        "run_sin_integrar": _run_sin_integrar(
+            ruta, (loop_launch.config_de_proyecto(nombre)[0].get("padre") or "").strip()),
     }, ensure_ascii=False, indent=2)
 
 
@@ -683,6 +685,57 @@ def leer_plan(nombre: str) -> str:
     return _leer_fichero(nombre, "plan.md")
 
 
+def _run_sin_integrar(ruta, padre):
+    """Newest run branch with work the parent branch lacks, or ""."""
+    from . import loop_git
+    if not padre or not loop_git._ok(ruta, "rev-parse", "--verify", "-q", padre):
+        return ""
+    _rc, out, _ = loop_git.run_git(ruta, "for-each-ref", "--format=%(refname:short)",
+                                   "refs/heads/dedalo/")
+    ramas = sorted((r.strip() for r in out.splitlines()
+                    if loop_git._RAMA_RUN.match(r.strip())), reverse=True)
+    for rama in ramas[:1]:  # only the newest run: older ones were superseded
+        _rc, n, _ = loop_git.run_git(ruta, "rev-list", "--count", f"{padre}..{rama}")
+        if n.strip().isdigit() and int(n.strip()) > 0:
+            return rama
+    return ""
+
+
+def integrar_run(nombre: str) -> str:
+    """Fast-forwards the project's parent branch (launch «padre») to the newest
+    run branch that has work not yet in it.
+
+    Refuses while the loop runs or with uncommitted changes. If the parent has
+    moved on (no fast-forward) nothing is touched and it says so.
+    """
+    from . import loop_git
+    ruta = _ruta_de(nombre)
+    if _estado_loop(nombre)["corriendo"]:
+        return json.dumps({"integrado": False, "motivo": "el loop está corriendo"},
+                          ensure_ascii=False, indent=2)
+    conf, _nav = loop_launch.config_de_proyecto(nombre)
+    padre = (conf.get("padre") or "").strip()
+    run = _run_sin_integrar(ruta, padre)
+    if not run:
+        return json.dumps({"integrado": False, "motivo": f"no hay trabajo de un run "
+                           f"sin integrar en {padre or '(sin rama padre)'}"},
+                          ensure_ascii=False, indent=2)
+    if loop_git.cambios_pendientes(ruta):
+        return json.dumps({"integrado": False, "motivo": "hay cambios sin commitear"},
+                          ensure_ascii=False, indent=2)
+    _rc, actual, _ = loop_git.run_git(ruta, "rev-parse", "--abbrev-ref", "HEAD")
+    if loop_git.run_git(ruta, "checkout", "-q", padre)[0] != 0:
+        return json.dumps({"integrado": False, "motivo": f"no se pudo cambiar a {padre}"},
+                          ensure_ascii=False, indent=2)
+    if loop_git.merge_ff(ruta, run) != 0:
+        loop_git.run_git(ruta, "checkout", "-q", actual.strip())
+        return json.dumps({"integrado": False, "motivo": f"{padre} avanzó por su cuenta: "
+                           f"no hay fast-forward a {run}; intégralo a mano"},
+                          ensure_ascii=False, indent=2)
+    return json.dumps({"integrado": True, "rama": padre, "desde": run},
+                      ensure_ascii=False, indent=2)
+
+
 AGENTES_CLI = ("auto", "claude", "codex", "opencode")
 
 
@@ -805,7 +858,7 @@ def manual() -> str:
 
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, añadir_tareas,
-               configurar_lanzamiento,
+               configurar_lanzamiento, integrar_run,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
                instalar_proyecto, confiar_gate, correr_gate, iniciar_loop, estado_loop,
