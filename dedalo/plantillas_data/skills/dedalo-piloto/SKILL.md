@@ -12,5 +12,5 @@ description: Pilot a running Dédalo loop spending few tokens. Use when you laun
 - Read `cola_log` only after an event, with few lines (20–40).
 - On `bloqueo`: `leer_incidencias` for that task; fix or leave a `pista_tarea`.
 - On `cuota`: nothing to do; it resumes alone (or the fallback chain goes on).
-- To add work while it runs use `añadir_tareas`, never edit plan.md by hand.
+- To add work while it runs use `agregar_tareas`, never edit plan.md by hand.
 - Tell the user only what needs a decision.
