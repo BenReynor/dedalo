@@ -118,7 +118,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] Log por ejecución y texto del agente aparte
   criterio: cada run empieza con una línea de cabecera fija (`== RUN <id> INICIADO ==`) y `cola_log`/estado solo muestran líneas del run actual; progreso.log solo tiene eventos de una línea con formato fijo (hora, run, tarea, tipo, mensaje) y el texto completo del agente, del revisor y la salida del gate van a `.dedalo/estado/iter_<run>_<n>.md`, enlazado desde el evento; la GUI de Logs puede abrir ese detalle; tests del formato y de que un texto del agente con «limit» o «fin» no aparece como evento (error 6, mejora 5)
 
-- [ ] Vueltas según las tareas pendientes y lanzamiento configurable por MCP
+- [x] Vueltas según las tareas pendientes y lanzamiento configurable por MCP
+  nota: el «máximo de agentes en paralelo» se añadirá a configurar_lanzamiento con la FASE 4.
   criterio: el máximo de iteraciones por defecto es «tareas pendientes + 30 %» (mínimo +3) en vez de un número fijo; sigue pudiendo fijarse a mano; el MCP gana `configurar_lanzamiento(nombre, …)` (iteraciones, agentes, modelos, revisor, presupuesto, máximo de agentes en paralelo) que valida y guarda en proyectos.json, para no editarlo a mano; tests del cálculo y de la validación
 
 - [ ] Fallos conocidos pendientes y ramas acumuladas

@@ -1278,7 +1278,7 @@ class PanelEjecucion(QWidget):
                   self._crear_lineedit(cfg.LAUNCH_DEFECTO["hasta"], "22:00"))
         self.txt_hasta = g.itemAtPosition(0, 1).widget()
 
-        add_field(1, t("Max iterations:"),
+        add_field(1, t("Max iterations (0 = automatic):"),
                   self._crear_lineedit(str(cfg.LAUNCH_DEFECTO["iteraciones"])))
         self.txt_iter = g.itemAtPosition(1, 1).widget()
 
@@ -1555,7 +1555,7 @@ class PanelEjecucion(QWidget):
             "push": self.chk_push.isChecked(),
             "iteraciones": int(_numero(self.txt_iter.text(),
                                         cfg.LAUNCH_DEFECTO["iteraciones"],
-                                        int, minimo=1)),
+                                        int, minimo=0)),
             "agente_cli": self.cmb_agente_cli.currentData() or "auto",
             "agente": self.cmb_agente.currentText(),
             "revisor_cli": self.cmb_revisor_cli.currentData() or "auto",

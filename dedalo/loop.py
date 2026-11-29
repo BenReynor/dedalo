@@ -105,6 +105,33 @@ def con_venv_del_proyecto(environ, proyecto):
             return env
     return environ
 
+def iteraciones_auto(pendientes):
+    """Default iteration cap: pending tasks + 30 % (at least +3) for retries."""
+    return pendientes + max(3, -(-pendientes * 3 // 10))
+
+
+def iteraciones_para(valor, plan_md):
+    """MAX_ITER as given, or automatic (0 / empty / "auto") from plan.md.
+
+    A fixed 40 either cut a 60-task plan short or let a 5-task one spin; the
+    cap now follows the plan, and a number set by hand still wins.
+    """
+    try:
+        n = int(str(valor).strip() or 0)
+    except ValueError:
+        n = 0
+    if n > 0:
+        return n
+    try:
+        from .plan import Plan
+        plan = Plan(plan_md)
+        plan.cargar()
+        pendientes = plan.conteo()[0]
+    except Exception:  # noqa: BLE001 - a bad plan is reported later by the loop
+        pendientes = 0
+    return iteraciones_auto(pendientes)
+
+
 PATH_BASELINE = "path_baseline.txt"
 TAREAS_NUEVAS = "tareas_nuevas.md"
 
@@ -198,7 +225,7 @@ class Config:
         self.ultimo_motivo = None  # dict of the last failure of the current task
         self.vivo = estado_loop.NULO  # live state for observers (set by run)
 
-        self.max_iter = int(env.get("MAX_ITER", "40"))
+        self.max_iter = iteraciones_para(env.get("MAX_ITER", "0"), args.plan)
         self.timeout_por_tarea = int(env.get("TIMEOUT_POR_TAREA", "900"))
         self.timeout_navegador = int(env.get("TIMEOUT_NAVEGADOR", "60"))
         self.max_reintentos = 2  # hardcoded in the script (not passed via env)
