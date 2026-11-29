@@ -569,48 +569,6 @@ def run_agente(cfg, agente, salida, modelo, prompt, tarea, iteracion, *,
     return rc, dict(vivo)
 
 
-def run_navegador(cfg, salida, modelo, tarea, agente):
-    """Context navigator prior to the task; agent rc (run_navegador).
-    A failure here only means less context: it does not abort the loop."""
-    binario = cli_agente(agente, cfg)
-    if not binario or not agente_ok(agente, cfg):
-        return 1, {}
-    prompt = (f"Tarea: {tarea}\n"
-              f"Repo: {cfg.proyecto}\n"
-              "Encuentra archivos, tests y endpoints relevantes. Lista concisa "
-              "(máx 30 líneas):\n"
-              "ARCHIVOS: ruta/archivo.py\n"
-              "TESTS: ruta/test.py::test_x\n"
-              "ENDPOINTS: GET /api/...\n"
-              "MODELOS: Modulo.servicio")
-    if agente == "codex":
-        return run_agente(cfg, agente, salida, modelo, prompt, tarea, 0,
-                          timeout=cfg.timeout_navegador, rol="lectura")
-    entrada = None
-    entorno = cfg.environ
-    if agente == "opencode":
-        cmd = _argv_opencode(
-            binario, cfg,
-            cfg.environ.get("OPENCODE_AGENT_NAV") or OPENCODE_AGENTE_LECTURA,
-            modelo, prompt)
-        entorno = entorno_opencode(binario, entorno, cfg.proyecto)
-    elif agente == "claude":
-        cmd = argv_claude(binario, cfg, "lectura", modelo)
-        entrada = prompt.encode("utf-8")
-    else:
-        return 1, {}
-    salida_err = salida + ".err"
-    vivo = EN_CURSO
-    t0 = ahora_ms()
-    with open(salida, "wb") as fout, open(salida_err, "wb") as ferr:
-        rc, _s, _t = run_con_timeout(
-            cmd, cfg.timeout_navegador, env=entorno, cwd=cfg.proyecto,
-            stdout=fout, stderr=ferr, vivo=vivo, entrada=entrada)
-    dur = ahora_ms() - t0
-    registrar_metrica(cfg, agente, modelo, dur, rc, salida, tarea, 0)
-    return rc, dict(vivo)
-
-
 def _bloque_gate_ok(gate_ok):
     """Reviewer prompt block: what the gate already verified on this diff."""
     if not gate_ok.strip():

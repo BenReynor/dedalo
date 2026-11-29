@@ -60,11 +60,10 @@ There is also `install.sh` (environment + desktop shortcut).
 | `dedalo/loop.py` | Loop engine: agent → gate → reviewer → commit. |
 | `dedalo/gate.py` | Runs the checks (`gate_checks/`) and decides green/red. |
 | `dedalo/mcp_server.py` | MCP server over stdio (integration with agents/editors). |
-| `dedalo/plantillas_data/dedalo.sh` | Bash port of the loop (superseded by the GUI). |
 | `dedalo/plantillas_data/gate.sh`, `mapear.sh` | Gate and mapping for the user's project. |
 | `dedalo/plantillas_data/` | Templates copied into every project: `plan.md`, `lecciones.md`, `CONTEXTO.md`, `gate_checks/`, icon. |
 
-Installing the templates into a project creates `.dedalo/scripts/{dedalo.sh,gate.sh,mapear.sh,gate_checks/}`,
+Installing the templates into a project creates `.dedalo/scripts/{gate.sh,mapear.sh,gate_checks/}`,
 `plan.md`, `lecciones.md`, `CONTEXTO.md` and tweaks the `.gitignore` to keep the framework
 out of the user's repo.
 
@@ -76,7 +75,7 @@ python -m dedalo.gate --proyecto RUTA  # gate only (exit 0 green / ≠0 red)
 python -m dedalo.mcp_server            # servidor MCP (stdio)
 ```
 
-`dedalo.sh` (bash port, deprecated) and the packaged `entrypoint` accept
+The packaged `entrypoint` accepts
 `--dedalo-loop`, `--dedalo-gate`, `--dedalo-mcp`. The engine is configured via
 environment variables (see the table in the [README](../README.md#-loop-environment-variables)).
 
@@ -126,7 +125,6 @@ Example configuration in an MCP client (opencode):
 | `~/.config/dedalo/models_dev.json` | Model catalog. |
 | `<proyecto>/plan.md`, `lecciones.md`, `CONTEXTO.md` | Project-owned files. |
 | `<proyecto>/.dedalo/estado/` | Run state (`progreso.log`, `metrics.jsonl`, ...). |
-| `<proyecto>/.dedalo/fichas/` | Opt-in JSON fichas per accepted task (`index.jsonl` + one file each). |
 
 The config directory is created with `0700` permissions.
 

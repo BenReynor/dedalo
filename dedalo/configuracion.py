@@ -34,12 +34,7 @@ SIDEBAR_ANCHO = 220
 MOTION = True
 
 # ----- Thermal safety -----
-SEGURIDAD_DEFECTO = {
-    "activo": True,
-    "ver": False,
-    "umbral": 85,
-    "segundos": 5,
-}
+SEGURIDAD_DEFECTO = {}  # the thermal shutdown it configured was removed
 
 # ----- Launch default values -----
 LAUNCH_DEFECTO = {
@@ -51,14 +46,9 @@ LAUNCH_DEFECTO = {
     "costo_iter": 0.50,
     "dual": True,
     "push": True,
-    "voz": False,
-    # Opt-in: writes a JSON ficha per accepted task using an extra agent call.
-    "fichas": False,
 }
 
 # ----- Navigator (context search before each task) -----
-NAVEGADOR_DEFECTO = False
-MODELO_NAVEGADOR_SUGERIDO = "opencode/big-pickle"
 
 # ----- Webhooks (push notifications) -----
 WEBHOOK_DEFECTO = {
@@ -95,11 +85,9 @@ TIMEOUT_OPENCODE = 20
 TIMEOUT_GIT = 20
 TIMEOUT_SENSORES = 5
 TIMEOUT_CATALOGO = 15
-TIMEOUT_NAVEGADOR = 60
 
 # ----- Timers (ms) -----
 TIMER_TAIL_MS = 1000
-TIMER_TEMP_MS = 1000
 TIMER_NET_MS = 15000
 TIMER_METRICAS_MS = 5000
 TAIL_LOG_BYTES = 4000

@@ -614,7 +614,6 @@ def _iniciar(nombre, memoria_baja=False):
         "agente_tarea": plan["agente_tarea"],
         "agente_revisor": plan["agente_revisor"],
         "revision_manual": bool(conf.get("revision_manual")),
-        "fichas": bool(conf.get("fichas")),
     }, ensure_ascii=False, indent=2)
 
 

@@ -7,8 +7,8 @@ process with the same configuration. No PySide dependencies: the MCP
 server imports this module without dragging in Qt.
 
 The environment contract is that of dedalo.sh / loop.Config: same variables
-MAX_ITER, AGENTE_TAREA, AGENTES_PREFERIDOS, MODELO_*, NAVEGADOR, REVISION_DUAL,
-VOZ, MAX_COSTO, COSTO_POR_ITER, REVISION_MANUAL and CLI_<AGENTE>.
+MAX_ITER, AGENTE_TAREA, AGENTES_PREFERIDOS, MODELO_*, REVISION_DUAL,
+MAX_COSTO, COSTO_POR_ITER, REVISION_MANUAL and CLI_<AGENTE>.
 
 For security, the engine environment is not the caller's full environment: only
 an allowlist of names crosses over (`filtrar_entorno`), so unrelated secrets
@@ -250,15 +250,11 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
     modelo_revisor = _modelo_para(agente_revisor, conf.get("revisor", ""))
     env["MODELO_TAREA"] = modelo_tarea
     env["MODELO_REVISOR"] = modelo_revisor
-    env["NAVEGADOR"] = "1" if nav.get("activo") else "0"
-    env["MODELO_NAVEGADOR"] = (nav.get("modelo") or "") if nav.get("activo") else ""
     env["REVISION_DUAL"] = "1" if conf.get("dual", True) else "0"
-    env["VOZ"] = "1" if conf.get("voz", False) else "0"
     env["MAX_COSTO"] = str(conf.get("costo_max", 0))
     env["COSTO_POR_ITER"] = str(
         conf.get("costo_iter", cfg.LAUNCH_DEFECTO["costo_iter"]))
     env["REVISION_MANUAL"] = "1" if conf.get("revision_manual", False) else "0"
-    env["FICHA_ACTIVA"] = "1" if conf.get("fichas", False) else "0"
     # Judge model chosen apart from the task model (only if it suits the judge CLI).
     modelo_juez = _modelo_para(agente_tarea, conf.get("modelo_juez", ""))
     if modelo_juez:

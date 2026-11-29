@@ -138,7 +138,7 @@ python -m dedalo
 | **Mapa** | Visor de `mapeo.txt`: módulos, tests (con sus nombres), rutas HTTP (Django, Flask, FastAPI, Express, actix/axum, Go) y comandos CLI (argparse, click/typer). Se genera en Python para cualquier stack; **Regenerar** lo reconstruye. Un `mapear.sh` que hayas personalizado sigue teniendo prioridad. |
 | **Métricas** | Panel en tiempo real: tareas hechas por iteración, coste estimado acumulado (ámbar), gate OK/FAIL, revisor PASS/FAIL. Exporta CSV. |
 | **Git** | Historial de commits del proyecto, revertir rápido. |
-| **Seguridad** | Límite de temperatura de la CPU (apagado seguro), webhooks (Telegram, Discord, WhatsApp). |
+| **Seguridad** | Notificaciones al móvil (Telegram, Discord, WhatsApp). |
 
 > **Contexto del proyecto (`CONTEXTO.md`)**: un archivo permanente que describe
 > *de qué va el proyecto* (qué hace, requisitos, filosofía, estructura). El loop
@@ -271,10 +271,7 @@ como salvaguarda y mira el panel de tu proveedor para las cifras reales.
 - **Pon un tope de gasto.** `MAX_COSTO` limita el gasto **estimado** (intentos ×
   `COSTO_POR_ITER`, en USD); es una salvaguarda, no la factura de tu proveedor.
   Ponlo antes de dejar el loop solo.
-- **Las fichas JSON son opcionales.** La pestaña Ejecutar tiene una casilla para
-  escribir un `.dedalo/fichas/*.json` por tarea aceptada. Usa una llamada extra
-  al agente, así que está desactivada por defecto; un fallo nunca bloquea el commit.
-- **No edites a mano los 3 scripts del framework** (`dedalo.sh`, `gate.sh`,
+- **No edites a mano los scripts del framework** (`gate.sh`,
   `mapear.sh`): se renuevan al abrir el proyecto. Si los tocas, haz commit antes.
 - **Mantén el gate rápido.** Se ejecuta en cada iteración; un gate lento
   ralentiza todo el ciclo.
@@ -397,7 +394,7 @@ Conviene saber qué toca la app en cada caso:
 |---|---|
 | Archivos que faltan (`plan.md`, `lecciones.md`, `CONTEXTO.md`, `.gitignore`, scripts) | Los copia de la plantilla. **Nunca sobrescribe un archivo existente.** |
 | `plan.md`, `lecciones.md`, `CONTEXTO.md`, `.dedalo/scripts/gate_checks/*` | Contenido tuyo. Nunca se compara ni se sobrescribe. |
-| `dedalo.sh`, `gate.sh`, `mapear.sh` (en `.dedalo/scripts/`) | **Se sobrescriben** al abrir el proyecto si difieren de la plantilla. Si los editaste a mano, haz commit antes. |
+| `gate.sh`, `mapear.sh` (en `.dedalo/scripts/`) | **Se sobrescriben** al abrir el proyecto si difieren de la plantilla. Si los editaste a mano, haz commit antes. |
 | Un proyecto instalado con una versión antigua | Sus archivos del framework en la raíz pasan a `.dedalo/` una vez, automáticamente. |
 | Directorio sin repo de git | Ejecuta `git init -b master` y hace un commit inicial con lo que haya (`git add -A`). |
 
@@ -427,7 +424,6 @@ mi-proyecto/
 ├── CONTEXTO.md        # contexto permanente (se inyecta al agente y al revisor)
 └── .dedalo/           # código del framework + estado de ejecución (en .gitignore)
     ├── scripts/
-    │   ├── dedalo.sh  # motor bash (OBSOLETO; la interfaz usa el motor Python)
     │   ├── gate.sh    # comprobaciones (tests, lint, etc.)
     │   ├── mapear.sh  # genera mapeo.txt
     │   └── gate_checks/ # TUS checks: nunca se sobrescriben
@@ -448,7 +444,7 @@ Aquí conviven dos tipos de archivos:
   viven dentro de `.dedalo/` (ignorado por git), así que no se commitean por
   defecto. Guarda una copia fuera de `.dedalo/` (o añádelos a la fuerza) si los
   quieres versionados.
-- **Del framework:** los scripts (`dedalo.sh`, `gate.sh`, `mapear.sh`), sus
+- **Del framework:** los scripts (`gate.sh`, `mapear.sh`), sus
   versiones portables en Python y todo lo que hay en `.dedalo/estado/` y
   `.dedalo/review/`. Los que faltan se recrean, y los scripts se actualizan desde
   la plantilla (con una copia con fecha) cuando difieren. `.gitignore` mantiene
@@ -467,10 +463,10 @@ Créalo como prefieras (p. ej. `uv venv` + `uv pip install -r requirements.txt`)
 El motor del loop es `dedalo/loop.py` (una versión del script original, nacida en
 `W2`, con el mismo log y la misma observabilidad). La interfaz lo lanza con su
 propio intérprete (`python -m dedalo.loop`, o `--dedalo-loop` dentro del binario
-empaquetado) y ya no necesita bash para arrancar. Los archivos `dedalo.sh`,
-`gate.sh` y `mapear.sh` se copian automáticamente al crear o abrir un proyecto
-desde la plantilla del repo (`dedalo/plantillas_data/`); `dedalo.sh` se conserva
-como referencia y para ejecuciones manuales en una terminal POSIX.
+empaquetado) y ya no necesita bash para arrancar. Los archivos `gate.sh` y `mapear.sh`
+se copian solos al crear o abrir un proyecto desde la plantilla del repo
+(`dedalo/plantillas_data/`). El antiguo motor bash `dedalo.sh` se retiró en
+Dédalo 3; los proyectos que aún lo tengan pueden borrarlo.
 
 ---
 
@@ -563,7 +559,7 @@ los tokens de los webhooks y los ajustes de la ventana.
 | Sistema | Estado |
 |----|--------|
 | **Linux** | ✅ **Soportado.** Entorno de referencia: uso diario más los tests del CI. |
-| **Windows** | 🧪 **Experimental.** El CI ejecuta todos los tests en `windows-latest` con Git Bash real. La interfaz, el loop (`dedalo/loop.py`) y el gate (`dedalo/gate.py`) son motores nativos en Python lanzados con el intérprete de la propia app, así que **no hace falta Git Bash** (`os.pathsep`, sufijos `.exe`/`.cmd`). **Sin probar en un PC real:** instalador y acceso directo, bandeja y un loop real con opencode, codex o claude. Bash (Git Bash o WSL) solo hace falta para el motor bash opcional (`dedalo.sh`) o un `mapear.sh` personalizado; el mapa del proyecto se genera en Python. |
+| **Windows** | 🧪 **Experimental.** El CI ejecuta todos los tests en `windows-latest` con Git Bash real. La interfaz, el loop (`dedalo/loop.py`) y el gate (`dedalo/gate.py`) son motores nativos en Python lanzados con el intérprete de la propia app, así que **no hace falta Git Bash** (`os.pathsep`, sufijos `.exe`/`.cmd`). **Sin probar en un PC real:** instalador y acceso directo, bandeja y un loop real con opencode, codex o claude. Bash (Git Bash o WSL) solo hace falta para un `mapear.sh` personalizado; el mapa del proyecto se genera en Python. |
 
 Lo que ya es independiente del sistema: los finales de línea de los `.sh`
 (`.gitattributes` fuerza `eol=lf`, así un `clone` en Windows con `autocrlf` ya
@@ -632,17 +628,8 @@ interfaz las rellena desde el formulario Ejecutar). Las más útiles:
 | `TIMEOUT_REVISION_MANUAL` | Segundos máximos de espera de la aprobación manual; al vencer, la tarea se marca `[B]` y el loop sigue (`0` = sin límite). Por defecto: `1800`. |
 | `MAX_COSTO` | Presupuesto estimado en USD, comprobado antes de cada iteración (`0` = sin límite). |
 | `COSTO_POR_ITER` | USD estimados por intento (por defecto `0.50`); la revisión dual suma la mitad. |
-| `VOZ` | `1` activa avisos con `notify-send`/`spd-say`. |
-| `NAVEGADOR` / `MODELO_NAVEGADOR` | Navegador de contexto automático antes de cada tarea. |
 | `CRITERIO` | Se extrae de la línea `criterio:` bajo la tarea en `plan.md`. |
 | `REVISION_APRUEBA_AGENTE` | `1` deja que un agente piloto apruebe su propia revisión manual (por defecto `0`: el `APPROVE` de un agente se ignora y el loop sigue esperando a una persona). |
-| `FICHA_ACTIVA` | `1` escribe una ficha JSON por tarea aceptada en `.dedalo/fichas/` (por defecto `0`: desactivado, sin tokens extra). |
-| `AGENTE_FICHA` / `MODELO_FICHA` | Agente/modelo del observador de fichas (`auto` = el mismo que la tarea). |
-| `TIMEOUT_FICHA` | Segundos para la llamada del observador (por defecto `120`). |
-| `FICHAS_DIR` | Sustituye `.dedalo/fichas` (relativo al proyecto o absoluto). |
-| `FICHA_MAX_DIFF` | Caracteres máximos del diff guardados en la ficha (por defecto `12000`). |
-| `FICHA_MAX_SALIDA` | Caracteres máximos de la salida del gate/agente (por defecto `20000`). |
-| `FICHA_DIFF_COMPLETO` | `1` guarda el diff completo (por defecto `0`). |
 | `RETOMAR` | `1` (por defecto) continúa la última ejecución interrumpida; `0` empieza desde la rama base. |
 | `BASELINE` | `auto` (por defecto) tolera en un proyecto nuevo los checks que ya fallaban; `estricto` aborta siempre. |
 | `CODEX_RED_TAREA` | `1` (por defecto) da red al agente de tareas de Codex (descargar crates/paquetes); `0` la corta. |
@@ -651,10 +638,6 @@ interfaz las rellena desde el formulario Ejecutar). Las más útiles:
 
 > Mientras espera la `REVISION_MANUAL`, si se cae la red el loop aborta (en vez de
 > quedarse colgado); y si vence `TIMEOUT_REVISION_MANUAL`, la tarea se marca `[B]`.
->
-> Las fichas usan el formato de
-> `dedalo/plantillas_data/skills/ficha-dedalo/SKILL.md`; el motor lo inyecta en
-> el prompt del observador, así que funciona con opencode, Codex y Claude.
 >
 > Estas variables (y todas las que empiezan por `DEDALO_`, `CLI_`, `LC_`,
 > `OPENCODE_` y `CLAUDE_`) se pasan siempre. Cualquier **otra** variable que
@@ -670,20 +653,20 @@ no existe.
 
 - `codex` se invoca con `codex exec --json`, recibe el prompt por stdin y fija
   el directorio del proyecto con `-C`. La tarea usa `workspace-write`; revisor,
-  navegador, juez y ficha usan `read-only`. Los MCP del usuario se desactivan
+  y juez usan `read-only`. Los MCP del usuario se desactivan
   para esas ejecuciones, conservando la configuración y autenticación de Codex.
   El selector acepta `openai/<modelo>` y pasa el identificador sin el prefijo.
   La sesión se comprueba con `codex login status`, sin inferencia. Las métricas
   leen `turn.completed.usage`; el coste sigue siendo una estimación de Dédalo.
   `CODEX_FLAGS` solo añade opciones al agente de tarea. Estas mejoras corresponden
-  al motor Python actual; el antiguo `dedalo.sh` sigue siendo una referencia.
+  al motor Python actual.
   Detalles y verificación: [compatibilidad con Codex](docs/CODEX.md).
 - `opencode` se invoca con `opencode run --agent <agente> --dir <proyecto>`.
   Dédalo define sus propios agentes con `OPENCODE_CONFIG_CONTENT` (combinado con
   tu configuración) y desactiva todos tus servidores MCP en esas ejecuciones, el
   mismo aislamiento que `--strict-mcp-config` en claude:
   - **agente de tarea** (`dedalo-tarea`): puede editar y ejecutar comandos, nunca `git`.
-  - **revisor, juez, navegador y ficha** (`dedalo-lectura`): solo lectura (sin
+  - **revisor y juez** (`dedalo-lectura`): solo lectura (sin
     editar, escribir, bash, subagentes ni web).
   - `OPENCODE_AGENT_TAREA`, `OPENCODE_AGENT_LECTURA`, `OPENCODE_AGENT_NAV` y
     `OPENCODE_AGENT_JUEZ` los sustituyen.
@@ -695,7 +678,7 @@ no existe.
     `pytest`, `python`, `ruff`; node → `npm`, `node`; rust → `cargo`…). Nunca
     `git`: las ramas y los commits los gestiona el loop. `CLAUDE_FLAGS` añade
     opciones extra solo a este rol.
-  - **revisor, juez (`98_criterio`), navegador y ficha:** solo lectura (`Edit`,
+  - **revisor y juez (`98_criterio`):** solo lectura (`Edit`,
     `Write`, `Bash`… no permitidos).
 - `opencode` acepta cualquier `proveedor/modelo`; `codex` acepta modelos de
   OpenAI (`openai/<modelo>`); `claude` acepta modelos de
@@ -971,7 +954,6 @@ dedalo/
 ├── mcp_server.py       # servidor MCP por stdio (herramientas + recursos); extra `mcp`
 ├── plantillas.py       # andamiaje de proyectos
 ├── plantillas_data/    # scripts .sh de plantilla + memoria inicial
-│   ├── dedalo.sh       # loop en BASH (obsoleto; referencia/uso manual)
 │   ├── gate.sh         # gate bash (antiguo/Unix; el loop usa gate.py)
 │   ├── mapear.sh       # mapa del repo
 │   ├── plan.md         # memoria inicial (NO se sobrescribe)

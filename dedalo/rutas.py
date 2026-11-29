@@ -83,10 +83,6 @@ def mapear_sh(proyecto):
     return script(proyecto, "mapear.sh")
 
 
-def dedalo_sh(proyecto):
-    return script(proyecto, "dedalo.sh")
-
-
 def gate_checks(proyecto):
     if es_nuevo(proyecto):
         return os.path.join(dir_scripts(proyecto), "gate_checks")

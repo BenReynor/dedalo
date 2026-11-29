@@ -144,7 +144,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: en el MCP (`resumen_metricas.acumulado`); en la GUI queda para la FASE 3B.
   criterio: además del coste del run, Dédalo guarda el acumulado por proyecto y por fase (sumando metrics.jsonl de todos los runs) y lo muestra en GUI y MCP; con CLIs de suscripción se marca como estimado y, si el CLI la informa, se muestra la hora de reseteo de la cuota; con tokens reales disponibles se calcula con ellos y, si no los hay, se muestra «no disponible» en vez de un número fijo; tests de la suma entre runs y del caso sin tokens (8, 24)
 
-- [ ] Retirar funciones sin uso
+- [x] Retirar funciones sin uso
+  nota: hecho en la rama `retirar-funciones` (sin integrar en main: es un cambio de comportamiento; se integra en dedalo-3).
   criterio: se quitan de la interfaz, el motor, las plantillas y la documentación: apagado por temperatura de CPU, avisos por voz, navegador de contexto, fichas JSON por tarea y el motor antiguo `dedalo.sh` (ningún proyecto registrado las tiene activas, comprobado el 2026-11-08); las claves viejas en `proyectos.json` se ignoran sin error; los proyectos ya instalados siguen funcionando aunque conserven esos archivos; se trabaja en su propia rama; la suite pasa sin los tests de lo retirado
 
 ## FASE 2 — Agente y modelo por tarea, pesos y respaldo
