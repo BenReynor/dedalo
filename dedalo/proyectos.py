@@ -171,8 +171,20 @@ def leer_modelos():
 
 
 def leer_webhooks():
-    """Global webhook configuration (Telegram, Discord, WhatsApp)."""
-    return _leer_archivo().get("webhooks", {})
+    """Global webhook configuration (Telegram, Discord, WhatsApp).
+
+    Tokens live in the system keyring when there is one: plain-text tokens
+    left in proyectos.json by older versions are moved there on first read."""
+    from . import secretos
+    datos = _leer_archivo()
+    config = datos.get("webhooks", {})
+    if secretos.hay_texto_plano(config):
+        movida = secretos.guardar(config)
+        if movida != config:
+            datos["webhooks"] = movida
+            _escribir(datos)
+            config = movida
+    return secretos.leer(config)
 
 
 def leer_sidebar_ancho():
@@ -256,7 +268,8 @@ def guardar(proyectos, tema=None, seguridad=None, webhooks=None, modelos=None,
     if seguridad is not None:
         datos["seguridad"] = seguridad
     if webhooks is not None:
-        datos["webhooks"] = webhooks
+        from . import secretos
+        datos["webhooks"] = secretos.guardar(webhooks)
     if modelos is not None:
         datos["modelos"] = modelos
     _escribir(datos)

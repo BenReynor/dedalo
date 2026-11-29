@@ -37,6 +37,13 @@ for _formato in (QSettings.NativeFormat, QSettings.IniFormat):
 
 
 @pytest.fixture(autouse=True)
+def sin_llavero_real(monkeypatch):
+    """Tests never touch the user's system keyring (tests that need one use a fake)."""
+    from dedalo import secretos
+    monkeypatch.setattr(secretos, "_llavero", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def notificaciones_sin_esperas(monkeypatch):
     """No real pauses between retries."""
     from dedalo import notificaciones
