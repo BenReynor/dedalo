@@ -801,7 +801,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            revisor_cli: str | None = None, revisor: str | None = None,
                            costo_max: float | None = None, hasta: str | None = None,
                            dual: bool | None = None,
-                           reanudar_tras_cuota: bool | None = None) -> str:
+                           reanudar_tras_cuota: bool | None = None,
+                           pausa_por_fase: bool | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -840,7 +841,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
             errores.append("hasta: HH:MM o vacío")
         else:
             cambios["hasta"] = hasta
-    for clave, valor in (("dual", dual), ("reanudar_tras_cuota", reanudar_tras_cuota)):
+    for clave, valor in (("dual", dual), ("reanudar_tras_cuota", reanudar_tras_cuota),
+                         ("pausa_por_fase", pausa_por_fase)):
         if valor is not None:
             cambios[clave] = bool(valor)
     if errores:

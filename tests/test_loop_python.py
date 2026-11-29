@@ -393,3 +393,20 @@ def test_iteraciones_automaticas_siguen_al_plan(tmp_path):
     assert _loop.iteraciones_para("0", str(plan)) == 5
     assert _loop.iteraciones_para("auto", str(plan)) == 5
     assert _loop.iteraciones_para("12", str(plan)) == 12
+
+
+def test_pausa_al_terminar_una_fase(tmp_path):
+    from dedalo import loop as _loop
+    plan = tmp_path / "plan.md"
+    plan.write_text("## FASE 1 | pausa\n- [x] a\n### Verificación manual\n- abrir la app\n"
+                    "## FASE 2\n- [ ] b\n", encoding="utf-8")
+    fase, puntos = _loop._pausa_de_fase(str(plan))
+    assert fase == "## FASE 1 | pausa" and puntos == ["abrir la app"]
+    # without the marker only the project option pauses, and only once
+    plan.write_text("## FASE 1\n- [x] a\n## FASE 2\n- [ ] b\n", encoding="utf-8")
+    assert _loop._pausa_de_fase(str(plan)) is None
+    assert _loop._pausa_de_fase(str(plan), siempre=True)[0] == "## FASE 1"
+    assert _loop._pausa_de_fase(str(plan), siempre=True, ya="## FASE 1") is None
+    # inside a phase (a pending task right after a done one) there is no pause
+    plan.write_text("## FASE 1 | pausa\n- [x] a\n- [ ] b\n", encoding="utf-8")
+    assert _loop._pausa_de_fase(str(plan)) is None
