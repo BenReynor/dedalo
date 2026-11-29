@@ -16,18 +16,20 @@ os.environ.setdefault("DEDALO_SIN_REMOTO", "1")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pytest  # noqa: E402
-from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
-
-from dedalo import configuracion as cfg  # noqa: E402
-from dedalo import consentimiento, loops_estado  # noqa: E402
-
 # The GUI keeps preferences in QSettings (~/.config/dedalo/panel.conf); tests
 # must never write the user's real file.
 import tempfile  # noqa: E402
 
-from PySide6.QtCore import QSettings  # noqa: E402
+import pytest  # noqa: E402
+from PySide6.QtCore import (  # noqa: E402
+    QCoreApplication,
+    QEvent,
+    QSettings,  # noqa: E402
+)
+from PySide6.QtWidgets import QApplication  # noqa: E402
+
+from dedalo import configuracion as cfg  # noqa: E402
+from dedalo import consentimiento, loops_estado  # noqa: E402
 
 _QSETTINGS_TMP = tempfile.mkdtemp(prefix="dedalo-qsettings-")
 for _formato in (QSettings.NativeFormat, QSettings.IniFormat):
