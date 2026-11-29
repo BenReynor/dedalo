@@ -509,3 +509,14 @@ def test_limpiar_borra_lo_integrado_y_conserva_bloqueadas(proyecto, monkeypatch)
     datos = json.loads(m.limpiar("p1", ["dedalo/bloqueadas/2026-11-29_10-00-00/t2"]))
     assert datos["descartadas"] == ["dedalo/bloqueadas/2026-11-29_10-00-00/t2"]
     assert datos["bloqueadas"] == []
+
+
+def test_pista_tarea_llega_al_siguiente_intento_una_vez(proyecto):
+    from dedalo import loop
+    (proyecto / ".dedalo" / "estado").mkdir(parents=True)
+    assert json.loads(m.pista_tarea("p1", "no existe", "x"))["guardada"] is False
+    datos = json.loads(m.pista_tarea("p1", "bloqueada", "usa la API nueva"))
+    assert datos == {"guardada": True, "tarea": "bloqueada", "estado": "bloqueada"}
+    assert json.loads(m.pista_tarea("p1", "4", "por línea"))["tarea"] == "pendiente"
+    assert loop.tomar_pista(str(proyecto), "Bloqueada") == "usa la API nueva"
+    assert loop.tomar_pista(str(proyecto), "bloqueada") == ""

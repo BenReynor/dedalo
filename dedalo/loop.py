@@ -860,6 +860,31 @@ def proxima_tarea(plan_md):
     return None
 
 
+PISTAS = "pistas.json"
+
+
+def _clave_pista(tarea):
+    return re.sub(r"\s+", " ", (tarea or "").strip().lower())[:120]
+
+
+def tomar_pista(proyecto, tarea):
+    """User hint for this task (MCP pista_tarea), consumed once used."""
+    ruta = rutas.estado(proyecto, PISTAS)
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            pistas = json.load(f)
+    except (OSError, ValueError):
+        return ""
+    texto = pistas.pop(_clave_pista(tarea), "") if isinstance(pistas, dict) else ""
+    if texto:
+        try:
+            with open(ruta, "w", encoding="utf-8") as f:
+                json.dump(pistas, f, ensure_ascii=False, indent=2)
+        except OSError:
+            pass
+    return texto
+
+
 def claves_tarea(plan_md):
     """Per-task keys (agente, modelo, peso, revisor, modelo_revisor) of the
     first pending task."""
@@ -1635,6 +1660,10 @@ def _run(cfg):
         nota = cfg.environ.get("DEDALO_RESPALDO_NOTA", "")
         if nota and iteracion == 1:
             pre = nota + " "
+        pista = tomar_pista(cfg.proyecto, tarea)
+        if pista:
+            logx(cfg.log, f"PISTA del usuario para esta tarea: {pista[:200]}")
+            pre += f"PISTA DEL USUARIO (tenla en cuenta antes que nada): {pista} "
         fallos_gate = []  # "[GATE] ✗" lines of failed attempts, for lecciones.md
         detalle_gate = ""  # error lines of the last failed gate (for the lesson)
         checks_gate = []
