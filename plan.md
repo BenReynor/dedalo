@@ -191,8 +191,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 ## FASE 3 — Dependencias, pisos y gates por tarea (todavía un agente a la vez)
 
-- [x] Separar el motor en coordinador y ejecutor de tarea
-  nota: el ejecutor (`ejecutar_tarea`, agente→gate→juez→revisor) se separó del coordinador (`_run`: elige, integra, marca, registra) con un estado explícito (`EstadoTarea`); todos los tests pasan sin cambiarlos. mypy estricto corre en el CI sobre los módulos ya tipados (grafo, versiones); tipar loop.py entero queda como deuda (es grande).
+- [ ] Separar el motor en coordinador y ejecutor de tarea
+  nota: HECHO a medias: el ejecutor (`ejecutar_tarea`, agente→gate→juez→revisor) se separó del coordinador (`_run`) con un estado explícito (`EstadoTarea`) y todos los tests pasan sin cambiarlos; mypy estricto corre en el CI solo sobre grafo y versiones. FALTA: resultado estructurado (estado, coste, informe, motivo), tipos completos en coordinador, ejecutor y adaptadores con mypy estricto sobre ellos, y tests del ejecutor con agentes falsos. Se hace junto con la FASE 4, que necesita esa interfaz.
   criterio: refactor sin cambios de comportamiento: `loop.py` se divide en un **coordinador** (elige tareas, escribe plan/lecciones/mapeo/logs/métricas, integra) y un **ejecutor de tarea** (prepara la rama, lanza agente, gate, revisor y devuelve un resultado estructurado: estado, coste, informe, motivo), con una interfaz que más adelante permita varios ejecutores a la vez; coordinador, ejecutor y adaptadores llevan anotaciones de tipos completas y `mypy` (modo estricto solo para esos módulos) corre en el CI; todos los tests actuales pasan sin cambiarlos y se añaden tests del ejecutor con agentes falsos
 
 - [x] Ids y dependencias en el plan
