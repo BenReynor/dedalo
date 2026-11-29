@@ -264,6 +264,7 @@ class Config:
         self.pausa_por_fase = env.get("PAUSA_POR_FASE", "0") == "1"
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.capturas_cmd = env.get("CAPTURAS_CMD", "")
+        self.revision_cruzada = env.get("REVISION_CRUZADA", "0") == "1"
         self.timeout_por_tarea = int(env.get("TIMEOUT_POR_TAREA", "900"))
         self.max_reintentos = 2  # hardcoded in the script (not passed via env)
         self.agente_tarea = env.get("AGENTE_TAREA", "") or ""
@@ -1578,6 +1579,14 @@ def _run(cfg):
                 cfg.modelo_revisor = ""
             if claves.get("modelo_revisor"):
                 cfg.modelo_revisor = claves["modelo_revisor"]
+        if cfg.revision_cruzada and cfg.revisor and not (claves.get("revisor")
+                                                         or claves.get("modelo_revisor")):
+            revisor, nota = loop_agentes.revisor_cruzado(
+                cfg, cfg.agente_tarea, cfg.modelo_tarea, cfg.revisor, cfg.modelo_revisor)
+            if revisor != cfg.revisor:
+                cfg.revisor, cfg.modelo_revisor = revisor, ""
+            if nota:
+                logx(cfg.log, nota)
             logx(cfg.log, f"Tarea con claves propias: agente={cfg.agente_tarea}"
                           f"{'/' + cfg.modelo_tarea if cfg.modelo_tarea else ''}, "
                           f"revisor={cfg.revisor or 'ninguno'}")
