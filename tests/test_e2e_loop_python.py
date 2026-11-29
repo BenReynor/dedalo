@@ -692,3 +692,21 @@ def test_el_planificador_por_grafo_elige_la_tarea_lista(tmp_path):
     rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
     log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
     assert rc == 1 and "«t9», que no existe" in log
+
+
+def test_gate_por_tarea_y_check_inexistente_rechazado(tmp_path):
+    proyecto = _escenario(tmp_path, "#!/usr/bin/env bash\nexit 0\n")
+    plan = proyecto / "plan.md"
+    plan.write_text("# PLAN\n\n- [ ] t1: crear modulo nuevo\n"
+                    "      criterio: existe src/nuevo.py\n      gate: 01_x\n", encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "gate", cwd=proyecto)
+    rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert "Gate de esta tarea: checks 01_x" in log and "GATE FINAL completo: OK" in log, log[-1500:]
+    plan.write_text("# PLAN\n\n- [ ] t2\n      gate: noexiste\n", encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "malo", cwd=proyecto)
+    rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    assert rc == 1 and "gate: ningún check se llama noexiste" in log

@@ -745,3 +745,28 @@ def test_check_node_sin_package_json_es_aviso(tmp_path):
     env = SimpleNamespace(proyecto=str(tmp_path), aviso=avisos.append,
                           fail=lambda m: avisos.append("FAIL " + m), ok=lambda m: None)
     assert mod.run(env) == 0 and "sin package.json" in avisos[0]
+
+
+def test_plantilla_e2e(tmp_path, monkeypatch):
+    import importlib.util
+    import os
+    import sys as _sys
+    from types import SimpleNamespace
+
+    from dedalo import gate
+    ruta = os.path.join(os.path.dirname(gate.__file__), "plantillas_data", "plantillas",
+                        "e2e", "gate_checks", "90_e2e.py")
+    spec = importlib.util.spec_from_file_location("e2e90", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    eventos = []
+    env = SimpleNamespace(proyecto=str(tmp_path), aviso=lambda m: eventos.append("aviso"),
+                          fail=lambda m: eventos.append("fail"), ok=lambda m: eventos.append("ok"))
+    monkeypatch.delenv("E2E_CMD", raising=False)
+    assert mod.run(env) == 0 and eventos[-1] == "aviso"
+    monkeypatch.setenv("E2E_CMD", f"{_sys.executable} -c 'raise SystemExit(3)'")
+    assert mod.run(env) == 1 and eventos[-1] == "fail"
+    monkeypatch.setenv("E2E_CMD", f"{_sys.executable} -c 'pass'")
+    assert mod.run(env) == 0 and eventos[-1] == "ok"
+    from dedalo import plantillas
+    assert "e2e" in plantillas.disponibles()

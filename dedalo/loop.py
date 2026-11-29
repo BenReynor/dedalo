@@ -819,6 +819,11 @@ def _run_gate(cfg, criterio):
     gate_out = cfg.tmp("gate")
     env = dict(cfg.environ)
     env["CRITERIO"] = _criterio_para_juez(cfg, criterio)
+    # «gate:» / «gate+:» of the current task or phase (never on the baseline).
+    if criterio and getattr(cfg, "gate_sel", ""):
+        env["DEDALO_GATE_SELECCION"] = cfg.gate_sel
+    if criterio and getattr(cfg, "gate_extra", ""):
+        env["DEDALO_GATE_EXTRA"] = cfg.gate_extra
     env["MODELO_JUEZ"] = cfg.modelo_juez
     env["OPENCODE_AGENT_JUEZ"] = cfg.opencode_agente_juez
     if agente_ok("opencode", cfg):
@@ -896,6 +901,38 @@ def claves_tarea(plan_md, titulo=None):
                                            or linea[len("- [ ] "):].strip() == titulo.strip()):
             return claves_de(lineas, i)
     return {}
+
+
+def gate_de_tarea(plan_md, titulo, claves):
+    """(«gate:» selection, «gate+:» command) of a task, inherited from its
+    phase header («| gate: rust» / «| gate+: npm run e2e») when it has none."""
+    sel, extra = claves.get("gate", ""), claves.get("gate+", "")
+    if sel and extra:
+        return sel, extra
+    cabecera = ""
+    for linea in _leer(plan_md).splitlines():
+        if linea.startswith("## "):
+            cabecera = linea
+        elif linea.startswith("- [ ] ") and linea[len("- [ ] "):].strip() == (titulo or "").strip():
+            break
+    m_sel = re.search(r"\|\s*gate:\s*([^|]+)", cabecera)
+    m_extra = re.search(r"\|\s*gate\+:\s*([^|]+)", cabecera)
+    return (sel or (m_sel.group(1).strip() if m_sel else ""),
+            extra or (m_extra.group(1).strip() if m_extra else ""))
+
+
+def gates_invalidos(proyecto, plan_md):
+    """Errors for «gate:» names (tasks and phase headers) matching no check."""
+    from .gate import nombres_sin_check
+    errores = []
+    for i, linea in enumerate(_leer(plan_md).splitlines(), start=1):
+        m = (re.match(r"^[ \t]+gate:[ \t]*(.+?)\s*$", linea)
+             or (re.search(r"\|\s*gate:\s*([^|]+)", linea) if linea.startswith("## ") else None))
+        if m:
+            faltan = nombres_sin_check(proyecto, m.group(1))
+            if faltan:
+                errores.append(f"línea {i}: gate: ningún check se llama {', '.join(faltan)}")
+    return errores
 
 
 def siguiente_tarea(cfg):
@@ -1459,6 +1496,7 @@ def _run(cfg):
     errores_plan = validar_claves(_leer(cfg.plan_md))
     if grafo.con_dependencias(_leer(cfg.plan_md)):
         errores_plan += grafo.validar(_leer(cfg.plan_md))["errores"]
+    errores_plan += gates_invalidos(cfg.proyecto, cfg.plan_md)
     if errores_plan:
         mensaje(cfg, "[dedalo] ✗ plan.md tiene claves de tarea no válidas:\n  "
                      + "\n  ".join(errores_plan))
@@ -1634,6 +1672,12 @@ def _run(cfg):
                 cfg.revisor, cfg.modelo_revisor = revisor, ""
             if nota:
                 logx(cfg.log, nota)
+        cfg.gate_sel, cfg.gate_extra = gate_de_tarea(cfg.plan_md, tarea, claves)
+        if cfg.gate_sel or cfg.gate_extra:
+            cfg.gate_parcial = True
+            logx(cfg.log, "Gate de esta tarea: "
+                          + (f"checks {cfg.gate_sel}" if cfg.gate_sel else "completo")
+                          + (f" + «{cfg.gate_extra}»" if cfg.gate_extra else ""))
         fecha_run = rama_run.split("/")[1]
         rama_tarea = f"dedalo/tareas/{fecha_run}/t{iteracion}"
         criterio = criterio_tarea(cfg.plan_md, tarea) or ""
@@ -2309,6 +2353,15 @@ def _run(cfg):
         else:
             mensaje(cfg, "[dedalo] ℹ sin remote origin (repo no creado). "
                          "Trabajo queda local.")
+
+    if getattr(cfg, "gate_parcial", False):
+        # Tasks ran only part of the gate: the run ends with the whole of it.
+        cfg.gate_sel = cfg.gate_extra = ""
+        rc_final, out_final = _run_gate(cfg, "")
+        logx(cfg.log, "GATE FINAL completo: " + ("OK" if rc_final == 0 else
+                      "FALLÓ (" + ", ".join(checks_fallidos(_leer(out_final))) + ")"))
+        if rc_final != 0:
+            _notificar(cfg, "error", detalle="el gate completo final falló")
 
     # Branches whose work is already in the main line are noise (BUGS_CONOCIDOS
     # #3). Without a work branch the run branch IS the result: keep it.
