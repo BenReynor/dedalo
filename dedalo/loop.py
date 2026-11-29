@@ -21,6 +21,7 @@ import filecmp
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -130,6 +131,42 @@ def iteraciones_para(valor, plan_md):
     return iteraciones_auto(pendientes)
 
 
+PREFIJO_UI = "UI:"
+TIMEOUT_CAPTURAS = 180
+
+
+def capturas_ui(cfg, iteracion, tarea, correr=subprocess.run):
+    """PNG screenshots for the reviewer of a «UI:» task (opt-in).
+
+    Visible defects (duplicated or untranslated texts, cut labels, shifting
+    bars) passed the gate and the reviewer, who only saw the diff. With the
+    project option capturas_cmd, that command (Xvfb, Playwright… the project's
+    choice) is run with CAPTURAS_DIR set; the PNGs it leaves there go to the
+    reviewer. A failing command only logs a warning.
+    """
+    cmd = (getattr(cfg, "capturas_cmd", "") or "").strip()
+    if not cmd or not (tarea or "").strip().upper().startswith(PREFIJO_UI):
+        return []
+    destino = rutas.estado(cfg.proyecto, f"capturas_iter_{iteracion}")
+    try:
+        shutil.rmtree(destino, ignore_errors=True)
+        os.makedirs(destino, exist_ok=True)
+        env = dict(cfg.environ, CAPTURAS_DIR=destino)
+        p = correr(shlex.split(cmd), cwd=cfg.proyecto, env=env, capture_output=True,
+                   text=True, timeout=TIMEOUT_CAPTURAS)
+        if p.returncode != 0:
+            logx(cfg.log, f"AVISO: capturas_cmd salió con rc={p.returncode}; el "
+                          "revisor sigue sin capturas")
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        logx(cfg.log, f"AVISO: no se pudieron hacer las capturas ({e})")
+        return []
+    capturas = sorted(os.path.join(destino, f) for f in os.listdir(destino)
+                      if f.lower().endswith(".png"))[:8]
+    if capturas:
+        logx(cfg.log, f"CAPTURAS para el revisor: {len(capturas)} en {destino}")
+    return capturas
+
+
 PATH_BASELINE = "path_baseline.txt"
 TAREAS_NUEVAS = "tareas_nuevas.md"
 
@@ -226,6 +263,7 @@ class Config:
         self.max_iter = iteraciones_para(env.get("MAX_ITER", "0"), args.plan)
         self.pausa_por_fase = env.get("PAUSA_POR_FASE", "0") == "1"
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
+        self.capturas_cmd = env.get("CAPTURAS_CMD", "")
         self.timeout_por_tarea = int(env.get("TIMEOUT_POR_TAREA", "900"))
         self.max_reintentos = 2  # hardcoded in the script (not passed via env)
         self.agente_tarea = env.get("AGENTE_TAREA", "") or ""
@@ -1805,7 +1843,8 @@ def _run(cfg):
                         f"{vstat}\n{vdiff}" if vdiff else vstat,
                         gate_ok="\n".join(
                             li for li in gate_salida.splitlines()
-                            if li.startswith("[GATE] ✓")))
+                            if li.startswith("[GATE] ✓")),
+                        capturas=capturas_ui(cfg, iteracion, tarea))
                     resultado_revision = resultado or "fail"
                     if resultado in ("pass", "fail", "sin_respuesta"):
                         loop_agentes.registrar_revision(

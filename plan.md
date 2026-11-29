@@ -110,7 +110,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: veredictos del revisor y del juez en metrics.jsonl (`tipo: revision`), tasa en resumen_metricas, opción `revisor_estricto`; mostrarlo en la GUI queda para la FASE 3B.
   criterio: metrics.jsonl guarda por iteración el veredicto del revisor y del juez, qué encontraron y si el gate falló después de un PASS del revisor; la GUI/`resumen_metricas` muestran la tasa de hallazgos del revisor; opción «revisor estricto» con lista de comprobación (criterio punto por punto, tests nuevos que fallan sin el cambio, textos de UI e i18n); tests del registro y del prompt estricto (mejora 8)
 
-- [ ] Capturas de la interfaz para el revisor
+- [x] Capturas de la interfaz para el revisor
+  nota: rama `mejora/capturas-revisor`; el comando de captura lo pone el proyecto (`capturas_cmd`), Dédalo no instala Xvfb ni Playwright.
   criterio: check opcional que, en las tareas cuyo título empieza por «UI:», hace capturas de las pantallas clave (Xvfb o Playwright) y se las pasa al revisor, para que vea fallos visibles que hoy pasan el gate y el revisor (textos duplicados, etiquetas cortadas, barras que se desplazan, textos sin traducir); configurable por proyecto y sin efecto si no se activa; tests con un proyecto de ejemplo (1)
 
 - [x] Integrar el run en la rama padre al terminar

@@ -360,3 +360,25 @@ def test_revisor_estricto_y_registro_de_revisiones(tmp_path, codex):
         r = resumen_revisor(str(tmp_path))
     assert r == {'revisiones': 2, 'rechazos': 1, 'con_notas': 1, 'juez_rechazos': 0,
                  'tasa_hallazgos': 1.0}
+
+
+def test_capturas_ui_llegan_al_revisor(tmp_path, codex):
+    import sys as _sys
+    from types import SimpleNamespace
+
+    from dedalo import loop as _loop
+    (tmp_path / '.dedalo' / 'estado').mkdir(parents=True)
+    script = tmp_path / 'capturar.py'
+    script.write_text("import os\nopen(os.path.join(os.environ['CAPTURAS_DIR'], 'inicio.png'), 'wb')"
+                      ".write(b'\\x89PNG')\n", encoding='utf-8')
+    cfg = SimpleNamespace(proyecto=str(tmp_path), environ=dict(os.environ),
+                          log=str(tmp_path / 'progreso.log'),
+                          capturas_cmd=f"{_sys.executable} {script}")
+    assert _loop.capturas_ui(cfg, 1, 'Ajustar el menú') == []  # not a UI: task
+    capturas = _loop.capturas_ui(cfg, 1, 'UI: ajustar el menú')
+    assert len(capturas) == 1 and capturas[0].endswith('inicio.png')
+    rcfg = config(tmp_path, codex)
+    revisar_diff(rcfg, 'codex', 'UI: menú', 'diff', capturas=capturas)
+    inv = json.loads((tmp_path / 'invocation.json').read_text())
+    assert f'--image={capturas[0]}' in inv['args'] and inv['args'][-1] == '-'
+    assert 'Capturas de la interfaz' in inv['prompt']
