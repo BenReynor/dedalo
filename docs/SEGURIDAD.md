@@ -16,9 +16,27 @@ what it protects against, what it does not, and which options tighten it.
 
 ## What it does not protect against
 
-- An agent running with network access can still reach the internet during
-  its task. Turn the network off for Codex with `red_agente: false`, or run
-  in an isolated mode (planned: containers / bubblewrap).
+- Without the isolated mode, an agent with network access can still reach
+  the internet during its task (turn it off for Codex with `red_agente: false`).
+
+## Isolated mode (`aislar`)
+
+«Isolate agents and gate» (Run panel, or `configurar_lanzamiento(aislar=true)`)
+runs the task agent, the reviewer and the gate with its judge in a sandbox:
+bubblewrap on Linux, or Podman/Docker with an image you set in `aislar_imagen`
+(it must contain the agent CLIs). Inside there is only the repo copy
+(read-write), the system and the toolchains read-only, and a home of its own
+per project with a copy of the agent's login. The rest of your home (SSH keys,
+browser, other projects) does not exist there. The network is closed: the only
+way out is a proxy run by Dédalo that lets through the model provider's hosts
+and the package registries (`red_permitida`, editable in the GUI), and logs
+everything it refuses. Only refreshed credential files go back to your home,
+never settings, hooks or MCP configs. If no sandbox tool is available Dédalo
+says so and asks whether to run once without isolation. The status bar shows
+«🔒 isolated» and `estado_loop` returns `aislado`.
+
+Limits: tools that ignore `HTTPS_PROXY` simply get no network. Package
+installs need their registry in the list. Containers need an image you build.
 - A reviewer is a model: it can miss things. Keep manual review on for
   repositories you do not trust (`revision_manual`).
 - Notification tokens (Telegram, Discord, WhatsApp) are stored in

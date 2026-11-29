@@ -861,3 +861,76 @@ def test_copia_de_trabajo_con_dependencias_enlazadas(tmp_path, monkeypatch):
         _loop.main([str(proyecto / "plan.md")])
     log = (proyecto / ".dedalo" / "estado" / "progreso.log").read_text(encoding="utf-8")
     assert log.count("COPIA DE TRABAJO") >= 2, log[-1500:]
+
+
+@pytest.mark.skipif(not (sys.platform.startswith("linux") and shutil.which("bwrap")),
+                    reason="bubblewrap no instalado")
+def test_run_aislado_con_bwrap(tmp_path, monkeypatch):
+    """A full run with aislar: the agent and the gate run in bubblewrap, the
+    agent cannot see a secret in the home, and the task is still committed."""
+    from unittest import mock
+
+    import dedalo.net
+    from dedalo import loop as _loop
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    secreto = home / ".ssh" / "id_rsa"
+    secreto.write_text("SECRETO", encoding="utf-8")
+    proyecto = tmp_path / "proyecto"
+    proyecto.mkdir()
+    _git("init", "-q", "-b", "master", cwd=proyecto)
+    _git("config", "user.email", "t@t", cwd=proyecto)
+    _git("config", "user.name", "T", cwd=proyecto)
+    (proyecto / ".gitignore").write_text(".dedalo/\n", encoding="utf-8")
+    (proyecto / "plan.md").write_text("# PLAN\n\n- [ ] t1: crear modulo nuevo\n"
+                                      "      criterio: existe src/nuevo.py\n", encoding="utf-8")
+    checks = proyecto / ".dedalo" / "scripts" / "gate_checks"
+    checks.mkdir(parents=True)
+    (checks / "01_x.sh").write_text("#!/usr/bin/env bash\n"
+                                    f"test ! -e '{secreto}' || exit 7\nexit 0\n", encoding="utf-8")
+    (checks / "01_x.sh").chmod(0o755)
+    (proyecto / ".dedalo" / "estado").mkdir()
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "base", cwd=proyecto)
+    bin_ = tmp_path / "bin" / "opencode"
+    bin_.parent.mkdir(parents=True)
+    bin_.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1" = "debug" ]; then echo "{}"; exit 0; fi\n'
+        'if [ "$1" = "session" ]; then echo "[]"; exit 0; fi\n'
+        f"if [ -e '{secreto}' ]; then visto=VISTO; else visto=OCULTO; fi\n"
+        'mkdir -p src\nprintf \'print("nuevo")  # %s\\n\' "$visto" > src/nuevo.py\n'
+        'echo \'{"usage":{"input_tokens":1,"output_tokens":1}}\'\n', encoding="utf-8")
+    bin_.chmod(0o755)
+    for k, v in {**_entorno(bin_), "AISLAR": "1", "AISLAR_RED": "",
+                 "HOME": str(home)}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.chdir(proyecto)
+    with mock.patch.object(dedalo.net, "hay_internet", lambda: True):
+        rc = _loop.main([str(proyecto / "plan.md")])
+    log = (proyecto / ".dedalo" / "estado" / "progreso.log").read_text(encoding="utf-8")
+    assert rc == 0, log[-2500:]
+    assert "AISLADO: agentes y gate en bwrap" in log
+    assert "OCULTO" in (proyecto / "src" / "nuevo.py").read_text(encoding="utf-8")
+    commits = subprocess.run(["git", "log", "--all", "--name-only", "--format="], cwd=proyecto,
+                             capture_output=True, text=True).stdout
+    assert "src/nuevo.py" in commits
+
+
+def test_aislar_sin_herramienta_aborta_o_sigue_si_se_acepta(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from dedalo import aislamiento
+    from dedalo import loop as _loop
+    monkeypatch.setattr(aislamiento, "detectar", lambda **k: "")
+    log = tmp_path / "progreso.log"
+    cfg = SimpleNamespace(aislar=True, aislar_herramienta="", aislar_imagen="",
+                          aislar_o_seguir=False, log=str(log), proyecto=str(tmp_path),
+                          aislamiento=None)
+    monkeypatch.setattr(_loop, "_incidencia", lambda *a, **k: None)
+    monkeypatch.setattr(_loop, "mensaje", lambda *a, **k: None)
+    assert _loop.preparar_aislamiento(cfg) == 1
+    assert "aislamiento pedido pero no disponible" in log.read_text(encoding="utf-8")
+    cfg.aislar_o_seguir = True
+    assert _loop.preparar_aislamiento(cfg) is None and cfg.aislamiento is None
+    assert "sigue SIN aislar" in log.read_text(encoding="utf-8")

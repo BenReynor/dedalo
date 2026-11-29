@@ -43,6 +43,7 @@ from . import (
 )
 from . import configuracion as cfg
 from . import modo_juego as logros
+from .aislamiento import motivo_sin_aislamiento, run_aislado
 from .ajustes import PanelAjustes
 from .carga import PantallaCarga, precalentar_agentes
 from .gate import argv_gate
@@ -261,6 +262,7 @@ class Ventana(QMainWindow):
             # Engine without estado_loop.json (older run): guess from the log.
             vista["e"] = {"fase": fase_actual(rutas.log(p[1]))}
         self.pan_ejec.cabina.actualizar(vista)
+        self.lbl_aislado.setVisible(bool(vista["corriendo"]) and run_aislado(rutas.log(p[1])))
         self.pan_ejec.sincronizar_botones()
         self.pill_loop.set_vista(vista)
         self.pan_plan.marcar_en_curso(
@@ -519,6 +521,9 @@ class Ventana(QMainWindow):
         self.barra_estado = QStatusBar()
         self.estado = QLabel(t("No project"))
         self.barra_estado.addWidget(self.estado)
+        self.lbl_aislado = QLabel(t("🔒 isolated"))
+        self.lbl_aislado.setVisible(False)
+        self.barra_estado.addPermanentWidget(self.lbl_aislado)
         self.pill_loop = LoopPill()
         self.pill_loop.pulsada.connect(
             lambda: self._cambiar_seccion(self._indice_ejecucion()))
@@ -1045,6 +1050,17 @@ class Ventana(QMainWindow):
         self._capturar_lanzamiento()
         self._guardar_config_proyecto()
         conf = self._lanzamiento
+        if conf.get("aislar"):
+            sin = motivo_sin_aislamiento(conf)
+            if sin:
+                resp = QMessageBox.question(
+                    self, t("Isolation not available"),
+                    t("Isolation is on but cannot be used: {motivo}.\n\nRun this time "
+                      "WITHOUT isolation?", motivo=sin),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+                if resp != QMessageBox.Yes:
+                    return
+                conf = {**conf, "aislar_o_seguir": True}  # this launch only
         nav_conf = self.pan_ejec.navegador_config()
 
         base_env = dict(e.split("=", 1) for e in QProcess.systemEnvironment()

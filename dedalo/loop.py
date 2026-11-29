@@ -324,6 +324,14 @@ class Config:
         self.pausa_por_fase = env.get("PAUSA_POR_FASE", "0") == "1"
         # Tasks an agent adds to plan.md wait for approval (tareas_propuestas).
         self.propuestas_con_aprobacion = env.get("PROPUESTAS_CON_APROBACION", "0") == "1"
+        # Isolated mode: agents and gate in a sandbox (bwrap / podman / docker).
+        self.aislar = env.get("AISLAR", "0") == "1"
+        self.aislar_herramienta = env.get("AISLAR_HERRAMIENTA", "")
+        self.aislar_imagen = env.get("AISLAR_IMAGEN", "")
+        self.aislar_o_seguir = env.get("AISLAR_O_SEGUIR", "0") == "1"
+        red = env.get("AISLAR_RED")
+        self.aislar_red = None if red is None else [h for h in red.split(",") if h.strip()]
+        self.aislamiento = None
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.capturas_cmd = env.get("CAPTURAS_CMD", "")
         self.revision_cruzada = env.get("REVISION_CRUZADA", "0") == "1"
@@ -947,9 +955,13 @@ def _run_gate(cfg, criterio):
         # imported instead of this checkout.
         env["PYTHONPATH"] = os.path.dirname(
             os.path.dirname(os.path.abspath(__file__)))
+    argv = argv_gate()
+    if getattr(cfg, "aislamiento", None) is not None:
+        argv, env = cfg.aislamiento.envolver(argv, env, cfg.proyecto,
+                                             escritura=[rutas.dir_estado(cfg.proyecto)])
     with open(gate_out, "wb") as ftee:
         rc, _salida, _t = run_con_timeout(
-            argv_gate(), GATE_TIMEOUT, env=env, cwd=cfg.proyecto,
+            argv, GATE_TIMEOUT, env=env, cwd=cfg.proyecto,
             stdout=ftee, stderr=subprocess.STDOUT, vivo=HIJO)
     contenido = _leer(gate_out)
     if contenido:
@@ -1505,6 +1517,46 @@ def _resumen_bloqueadas(cfg):
     return lineas + extra
 
 
+def preparar_aislamiento(cfg):
+    """Starts the isolated mode when asked (cfg.aislamiento); None to go on,
+    or the exit code when it is asked but impossible and the user did not
+    accept going on without it."""
+    if not getattr(cfg, "aislar", False):
+        return None
+    from . import aislamiento
+    herramienta = aislamiento.detectar(preferida=cfg.aislar_herramienta)
+    motivo = "" if herramienta else "no hay bubblewrap, Podman ni Docker instalados"
+    if herramienta in ("podman", "docker") and not cfg.aislar_imagen:
+        motivo = (f"{herramienta} necesita una imagen con los agentes instalados "
+                  "(opción aislar_imagen)")
+        herramienta = ""
+    if not herramienta:
+        if cfg.aislar_o_seguir:
+            logx(cfg.log, f"AISLAMIENTO NO DISPONIBLE ({motivo}): sigue SIN aislar, como pediste")
+            mensaje(cfg, f"[dedalo] ⚠ sin aislar: {motivo}")
+            return None
+        logx(cfg.log, f"ABORTADO: aislamiento pedido pero no disponible: {motivo}. Instala "
+                      "bubblewrap (Linux) o configura una imagen, o acepta seguir sin aislar")
+        _incidencia(cfg, "aislamiento_no_disponible", motivo)
+        mensaje(cfg, f"[dedalo] ✗ aislamiento no disponible: {motivo}")
+        return 1
+    original = rutas.carpeta_real(cfg.proyecto)
+    agentes = sorted({a for a in (cfg.agente_tarea, cfg.agente_revisor,
+                                  cfg.environ.get("AGENTE_JUEZ", "")) if a})
+    binarios = [shutil.which(cli_agente(a, cfg)) or "" for a in agentes] + [sys.executable]
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    directorios = [raiz, rutas.dir_scripts(cfg.proyecto),
+                   *(os.path.join(original, d) for d in DEPENDENCIAS)]
+    cfg.aislamiento = aislamiento.Aislamiento(
+        herramienta, original, cfg.proyecto, agentes, cfg.aislar_red, cfg.aislar_imagen,
+        registrar=lambda texto: logx(cfg.log, texto), binarios=binarios,
+        directorios=directorios)
+    cfg.aislamiento.iniciar()
+    logx(cfg.log, f"AISLADO: agentes y gate en {herramienta}; red cerrada salvo "
+                  f"{len(cfg.aislamiento.lista)} hosts permitidos")
+    return None
+
+
 def run(cfg):
     """Full loop; returns the exit code (0-9, like the script).
 
@@ -1521,6 +1573,14 @@ def run(cfg):
         rc = _run(cfg)
         return rc
     finally:
+        if getattr(cfg, "aislamiento", None) is not None:
+            devueltas = cfg.aislamiento.terminar()
+            if devueltas:
+                logx(cfg.log, "AISLADO: sesión renovada de vuelta a tu home: "
+                              + ", ".join(devueltas))
+            if cfg.aislamiento.proxy.bloqueados:
+                logx(cfg.log, "AISLADO: conexiones bloqueadas: "
+                              + ", ".join(sorted(set(cfg.aislamiento.proxy.bloqueados))[:20]))
         if cfg.rama_tarea:
             # Any abort mid-task (quota, judge, auth, exception): stash the
             # partial work and return to the run branch.
@@ -2082,6 +2142,9 @@ def _run(cfg):
          f"max_iter={cfg.max_iter}, "
          f"hasta={cfg.hasta or 'sin limite'}, base={cfg.rama_base}, "
          f"costo_max={cfg.max_costo}) ==")
+    rc_aislar = preparar_aislamiento(cfg)
+    if rc_aislar is not None:
+        return rc_aislar
     if cfg.environ.get("DEDALO_TRAS_MEMORIA") == "1":
         logx(cfg.log, "REANUDADO tras falta de memoria (systemd-oomd mató el motor): "
                       "relanzado solo una vez, con CARGO_BUILD_JOBS=1")

@@ -185,6 +185,7 @@ configurado). `98_criterio` es el juez.
   respaldo sigue al momento con el siguiente agente.
 - **Costes**: una estimación (intentos × coste por iteración) salvo que el CLI
   informe de tokens; pon un presupuesto antes de dejarlo solo.
+- **Modo aislado** (`aislar`, casilla «Aislar agentes y gate» en Ejecutar): agentes y gate corren en un sandbox (bubblewrap en Linux, Podman/Docker con una imagen) que solo ve la copia del repo, con la red cerrada salvo el proveedor del modelo y los registros de paquetes. Ver [SEGURIDAD.md](SEGURIDAD.md).
 - **Tu carpeta queda libre** (`trabajo_aislado`, activado en proyectos nuevos): el loop trabaja en su propia copia en `~/.cache/dedalo/copias/` (un git worktree fuera de tu repo, así los linters y tests que corras en tu carpeta no la ven, que toma prestados `node_modules`, `.venv` y `target` de tu carpeta), así que puedes abrir, probar y editar tu carpeta mientras corre. Al terminar integra en tu rama de trabajo; si tu carpeta tiene cambios sin commitear, deja el trabajo en `dedalo/<run>` para `integrar_run`.
 - **Deshacer un run**: `deshacer_run` (MCP) enseña qué se quita y luego mueve
   la rama atrás, guardando todo en una rama de respaldo.
