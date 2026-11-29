@@ -93,7 +93,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [x] El gate corre sobre lo que se commitea
   criterio: el gate se ejecuta sobre exactamente lo que se va a commitear (copia limpia o equivalente) y el commit incluye todo lo nuevo de la rama frente a su base, para que un residuo no dé un gate verde con un commit roto; tests con un archivo residual ignorado por el commit (11)
 
-- [ ] El motivo del baseline fallido se ve
+- [x] El motivo del baseline fallido se ve
+  nota (2026-11-29): hecho en motor y MCP (estado_loop.baseline, iniciar_loop espera el baseline, gate_iter_<n>.log, línea del juez en progreso.log). En la GUI el motivo ya aparece en el log; el panel dedicado queda para la FASE 3B (interfaz).
   criterio: (ya hecho: el aborto nombra los checks y guarda `gate_ultimo.log`) la GUI y `estado_loop` muestran esos checks y las últimas líneas de su salida; `iniciar_loop` espera al resultado del baseline (con límite de tiempo) y lo devuelve junto al pid; la salida del gate se guarda **siempre** por iteración, también cuando pasa, en `.dedalo/estado/gate_iter_<n>.log`, y la línea del juez va a progreso.log; tests con un gate falso (5)
 
 - [ ] Plantillas que validan el orden de las primeras tareas

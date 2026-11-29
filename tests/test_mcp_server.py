@@ -372,3 +372,34 @@ def test_añadir_tareas_con_el_loop_en_marcha_va_a_la_cola(proyecto, monkeypatch
     assert plan.read_text(encoding="utf-8").endswith("- [ ] t nueva\n  criterio: x\n")
     assert not os.path.exists(rutas.estado(str(proyecto), loop.TAREAS_NUEVAS))
     assert loop.incorporar_tareas_nuevas(cfg) == 0
+
+
+def test_estado_del_baseline_se_lee_del_ultimo_run(proyecto):
+    log = proyecto / "progreso.log"
+    log.write_text("== DEDALO INICIADO (x) ==\nBaseline GATE OK\n", encoding="utf-8")
+    assert m._baseline_del_ultimo_run(str(proyecto))["estado"] == "ok"
+    desde = log.stat().st_size
+    assert m._baseline_del_ultimo_run(str(proyecto), desde)["estado"] == "sin_run"
+    (proyecto / "gate_ultimo.log").write_text("[GATE] ✗ 03_test falló\nlinea\n",
+                                              encoding="utf-8")
+    with open(log, "a", encoding="utf-8") as f:
+        f.write("== DEDALO INICIADO (y) ==\nABORTADO: baseline falló: 03_test.py\n")
+    estado = m._baseline_del_ultimo_run(str(proyecto), desde)
+    assert estado["estado"] == "fallo" and estado["checks"] == "03_test.py"
+    assert "03_test falló" in estado["salida"]
+    assert json.loads(m.estado_loop("p1"))["baseline"]["estado"] == "fallo"
+
+
+def test_esperar_baseline_vuelve_al_decidirse(proyecto):
+    from types import SimpleNamespace
+    log = proyecto / "progreso.log"
+    desde = log.stat().st_size
+    pasos = iter([None, "== DEDALO INICIADO (z) ==\nBaseline GATE OK\n"])
+
+    def dormir(_s):
+        texto = next(pasos)
+        if texto:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(texto)
+    proc = SimpleNamespace(poll=lambda: None)
+    assert m._esperar_baseline(str(proyecto), proc, desde, espera=30, dormir=dormir) == {"estado": "ok"}

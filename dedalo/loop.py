@@ -379,6 +379,26 @@ def _guardar_gate_ultimo(cfg, salida):
         pass
 
 
+def _guardar_gate_iter(cfg, iteracion, intento, salida):
+    """Keeps every gate output of the iteration (also green ones) in
+    gate_iter_<n>.log, and writes the judge's line to progreso.log.
+
+    Before, only a failed gate left its output (gate_ultimo.log): after a PASS
+    nobody could see what the gate or the judge had said.
+    """
+    for li in (salida or "").splitlines():
+        if li.startswith("[GATE]") and "juez" in li:
+            logx(cfg.log, li.strip()[:300])
+    if not rutas.es_nuevo(cfg.proyecto):
+        return
+    try:
+        ruta = rutas.estado(cfg.proyecto, f"gate_iter_{iteracion}.log")
+        with open(ruta, "w" if intento == 1 else "a", encoding="utf-8") as f:
+            f.write(f"== intento {intento} ==\n{salida or ''}\n")
+    except OSError:
+        pass
+
+
 def _juez_no_opino(salida_gate):
     """Why the judge gave no verdict (short text), or "" if it did judge.
 
@@ -1626,6 +1646,7 @@ def _run(cfg):
             cfg.vivo.fase("Gate")
             rc_gate, gate_out = _run_gate(cfg, criterio)
             gate_salida = _leer(gate_out)
+            _guardar_gate_iter(cfg, iteracion, intento, gate_salida)
             rc_gate = _tolerar(cfg, rc_gate, gate_salida)
             if usa_codex and codex_cli.sandbox_roto(gate_salida):
                 mensaje(cfg, f"[dedalo] ✗✗ juez: {codex_cli.MENSAJE_SANDBOX_ROTO}")
@@ -1645,6 +1666,7 @@ def _run(cfg):
                 time.sleep(cfg.espera_juez)
                 rc_gate, gate_out = _run_gate(cfg, criterio)
                 gate_salida = _leer(gate_out)
+                _guardar_gate_iter(cfg, iteracion, intento, gate_salida)
                 rc_gate = _tolerar(cfg, rc_gate, gate_salida)
             if rc_gate == 0 and criterio and _juez_no_opino(gate_salida):
                 motivo = _juez_no_opino(gate_salida)

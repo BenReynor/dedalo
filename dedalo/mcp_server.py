@@ -258,7 +258,49 @@ def _estado_loop(nombre):
         "origen": est["origen"],
         "revision_pendiente": pendiente,
         "tarea_en_revision": tarea,
+        "baseline": _baseline_del_ultimo_run(_ruta_de(nombre)),
     }
+
+
+def _baseline_del_ultimo_run(ruta, desde=0):
+    """State of the latest run's baseline: ok / tolerado / fallo / pendiente.
+
+    On a failure it carries the failed checks (from the abort line) and the
+    last lines of gate_ultimo.log, so a client sees WHY without reading files.
+    """
+    texto = (_leer_texto(rutas.log(ruta)) or "")[desde:]
+    corte = texto.rfind("== DEDALO INICIADO")
+    run = texto[corte:] if corte >= 0 else ""
+    if not run:
+        return {"estado": "sin_run"}
+    if "Baseline GATE OK" in run:
+        return {"estado": "ok"}
+    if "baseline rojo en un proyecto sin tareas hechas" in run:
+        return {"estado": "tolerado"}
+    marca = "ABORTADO: baseline falló: "
+    i = run.find(marca)
+    if i >= 0:
+        detalle = run[i + len(marca):].split("\n", 1)[0].strip()
+        salida = _leer_texto(rutas.estado(ruta, "gate_ultimo.log")) or ""
+        return {"estado": "fallo", "checks": detalle,
+                "salida": "\n".join(salida.strip().splitlines()[-15:])}
+    return {"estado": "pendiente"}
+
+
+# Seconds iniciar_loop waits for the baseline before returning.
+ESPERA_BASELINE_S = 120
+
+
+def _esperar_baseline(ruta, proc, desde=0, espera=None, dormir=time.sleep):
+    """Waits until the new run's baseline is decided or the engine exits."""
+    limite = time.time() + (ESPERA_BASELINE_S if espera is None else espera)
+    estado = {"estado": "pendiente"}
+    while time.time() < limite:
+        estado = _baseline_del_ultimo_run(ruta, desde)
+        if estado["estado"] not in ("pendiente", "sin_run") or proc.poll() is not None:
+            break
+        dormir(1)
+    return estado
 
 
 # ---------------------------------------------------------------------------
@@ -541,6 +583,10 @@ def _iniciar(nombre, memoria_baja=False):
         plan["env"]["DEDALO_TRAS_MEMORIA"] = "1"
     programa, argv = loop_launch.en_scope_propio(
         plan["programa"], plan["argv"], nombre, plan["env"])
+    try:
+        desde_log = os.path.getsize(rutas.log(ruta))
+    except OSError:
+        desde_log = 0
     proc = subprocess.Popen(
         [programa] + argv, cwd=ruta,
         env=plan["env"], stdin=subprocess.DEVNULL,
@@ -552,8 +598,10 @@ def _iniciar(nombre, memoria_baja=False):
     # even before the engine has finished booting; the engine re-registers
     # itself with the same pid once it holds its lock.
     loops_estado.registrar(nombre, proc.pid, origen="mcp")
+    baseline = (_esperar_baseline(ruta, proc, desde_log) if not memoria_baja
+                else {"estado": "pendiente"})
     return json.dumps({
-        "nombre": nombre, "pid": proc.pid,
+        "nombre": nombre, "pid": proc.pid, "baseline": baseline,
         "agente_tarea": plan["agente_tarea"],
         "agente_revisor": plan["agente_revisor"],
         "revision_manual": bool(conf.get("revision_manual")),
