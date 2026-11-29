@@ -287,6 +287,16 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
         env["REVISOR_ESTRICTO"] = "1"
     if conf.get("pausa_por_fase"):
         env["PAUSA_POR_FASE"] = "1"
+    if conf.get("aislar"):
+        env["AISLAR"] = "1"
+        for clave, variable in (("aislar_herramienta", "AISLAR_HERRAMIENTA"),
+                                ("aislar_imagen", "AISLAR_IMAGEN")):
+            if conf.get(clave):
+                env[variable] = str(conf[clave])
+        if isinstance(conf.get("red_permitida"), list):
+            env["AISLAR_RED"] = ",".join(str(h) for h in conf["red_permitida"])
+        if conf.get("aislar_o_seguir"):
+            env["AISLAR_O_SEGUIR"] = "1"
     if conf.get("propuestas_con_aprobacion"):
         env["PROPUESTAS_CON_APROBACION"] = "1"
     if conf.get("pausar_si_crece"):

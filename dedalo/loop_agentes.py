@@ -598,6 +598,8 @@ def run_agente(cfg, agente, salida, modelo, prompt, tarea, iteracion, *,
     vivo = EN_CURSO
     t0 = ahora_ms()
     salida_eventos = salida + ".events.jsonl" if agente == "codex" else salida
+    if getattr(cfg, "aislamiento", None) is not None:
+        cmd, entorno = cfg.aislamiento.envolver(cmd, entorno, cwd or cfg.proyecto)
     with open(salida_eventos, "wb") as fout, open(salida_err, "wb") as ferr:
         rc, _salida, _t = run_con_timeout(
             cmd, timeout or cfg.timeout_por_tarea, env=entorno,

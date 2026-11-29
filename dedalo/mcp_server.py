@@ -307,8 +307,9 @@ def _espera_y_pausa(ruta, corriendo):
                  "verificacion_manual": verificacion[:10],
                  "como_seguir": "continuar_fase(nombre)"}
     carriles = _en_curso(ruta, corriendo)
+    aislado = bool(run) and "AISLADO: agentes y gate en" in run[:6000]
     return {"cuota": cuota, "pausa_fase": pausa, "carriles": carriles,
-            "carriles_activos": len(carriles)}
+            "carriles_activos": len(carriles), "aislado": aislado}
 
 
 def _baseline_del_ultimo_run(ruta, desde=0):
@@ -1175,7 +1176,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            razonamiento: dict | None = None,
                            propuestas_con_aprobacion: bool | None = None,
                            revision_manual: bool | None = None,
-                           red_agente: bool | None = None) -> str:
+                           red_agente: bool | None = None,
+                           aislar: bool | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -1186,8 +1188,9 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
 
     Options that LOWER safety are GUI-only on purpose, so an MCP client
     cannot lift its own limits: push, sin_sandbox_codex, comandos_extra and
-    protegidos are not accepted here; revision_manual can only be turned on
-    and red_agente only off.
+    protegidos are not accepted here; revision_manual and aislar can only be
+    turned on and red_agente only off (red_permitida and aislar_o_seguir are
+    GUI-only too).
     """
     _ruta_de(nombre)
     cambios, errores = {}, []
@@ -1220,6 +1223,11 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
             cambios["revision_manual"] = True
         else:
             errores.append("revision_manual: solo se puede activar por MCP; apagarla es desde la GUI")
+    if aislar is not None:
+        if aislar:
+            cambios["aislar"] = True
+        else:
+            errores.append("aislar: solo se puede activar por MCP; quitarlo es desde la GUI")
     if red_agente is not None:
         if not red_agente:
             cambios["red_agente"] = False

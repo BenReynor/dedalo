@@ -264,7 +264,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 ## FASE 8 — Seguridad
 
-- [ ] Modo aislado opcional
+- [x] Modo aislado opcional
+  nota: bubblewrap probado de verdad (secreto del home oculto, red directa cortada, proxy con lista; run completo aislado y una llamada real de Claude por el proxy). Podman/Docker: comando construido y probado en test, pero necesitan una imagen con los agentes que pone el usuario. Sin probar en macOS ni Windows.
   criterio: opción del proyecto «Aislar agentes y gate»: el agente y el gate corren en un contenedor (Podman o Docker si están instalados) o, en Linux, con bubblewrap, con solo la copia del repo montada, sin acceso al resto del home, y red **cerrada** salvo la necesaria para el proveedor del modelo y una lista configurable (registros de paquetes); si no hay ninguna herramienta disponible se avisa y se ofrece seguir sin aislar; la GUI muestra si un run está aislado; tests de la construcción del comando de aislamiento por plataforma y de la lista de red
 
 - [x] Secretos y archivos protegidos

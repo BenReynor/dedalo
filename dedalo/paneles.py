@@ -1288,6 +1288,13 @@ class PanelEjecucion(QWidget):
         self.chk_revision_manual.setChecked(False)
         g.addWidget(self.chk_revision_manual, 16, 0, 1, 2)
 
+        self.chk_aislar = QCheckBox(t("Isolate agents and gate (sandbox, closed network)"))
+        self.chk_aislar.setToolTip(t(
+            "bubblewrap on Linux, or Podman/Docker with an image: only the repo copy is "
+            "mounted, the rest of your home is hidden and the network only reaches the "
+            "model provider and the package registries."))
+        g.addWidget(self.chk_aislar, 17, 0, 1, 2)
+
 
         v.addWidget(grupo)
 
@@ -1489,6 +1496,7 @@ class PanelEjecucion(QWidget):
             "revisor": self.cmb_revisor.currentText(),
             "dual": self.chk_dual.isChecked(),
             "revision_manual": self.chk_revision_manual.isChecked(),
+            "aislar": self.chk_aislar.isChecked(),
             "costo_max": _numero(self.txt_costo_max.text(),
                                  cfg.LAUNCH_DEFECTO["costo_max"], float),
             "costo_iter": _numero(self.txt_costo_iter.text(),
@@ -1517,6 +1525,7 @@ class PanelEjecucion(QWidget):
         self.chk_dual.setChecked(bool(c.get("dual")))
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
+        self.chk_aislar.setChecked(bool(c.get("aislar")))
         self.txt_costo_max.setText(
             str(c.get("costo_max", cfg.LAUNCH_DEFECTO["costo_max"])))
         self.txt_costo_iter.setText(
