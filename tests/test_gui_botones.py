@@ -634,3 +634,23 @@ def test_los_dos_manuales_tienen_las_mismas_secciones():
         with open(os.path.join(raiz, "docs", nombre), encoding="utf-8") as f:
             return [int(n) for n in re.findall(r"^## (\d+)\.", f.read(), re.M)]
     assert secciones("MANUAL.md") == secciones("MANUAL.es.md") == list(range(1, 12))
+
+
+def test_lista_de_tareas_escribe_agente_y_peso_en_el_plan(app, tmp_path):
+    from dedalo.lista_tareas import ListaTareas, poner_clave
+    texto = "- [x] hecha\n- [ ] Una tarea\n  criterio: algo\n- [ ] Otra\n"
+    con = poner_clave(texto, 2, "peso", "pesado")
+    assert con == "- [x] hecha\n- [ ] Una tarea\n  criterio: algo\n  peso: pesado\n- [ ] Otra\n"
+    assert poner_clave(con, 2, "peso", "") == texto
+    assert poner_clave(texto, 4, "agente", "codex").endswith("- [ ] Otra\n  agente: codex\n")
+    plan = tmp_path / "plan.md"
+    plan.write_text(texto, encoding="utf-8")
+    lista = ListaTareas()
+    lista.set_plan(str(plan))
+    assert lista.tabla.rowCount() == 2  # pending only by default
+    agente = lista.tabla.cellWidget(0, 2)
+    agente.setCurrentIndex(agente.findData("claude"))
+    assert "  agente: claude" in plan.read_text(encoding="utf-8")
+    plan.write_text(plan.read_text(encoding="utf-8") + "- [ ] Nueva a mano\n", encoding="utf-8")
+    lista.refrescar()
+    assert lista.tabla.rowCount() == 3

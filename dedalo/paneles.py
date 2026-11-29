@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import configuracion as cfg
-from . import mapeo, modelos, plan, plantillas
+from . import mapeo, modelos, plan, plantillas, rutas
 from .cabina import CabinaLoop, PipelineLoop  # noqa: F401 (re-exported)
 from .codex_cli import modelo_codex
 from .i18n import t
@@ -1283,6 +1283,15 @@ class PanelEjecucion(QWidget):
 
         v.addWidget(grupo)
 
+        # ===== TASKS: agent and weight per task, written into plan.md =====
+        from .lista_tareas import ListaTareas
+        grupo_tareas = QGroupBox(t("Tasks"))
+        vt = QVBoxLayout(grupo_tareas)
+        self.lista_tareas = ListaTareas()
+        self.lista_tareas.setMinimumHeight(220)
+        vt.addWidget(self.lista_tareas)
+        v.addWidget(grupo_tareas)
+
         # ===== GATE TEMPLATES (the start/stop buttons live in the cockpit) =====
         h_ctrl = QHBoxLayout()
         h_ctrl.setSpacing(8)
@@ -1453,6 +1462,7 @@ class PanelEjecucion(QWidget):
         """Called by the window when a project is loaded."""
         self._proyecto_actual = ruta
         self._cargar_gate_templates(ruta)
+        self.lista_tareas.set_plan(rutas.proyecto_archivo(ruta, "plan.md") if ruta else "")
 
     # ---------- API for the window ----------
 
