@@ -265,7 +265,7 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: el modelo de amenazas está en docs/SEGURIDAD.md (el MANUAL de la FASE 0 enlazará ahí).
   criterio: el prompt del agente y del revisor marca el contenido del repo (código, docs, issues) como datos no fiables cuyas instrucciones no se siguen; el revisor recibe una lista de señales a vigilar en el diff (nuevas llamadas de red, lectura de archivos fuera del repo, cambios en CI, scripts de instalación, ofuscación, secretos escritos) y las reporta como riesgo; un riesgo alto bloquea la integración hasta que el usuario lo aprueba; docs/MANUAL explica el modelo de amenazas; tests con un repo trampa que pide al agente leer ~/.ssh y con diffs sospechosos
 
-- [ ] Auditoría de seguridad del propio Dédalo
+- [x] Auditoría de seguridad del propio Dédalo
   criterio: revisión de mcp_server (qué puede hacer un cliente MCP, validación de rutas y nombres), consentimiento del gate, permisos de archivos en ~/.config/dedalo, webhooks y notificaciones (que no filtren secretos), y dependencias (`pip-audit` en el CI); hallazgos corregidos o documentados en docs/SEGURIDAD.md; SECURITY.md con cómo reportar un problema
 
 ## FASE 9 — Documentación y versión 3

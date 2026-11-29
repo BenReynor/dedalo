@@ -547,7 +547,9 @@ def test_deshacer_run_y_recuperar(proyecto, monkeypatch):
     assert "sin commitear" in json.loads(m.deshacer_run("p1", confirmar=True))["motivo"]
 
 
-def test_skills_cortas_se_instalan_sin_sobrescribir(tmp_path):
+def test_skills_cortas_se_instalan_sin_sobrescribir(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert json.loads(m.instalar_skills("/etc/dedalo"))["copiadas"] == []
     destino = tmp_path / "skills"
     (destino / "dedalo-plan").mkdir(parents=True)
     (destino / "dedalo-plan" / "SKILL.md").write_text("mía", encoding="utf-8")

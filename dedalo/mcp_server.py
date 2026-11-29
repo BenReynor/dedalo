@@ -871,7 +871,12 @@ def instalar_skills(destino: str = "") -> str:
     overwritten."""
     import shutil as _sh
     origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plantillas_data", "skills")
-    destino = os.path.expanduser(destino or "~/.claude/skills")
+    destino = os.path.realpath(os.path.expanduser(destino or "~/.claude/skills"))
+    casa = os.path.realpath(os.path.expanduser("~"))
+    if os.path.commonpath([destino, casa]) != casa:
+        # An MCP client must not write anywhere on disk through this tool.
+        return json.dumps({"copiadas": [], "motivo": "el destino debe estar dentro de tu carpeta "
+                           "personal"}, ensure_ascii=False, indent=2)
     copiadas, existian = [], []
     for nombre in sorted(os.listdir(origen)):
         dst = os.path.join(destino, nombre)
