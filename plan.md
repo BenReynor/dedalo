@@ -132,7 +132,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [ ] El loop no pisa la carpeta del usuario
   criterio: opción del proyecto (activada por defecto en proyectos nuevos) para que el loop trabaje en un `git worktree` propio en `.dedalo/trabajo/run` (ignorado por git) en vez de cambiar de rama en la carpeta del proyecto; el usuario puede abrir, probar y editar su copia mientras el loop corre; las ramas y el resultado son los mismos; esta copia única es la base de las copias por tarea de FASE 4; tests con repo temporal: editar un archivo en la carpeta del usuario durante una iteración no entra en el commit de la tarea (mejora 3)
 
-- [ ] Esperar eventos y avisos para pilotos externos
+- [x] Esperar eventos y avisos para pilotos externos
+  nota: MCP `esperar_evento` hecho; los avisos a escritorio, Telegram y Discord ya existían (notificaciones). Webhook/ntfy genérico queda para la FASE 5B.
   criterio: MCP `esperar_evento(nombre, tipos=[commit, fallo, bloqueo, pausa, cuota, fin], timeout)` que devuelve el primer evento nuevo (sin tener que leer el log); los mismos eventos pueden ir a notificaciones de escritorio y a un webhook/ntfy configurable; tests del MCP con un loop falso que emite eventos (mejora 4)
 
 - [ ] Coste acumulado por proyecto y por fase

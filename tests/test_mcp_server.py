@@ -456,3 +456,18 @@ def test_integrar_run(proyecto, monkeypatch, divergente):
     else:
         assert datos == {"integrado": True, "rama": "main", "desde": "dedalo/2026-11-29_10-00-00"}
         assert json.loads(m.estado_proyecto("p1"))["run_sin_integrar"] == ""
+
+
+def test_esperar_evento_devuelve_el_primero_pedido(proyecto, monkeypatch):
+    log = proyecto / "progreso.log"
+    desde = log.stat().st_size
+    with open(log, "a", encoding="utf-8") as f:
+        f.write("[x] GATE FALLÓ tras el agente (intento 1)\n"
+                "[x] commit en dedalo/tareas/r/t1: dedalo: t1\n")
+    monkeypatch.setattr(m, "_estado_loop", lambda n: {"corriendo": True})
+    datos = json.loads(m.esperar_evento("p1", ["commit"], timeout=1, desde=desde))
+    assert datos["evento"] == "commit" and datos["desde"] == log.stat().st_size
+    assert json.loads(m.esperar_evento("p1", timeout=1, desde=desde))["evento"] == "fallo"
+    assert json.loads(m.esperar_evento("p1", ["bloqueo"], timeout=1))["evento"] == "timeout"
+    monkeypatch.setattr(m, "_estado_loop", lambda n: {"corriendo": False})
+    assert json.loads(m.esperar_evento("p1", timeout=1))["evento"] == "fin"
