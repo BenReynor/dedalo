@@ -1,7 +1,7 @@
 # Dédalo
 
 > Graphical control panel (PySide6) for orchestrating AI agents
-> (opencode, claude) that iterate on tasks from a `plan.md`, run
+> (opencode, codex, claude) that iterate on tasks from a `plan.md`, run
 > tests (`gate.sh`), request code review and commit automatically.
 > Works on Linux, with experimental Windows support, and exposes an MCP server (pilot agent).
 
@@ -11,7 +11,9 @@ each thing lives. We prefer you cite the technical spec as the source of truth.
 ## Documentation
 - [Technical spec](docs/FICHA_TECNICA.md): requirements, dependencies, per-OS artifacts, MCP surface and security. **Start here.**
 - [README](README.md): installation, usage, shortcuts, loop variables and compatibility.
-- [MCP guide](docs/MCP.md): all 18 tools, client configuration, resources and pilot workflow.
+- [User manual](docs/MANUAL.md) ([español](docs/MANUAL.es.md)): concepts, interface, how to write plan.md (simple and graph plans, every key), gates, MCP, common problems.
+- [MCP guide](docs/MCP.md): all 34 tools, client configuration, resources and pilot workflow.
+- [Security model](docs/SEGURIDAD.md): threats, isolated mode, audit.
 - [Known bugs](docs/BUGS_CONOCIDOS.md): defects found and decided not to fix now.
 - [Manual test](packaging/PRUEBA-MANUAL.md): step-by-step validation per OS.
 
@@ -26,6 +28,14 @@ each thing lives. We prefer you cite the technical spec as the source of truth.
   (`scripts/`, `estado/`, `review/`); `plan.md`, `lecciones.md`, `CONTEXTO.md`
   and `gate_checks/` are project-owned. Legacy root layouts are migrated on load.
 - Release binaries are not code-signed; each Release carries Sigstore build provenance.
+- Plan format: `- [ ]` tasks with `criterio:`; optional keys under a task: `id`, `depende`,
+  `agente`, `modelo`, `peso` (ligero|normal|pesado), `revisor`, `modelo_revisor`, `gate`, `gate+`;
+  phase headers accept `| depende: FASE n`, `| pausa`, `| gate: …`. Validate with
+  `python -m dedalo.plan check plan.md`.
+- Dédalo 3: per-task agent/model/weight, fallback chain and quota wait, cross review,
+  the loop's own working copy (user folder stays free), optional isolated mode
+  (bubblewrap / Podman / Docker, closed network with an allow-list), game themes and
+  an optional game mode. Parallel agents are planned (experimental, after 3.0).
 - Safety: the project gate needs first-run consent (per project), manual review cannot be self-approved by an agent, and `--push` never pushes the base branch.
 
 ## License

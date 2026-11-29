@@ -63,7 +63,7 @@ Windows `.zip`), or follow the [Quick Start](#-quick-start) to run it from sourc
 - [How the Loop Works](#-how-the-loop-works)
 - [Usage Tips](#-usage-tips)
 - [Keyboard Shortcuts](#-keyboard-shortcuts)
-- [Themes (9 curated)](#-themes-9-curated)
+- [Themes](#-themes-9-classic--4-game)
 - [Persistent Settings](#-persistent-settings)
 - [Notifications](#-notifications)
 - [Adding a Project That Already Has Content](#-adding-a-project-that-already-has-content)
@@ -253,6 +253,63 @@ prompt asks it to use it before finishing.
   by hand to retry or reorder work.
 - Order is dependency order: the loop always takes the first pending task.
 
+### Plan as a graph (Dédalo 3)
+
+A plan can also say **what depends on what**. Tasks then run by *levels*
+(floors) instead of file order, and each task can pick its own agent, model,
+weight, reviewer and gate. Everything is optional and plans without these keys
+work exactly as before.
+
+```markdown
+## FASE 1 — Base
+- [ ] Project skeleton
+  id: base
+  peso: ligero
+  criterio: package.json and src/main.ts exist; `npm test` runs one test.
+
+## FASE 2 — Features | depende: FASE 1 | pausa
+- [ ] Login API
+  id: api
+  agente: codex
+  modelo: gpt-5
+  gate: node
+  criterio: POST /login returns 200/401; tests in tests/login.test.ts.
+- [ ] Login screen
+  id: pantalla
+  peso: normal
+  criterio: the form validates email and password; two tests.
+
+## FASE 3 — Together
+- [ ] Remember the session
+  id: sesion
+  depende: api, pantalla
+  peso: pesado
+  revisor: claude
+  gate+: npm run e2e
+  criterio: reloading keeps the user logged in; e2e test.
+```
+
+`base` is level 0, `api` and `pantalla` level 1, `sesion` level 2. Check a plan
+with `python -m dedalo.plan check plan.md` (repeated ids, missing tasks,
+cycles); the Map → **Task tree** draws it.
+
+![Task tree](docs/capturas/en/arbol.png)
+ The full key table, with defaults,
+is in the [manual](docs/MANUAL.md#4-writing-a-good-planmd).
+
+- **Fallback chain** (`respaldo`): when the task agent runs out of quota the
+  run goes on at once with the next agent of the chain, which gets the partial
+  work.
+- **Quota wait** (`reanudar_tras_cuota`): when the whole chain is out, the loop
+  waits until the reported reset time and goes on; waits grow if it is still
+  out. `estado_loop` says until when.
+- **Cross review** (`revision_cruzada`): the reviewer comes from a different
+  company than the agent that did the task (claude ↔ codex).
+- **Parallel agents and `zona:`** are planned for after 3.0 (experimental):
+  several ready tasks at once, each in its own copy, limited by your machine's
+  memory and by the provider's quota, which all lanes share. Today tasks run
+  one at a time.
+
 ### Costs and budget
 
 Dédalo does **not** read your provider's invoice. It estimates spend from the
@@ -300,7 +357,7 @@ Use it as a guardrail, and check your provider dashboard for the real numbers.
 
 ---
 
-## 🎨 Themes (9 curated)
+## 🎨 Themes (9 classic + 4 game)
 
 | Theme (UI label) | Style |
 |------|--------|
@@ -313,9 +370,17 @@ Use it as a guardrail, and check your provider dashboard for the real numbers.
 | **Stone/Emerald Claro** | Warm light green |
 | **Zinc/Sky Claro** | Light blue |
 | **Slate/Teal Oscuro** | Deep teal |
+| **🎮 Retro pixel** | 8-bit console: pixel font, square corners, no fades |
+| **🎮 HUD cyberpunk** | Sci-fi HUD: cyan neon, technical font |
+| **🎮 Anime** | Pastels, round shapes, rounded font |
+| **🎮 Fantasía RPG** | Parchment and gold, engraved serif |
 
-Live switching from the "Theme" selector in the top bar. Theme names are fixed
-labels; the rest of the interface follows the language selector.
+Live switching (no restart) from the "Theme" selector in **Settings (⚙)**. Game
+themes also change the font (free fonts bundled, SIL OFL), border shapes,
+section icons and the task tree's colours. Optional **game mode** (Settings,
+off by default): game words on screen, local achievements and an Adventure
+home with experience, energy and coins; plan.md, the engine and the MCP stay
+the same.
 
 ---
 
