@@ -318,6 +318,26 @@ def _leer(ruta):
         return ""
 
 
+def _detalle_iter(cfg, iteracion, titulo, texto):
+    """Full agent/reviewer/gate text of an iteration goes to
+    .dedalo/estado/iter_<run>_<n>.md, and progreso.log gets one line pointing
+    to it. Agent prose in progreso.log used to be read as events (a «limit» or
+    «fin» in it stopped or confused parsers). Legacy layout: as before.
+    """
+    if not rutas.es_nuevo(cfg.proyecto):
+        _append_log(cfg, texto)
+        return
+    run = (getattr(cfg, "rama_run", "") or "run").split("/")[-1]
+    nombre = f"iter_{run}_{iteracion}.md"
+    try:
+        with open(rutas.estado(cfg.proyecto, nombre), "a", encoding="utf-8") as f:
+            f.write(f"## {titulo}\n\n{texto.rstrip()}\n\n")
+    except OSError:
+        _append_log(cfg, texto)
+        return
+    logx(cfg.log, f"DETALLE ({titulo}): .dedalo/estado/{nombre}")
+
+
 def _append_log(cfg, texto):
     """Equivalent to `cat << EOF >> "$LOG"` (without timestamp, raw)."""
     try:
@@ -1642,7 +1662,7 @@ def _run(cfg):
                 return 11
             if rc == 0 or contenido:
                 print(contenido, end="")
-            _append_log(cfg, contenido)
+            _detalle_iter(cfg, iteracion, f"agente, intento {intento}", contenido)
 
             snapshot(cfg.proyecto, after)
             nuevos, borrados = cambios_entre(before, after)
@@ -1972,7 +1992,7 @@ def _run(cfg):
                 logx(cfg.log, f"GATE FALLÓ tras el agente (intento {intento})")
                 print(f"[dedalo] ✗ la tarea no pasó el gate "
                       f"(intento {intento}/{cfg.max_reintentos})")
-                _append_log(cfg, fb)
+                _detalle_iter(cfg, iteracion, f"gate, intento {intento}", fb)
                 resumen_gate = _resumen_gate(fb)
                 fallos_gate += [li for li in fb.splitlines()
                                 if li.startswith("[GATE] ✗")][:3]
