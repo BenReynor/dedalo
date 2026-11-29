@@ -21,11 +21,18 @@ diff, judges the result against your condition, and only then commits. Failed
 tasks are retried or marked blocked with a lesson, so the plan keeps moving.
 
 The interface is in **English by default**; switch it to Spanish with the
-**Language** selector in the top bar.
+**Language** selector in Settings (⚙).
 
 | Plan board and editor | Run cockpit |
 |---|---|
 | ![Plan view](docs/capturas/en/plan.png) | ![Run view](docs/capturas/en/run.png) |
+
+**Themes.** Settings (⚙) holds the theme and language. Besides the classic
+themes there are four 🎮 game themes with their own font, shapes and icons:
+
+| Retro pixel | HUD cyberpunk | Anime | Fantasy RPG |
+|---|---|---|---|
+| ![Retro pixel](docs/capturas/en/temas/retro.png) | ![HUD cyberpunk](docs/capturas/en/temas/hud.png) | ![Anime](docs/capturas/en/temas/anime.png) | ![Fantasy RPG](docs/capturas/en/temas/rpg.png) |
 
 **Prefer a ready-made build?** Download it from
 [Releases](https://github.com/BenReynor/dedalo/releases) (Linux `.deb`/`.AppImage`/`.tar.gz`,

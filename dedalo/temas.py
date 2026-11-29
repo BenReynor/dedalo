@@ -38,6 +38,7 @@ def _inicializar_fuentes():
     if _FUENTES["mono"] is not None:
         return
     from PySide6.QtGui import QFontDatabase
+    registrar_fuentes()
     familias = QFontDatabase.families()
     _FUENTES["mono"] = next((f for f in FONT_UI_FAMILIES if f in familias), "Monospace")
     _FUENTES["ui"] = next((f for f in FONT_UI_PRIMARY if f in familias), "System")
@@ -255,6 +256,8 @@ def _qss_variables(tema: str) -> dict:
     """Returns the token dictionary for the theme."""
 
     # Hardcoded special themes
+    if tema in TEMAS_JUEGO:
+        return TEMAS_JUEGO[tema][0]()
     if tema == "Hacker":
         return _build_hacker_theme()
     if tema == "Cyberpunk":
@@ -456,6 +459,109 @@ def _build_cyberpunk_theme():
         "btn_text_primary": "#0b0612", "btn_text_hover": "#0b0612", "btn_text_disabled": "#6d4f9f",
         "btn_bg_hover": "#e879f9", "btn_bg_active": "#a21caf", "btn_bg_disabled": "#2a1740", "btn_border_disabled": "#2a1740",
     }
+
+
+# ─── GAME THEMES (Dédalo 3) ───────────────────────────────────────
+# A theme is more than colours: these also set the typography (free fonts
+# bundled in dedalo/fuentes, SIL OFL) and the shape of borders.
+
+def _forma(fuente, radios, iconos, animacion_ms):
+    """Shape of a theme: font, border radii, section icons, fade duration."""
+    sm, md, lg, xl = radios
+    return {"fuente_ui": fuente, "RADIUS_SM": sm, "RADIUS_MD": md, "RADIUS_LG": lg,
+            "RADIUS_XL": xl, "iconos": iconos, "animacion_ms": animacion_ms}
+
+
+# Section keys (app.py) → icon. Classic themes keep the icons of their labels.
+_ICONOS_RETRO = {"plan": "▶", "lecciones": "★", "contexto": "◆", "incidencias": "!",
+                 "ejecucion": "►", "logs": "≡", "mapa": "▦", "git": "♦",
+                 "metricas": "▲", "seguridad": "■", "ajustes": "✚"}
+_ICONOS_HUD = {"plan": "⌖", "lecciones": "◈", "contexto": "⧉", "incidencias": "⚠",
+               "ejecucion": "⏵", "logs": "⌁", "mapa": "⌗", "git": "⎇",
+               "metricas": "◔", "seguridad": "⛨", "ajustes": "⚙"}
+_ICONOS_ANIME = {"plan": "🌸", "lecciones": "📖", "contexto": "💭", "incidencias": "💢",
+                 "ejecucion": "✨", "logs": "📜", "mapa": "🗾", "git": "🎀",
+                 "metricas": "📈", "seguridad": "🛡", "ajustes": "🎐"}
+_ICONOS_RPG = {"plan": "📜", "lecciones": "📚", "contexto": "🕯", "incidencias": "💀",
+               "ejecucion": "⚔", "logs": "🪶", "mapa": "🗺", "git": "🏰",
+               "metricas": "🏆", "seguridad": "🛡", "ajustes": "⚒"}
+
+
+def _paleta_juego(bg, panel, elev, texto, texto2, texto3, acento, acento_hover, acento_activo,
+                  acento_rgb, borde):
+    claro = sum(int(bg[i:i + 2], 16) for i in (1, 3, 5)) > 384
+    return {
+        "bg_app": bg, "bg_panel": panel, "bg_elevated": elev,
+        "bg_sunken": "rgba(0,0,0,0.04)" if claro else "rgba(0,0,0,0.25)",
+        "bg_overlay": "rgba(0,0,0,0.35)" if claro else "rgba(0,0,0,0.6)",
+        "text_primary": texto, "text_secondary": texto2, "text_tertiary": texto3,
+        "text_disabled": texto3, "text_inverse": bg,
+        "border_subtle": borde, "border_default": borde, "border_strong": acento,
+        "border_focus": acento,
+        "action_primary": acento, "action_primary_hover": acento_hover,
+        "action_primary_active": acento_activo, "action_primary_text": bg,
+        "action_secondary": elev, "action_secondary_hover": panel,
+        "surface_hover": f"rgba({acento_rgb},0.12)", "surface_selected": f"rgba({acento_rgb},0.22)",
+        "surface_active": f"rgba({acento_rgb},0.30)",
+        "danger_border": "rgba(239,68,68,0.4)", "danger_hover": "rgba(239,68,68,0.16)",
+        "danger_hover_text": "#fca5a5",
+        "status_success": "#22c55e", "status_warning": "#f59e0b", "status_error": "#ef4444",
+        "status_info": "#60a5fa", "accent_rgb": acento_rgb, "accent_rgb_claro": acento_rgb,
+        "status_success_rgb": "34, 197, 94", "status_error_rgb": "239, 68, 68",
+        "status_warning_rgb": "245, 158, 11",
+        "shadow_sm": SHADOW_SM, "shadow_md": SHADOW_MD, "shadow_lg": SHADOW_LG, "shadow_xl": SHADOW_XL,
+        "btn_text_primary": bg, "btn_text_hover": bg, "btn_text_disabled": texto3,
+        "btn_bg_hover": acento_hover, "btn_bg_active": acento_activo, "btn_bg_disabled": elev,
+        "btn_border_disabled": elev,
+    }
+
+
+# name → (colour tokens, shape). Same colour tokens as every other theme.
+TEMAS_JUEGO = {
+    # 8-bit console: square corners, pixel font, limited palette, no fades.
+    "🎮 Retro pixel": (
+        lambda: _paleta_juego("#1a1c2c", "#262b44", "#333c57", "#f4f4f4", "#c2c3c7", "#8b9bb4",
+                              "#ffcd75", "#ffe3a8", "#ef7d57", "255, 205, 117", "#566c86"),
+        _forma("Press Start 2P", ("0px", "0px", "0px", "0px"), _ICONOS_RETRO, 0)),
+    # Sci-fi HUD: dark glass, cyan neon, technical font.
+    "🎮 HUD cyberpunk": (
+        lambda: _paleta_juego("#05070d", "#0b1220", "#111c30", "#e0fbff", "#9be8f5", "#4f8ea0",
+                              "#00e5ff", "#7df3ff", "#00a8c2", "0, 229, 255",
+                              "rgba(0,229,255,0.30)"),
+        _forma("Orbitron", ("2px", "2px", "3px", "4px"), _ICONOS_HUD, 180)),
+    # Anime: soft pastels, round shapes, rounded font.
+    "🎮 Anime": (
+        lambda: _paleta_juego("#fff5fa", "#ffffff", "#ffe4f1", "#3b2438", "#6b4a66", "#9c7a96",
+                              "#d6337a", "#e0408a", "#b8286a", "214, 51, 122", "#ffc2dc"),
+        _forma("Quicksand", ("10px", "14px", "18px", "24px"), _ICONOS_ANIME, 320)),
+    # Fantasy RPG: parchment and gold, engraved serif.
+    "🎮 Fantasía RPG": (
+        lambda: _paleta_juego("#f3e6c8", "#fbf3df", "#ead7ab", "#3b2a14", "#5c4524", "#7a5c30",
+                              "#8b4513", "#a0522d", "#6b3410", "139, 69, 19", "#c9a96a"),
+        _forma("Cinzel", ("3px", "5px", "8px", "10px"), _ICONOS_RPG, 260)),
+}
+
+
+def forma_tema(tema: str) -> dict:
+    """Font, radii, section icons and fade of a theme ({} = Dédalo's defaults)."""
+    if tema in TEMAS_JUEGO:
+        return dict(TEMAS_JUEGO[tema][1])
+    return {}
+
+
+def registrar_fuentes():
+    """Registers the bundled theme fonts with Qt (after QApplication exists)."""
+    import os
+
+    from PySide6.QtGui import QFontDatabase
+    carpeta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fuentes")
+    try:
+        ficheros = os.listdir(carpeta)
+    except OSError:
+        return
+    for nombre in sorted(ficheros):
+        if nombre.endswith((".ttf", ".otf")):
+            QFontDatabase.addApplicationFont(os.path.join(carpeta, nombre))
 
 
 # QSS template with placeholders for .format()
@@ -877,12 +983,12 @@ QLabel#pill_loop[running="true"] {{
 """
 
 
-def _qss(c: dict) -> str:
+def _qss(c: dict, forma: dict | None = None) -> str:
     """Generates the full QSS with semantic tokens using .format() to avoid problems with braces."""
     # Resolve fonts (initializes them if not done yet)
     fuente_mono = _get_fuente_mono()
     fuente_ui = _get_fuente_ui()
-    return _QSS_TEMPLATE.format(
+    base = dict(
         fuente_ui=fuente_ui,
         fuente_mono=fuente_mono,
         TEXT_BASE=TEXT_BASE,
@@ -901,8 +1007,11 @@ def _qss(c: dict) -> str:
         RADIUS_LG=RADIUS_LG,
         RADIUS_XL=RADIUS_XL,
         STATUS_ERROR=STATUS_ERROR,
-        **c
     )
+    base.update(c)
+    # A theme may set its own font and border shapes.
+    base.update({k: v for k, v in (forma or {}).items() if k in base})
+    return _QSS_TEMPLATE.format(**base)
 
 
 # Available themes - curated list (visually very distinct from each other)
@@ -916,6 +1025,7 @@ NOMBRES = [
     "Stone/Emerald Claro",       # warm light green
     "Zinc/Sky Claro",            # light blue
     "Slate/Teal Oscuro",         # deep teal
+    *TEMAS_JUEGO,                # game themes: own fonts and shapes
 ]
 _TEMAS_CACHE: dict[str, str] = {}
 
@@ -1000,7 +1110,7 @@ def inicializar_temas():
     global _TEMAS_CACHE
     if not _TEMAS_CACHE:
         for nombre in NOMBRES:
-            _TEMAS_CACHE[nombre] = _qss(_qss_variables(nombre))
+            _TEMAS_CACHE[nombre] = _qss(_qss_variables(nombre), forma_tema(nombre))
 
 
 def obtener_temas():

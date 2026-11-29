@@ -22,11 +22,18 @@ condición y solo entonces hace el commit. Las tareas que fallan se reintentan o
 se marcan como bloqueadas con una lección, así el plan sigue avanzando.
 
 La interfaz está en **inglés por defecto**; cámbiala a español con el selector
-**Language** de la barra superior.
+**Language** de Ajustes (⚙).
 
 | Tablero y editor del plan | Cabina de ejecución |
 |---|---|
 | ![Vista del plan](docs/capturas/es/plan.png) | ![Vista de ejecución](docs/capturas/es/run.png) |
+
+**Temas.** Ajustes (⚙) guarda el tema y el idioma. Además de los temas
+clásicos hay cuatro temas 🎮 de videojuego, con su propia fuente, formas e iconos:
+
+| Retro pixel | HUD cyberpunk | Anime | Fantasía RPG |
+|---|---|---|---|
+| ![Retro pixel](docs/capturas/es/temas/retro.png) | ![HUD cyberpunk](docs/capturas/es/temas/hud.png) | ![Anime](docs/capturas/es/temas/anime.png) | ![Fantasía RPG](docs/capturas/es/temas/rpg.png) |
 
 **¿Prefieres un ejecutable listo?** Descárgalo de
 [Releases](https://github.com/BenReynor/dedalo/releases) (Linux `.deb`/`.AppImage`/`.tar.gz`,

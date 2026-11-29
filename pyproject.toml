@@ -47,6 +47,8 @@ dedalo = [
     "plantillas_data/gate_checks/*.py",
     "plantillas_data/plantillas/*/gate_checks/*.py",
     "plantillas_data/skills/*/SKILL.md",
+    "fuentes/*.ttf",
+    "fuentes/*.txt",
     "icono.svg",
     "acceso.sh",
 ]

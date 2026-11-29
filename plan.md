@@ -215,10 +215,10 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 
 **Todo esto se activa a voluntad en Ajustes y viene apagado**: por defecto, Dédalo se ve y se organiza como hoy, con su tema normal. Cambia cómo se ve, nunca lo que hace; legibilidad y contraste por encima del efecto.
 
-- [ ] Temas en Ajustes y temas de verdad
+- [x] Temas en Ajustes y temas de verdad
   criterio: el selector de temas pasa a una sección Ajustes; un tema deja de ser solo colores y define también tipografía (fuentes incluidas con licencia libre), bordes, formas, iconos y animaciones; los temas actuales siguen funcionando; cambiar de tema no requiere reiniciar; tests de carga de temas y de contraste mínimo, y smoke (QT offscreen)
 
-- [ ] Temas de videojuego
+- [x] Temas de videojuego
   criterio: al menos cuatro temas que se sientan como estar dentro de un juego: retro pixel, HUD cyberpunk, anime y fantasía/RPG; incluyen el árbol de tareas y todas las secciones, sin zonas que se queden con el aspecto normal; capturas de cada tema en el README; smoke de cada tema (QT offscreen)
 
 - [ ] Interfaz reorganizada con barra de estado de juego
