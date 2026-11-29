@@ -2177,6 +2177,7 @@ _RESETEO = re.compile(
     r"(?:resets?|try\s+again)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([^)]+)\))?", re.I)
 ESPERAS_CUOTA = (300, 600, 1200, 2400, 3600)  # without a reset time
 MARGEN_CUOTA = 120
+CUOTA_INMEDIATA = 120  # seconds: a run this short after waking did no work
 
 
 def archivos_protegidos(tarea, criterio):
@@ -2225,20 +2226,32 @@ def _correr_reanudando(cfg, nueva_cfg):
     option, a quota stop ends the process as before.
     """
     intento = 0
+    seguidas = 0  # quota stops right after waking, in a row
     while True:
         loop_agentes.ULTIMA_CUOTA["texto"] = ""
+        t0 = time.monotonic()
         rc = run(cfg)
         if rc != 5 or not cfg.reanudar_tras_cuota or hora_limite(cfg.hasta):
             return rc
+        # A run that hits the quota again within seconds of waking did no work:
+        # on ARGUS (2026-11-28) Codex kept saying "try again in a few minutes"
+        # and the loop woke up 27 times. Those waits grow; a run that worked
+        # for a while resets the count.
+        seguidas = seguidas + 1 if intento and time.monotonic() - t0 < CUOTA_INMEDIATA else 0
         espera = segundos_hasta_reseteo(loop_agentes.ULTIMA_CUOTA["texto"])
         if espera is None:
             espera = ESPERAS_CUOTA[min(intento, len(ESPERAS_CUOTA) - 1)]
         else:
             espera += MARGEN_CUOTA
+        if seguidas:
+            espera = max(espera, ESPERAS_CUOTA[min(seguidas, len(ESPERAS_CUOTA) - 1)])
         cuando = time.strftime("%H:%M", time.localtime(time.time() + espera))
-        logx(cfg.log, f"ESPERANDO CUOTA: se reanuda a las {cuando}")
-        print(f"[dedalo] ⏳ Sin cuota: se reanuda a las {cuando}")
-        _notificar(cfg, "tokens", reanuda=f"\nSe reanuda a las {cuando}.")
+        nota = (f" (sigue sin cuota al reanudar, {seguidas + 1}ª vez seguida)"
+                if seguidas else "")
+        logx(cfg.log, f"ESPERANDO CUOTA: se reanuda a las {cuando}{nota}")
+        print(f"[dedalo] ⏳ Sin cuota: se reanuda a las {cuando}{nota}")
+        if seguidas in (0, 2):  # don't flood the phone with every retry
+            _notificar(cfg, "tokens", reanuda=f"\nSe reanuda a las {cuando}.{nota}")
         time.sleep(espera)
         intento += 1
         cfg = nueva_cfg()
