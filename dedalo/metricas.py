@@ -312,8 +312,9 @@ def _parsear_log(ruta_log: str) -> dict[str, Any]:
     }
 
 
-def _leer_metrics_jsonl(ruta_proyecto: str) -> list[dict]:
-    """Reads metrics.jsonl and returns a list of dicts with real metrics per agent call."""
+def _leer_metrics_jsonl(ruta_proyecto: str, tipo: str = "") -> list[dict]:
+    """Reads metrics.jsonl: agent calls by default, or the lines of `tipo`
+    (e.g. "revision") when given."""
     ruta = rutas.metrics(ruta_proyecto)
     if not os.path.isfile(ruta):
         return []
@@ -325,9 +326,11 @@ def _leer_metrics_jsonl(ruta_proyecto: str) -> list[dict]:
                 if not linea:
                     continue
                 try:
-                    out.append(json.loads(linea))
+                    dato = json.loads(linea)
                 except json.JSONDecodeError:
-                    pass
+                    continue
+                if isinstance(dato, dict) and dato.get("tipo", "") == tipo:
+                    out.append(dato)
     except (OSError, json.JSONDecodeError):
         pass
     return out
@@ -434,4 +437,16 @@ def coste_acumulado(ruta_proyecto: str, plan_md: str = "", ruta_log: str = "") -
                 reseteo = m.group(1)
     return {"total": _forma(total), "por_fase": {k: _forma(v) for k, v in por_fase.items()},
             "reseteo_cuota": reseteo}
+
+
+def resumen_revisor(ruta_proyecto: str) -> dict[str, Any]:
+    """How often the reviewer found something, from the «revision» lines."""
+    revs = _leer_metrics_jsonl(ruta_proyecto, "revision")
+    n = len(revs)
+    fallos = sum(1 for r in revs if r.get("revisor") == "fail")
+    notas = sum(1 for r in revs if r.get("notas"))
+    juez_no = sum(1 for r in revs if r.get("juez") == "no_cumple")
+    return {"revisiones": n, "rechazos": fallos, "con_notas": notas,
+            "juez_rechazos": juez_no,
+            "tasa_hallazgos": round((fallos + notas) / n, 3) if n else None}
 

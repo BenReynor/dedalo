@@ -106,7 +106,8 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
 - [x] Sin procesos huérfanos al acabar la iteración
   criterio: al cerrar cada iteración se listan y terminan los procesos que quedan en el cgroup o scope del motor (salvo el motor), incluidos los que abrieron su propia sesión; sin cgroup se hace lo posible por grupo; tests con un proceso que se desliga (21)
 
-- [ ] Revisor medido y modo estricto
+- [x] Revisor medido y modo estricto
+  nota: veredictos del revisor y del juez en metrics.jsonl (`tipo: revision`), tasa en resumen_metricas, opción `revisor_estricto`; mostrarlo en la GUI queda para la FASE 3B.
   criterio: metrics.jsonl guarda por iteración el veredicto del revisor y del juez, qué encontraron y si el gate falló después de un PASS del revisor; la GUI/`resumen_metricas` muestran la tasa de hallazgos del revisor; opción «revisor estricto» con lista de comprobación (criterio punto por punto, tests nuevos que fallan sin el cambio, textos de UI e i18n); tests del registro y del prompt estricto (mejora 8)
 
 - [ ] Capturas de la interfaz para el revisor

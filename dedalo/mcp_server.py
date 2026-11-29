@@ -380,11 +380,12 @@ def resumen_metricas(nombre: str) -> str:
     from .metricas import parsear_log as _parsear
     ruta = _ruta_de_fichero(nombre, "progreso.log")
     datos = _parsear(ruta)
-    from .metricas import coste_acumulado
+    from .metricas import coste_acumulado, resumen_revisor
     proyecto = _ruta_de(nombre)
     return json.dumps({
         "resumen": datos.get("resumen", {}),
         "acumulado": coste_acumulado(proyecto, rutas.proyecto_archivo(proyecto, "plan.md"), ruta),
+        "revisor": resumen_revisor(proyecto),
         "iteraciones": datos.get("iteraciones", [])[-25:],
     }, ensure_ascii=False, indent=2)
 
@@ -805,7 +806,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            costo_max: float | None = None, hasta: str | None = None,
                            dual: bool | None = None,
                            reanudar_tras_cuota: bool | None = None,
-                           pausa_por_fase: bool | None = None) -> str:
+                           pausa_por_fase: bool | None = None,
+                           revisor_estricto: bool | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -845,7 +847,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
         else:
             cambios["hasta"] = hasta
     for clave, valor in (("dual", dual), ("reanudar_tras_cuota", reanudar_tras_cuota),
-                         ("pausa_por_fase", pausa_por_fase)):
+                         ("pausa_por_fase", pausa_por_fase),
+                         ("revisor_estricto", revisor_estricto)):
         if valor is not None:
             cambios[clave] = bool(valor)
     if errores:

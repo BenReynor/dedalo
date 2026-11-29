@@ -313,9 +313,11 @@ def test_complete_codex_loop_with_navigator_reviewer_gate_and_commit(tmp_path, c
                              capture_output=True, text=True, check=True).stdout
     assert 'dedalo:' in commits
     with open(cfg.metrics) as f:
-        metrics = [json.loads(line) for line in f]
+        lineas = [json.loads(line) for line in f]
+    metrics = [m for m in lineas if 'tipo' not in m]
     assert len(metrics) >= 4
     assert all(m['agente'] == 'codex' for m in metrics)
+    assert [r['revisor'] for r in lineas if r.get('tipo') == 'revision'] == ['pass']
     assert all(m['tokens_in'] == 123 for m in metrics)
     fichas = list((proyecto / '.dedalo/fichas').glob('*.json'))
     assert fichas
@@ -356,3 +358,21 @@ def test_sin_red_reconoce_fallos_de_descarga(texto):
 def test_sin_red_no_salta_con_texto_normal():
     from dedalo import codex_cli
     assert not codex_cli.sin_red("He resuelto la tarea y descargado nada")
+
+
+def test_revisor_estricto_y_registro_de_revisiones(tmp_path, codex):
+    from dedalo import loop_agentes
+    from dedalo.metricas import resumen_revisor
+    cfg = config(tmp_path, codex)
+    cfg.revisor_estricto = True
+    revisar_diff(cfg, 'codex', 'tarea', 'diff')
+    prompt = json.loads((tmp_path / 'invocation.json').read_text())['prompt']
+    assert 'MODO ESTRICTO' in prompt
+    cfg.metrics = str(tmp_path / 'metrics.jsonl')
+    loop_agentes.registrar_revision(cfg, 1, 't', 'pass', 'una nota', '[GATE] ✓ juez: ok')
+    loop_agentes.registrar_revision(cfg, 2, 't', 'fail', '', '[GATE] ✓ juez: ok')
+    from unittest import mock
+    with mock.patch('dedalo.rutas.metrics', lambda _p: cfg.metrics):
+        r = resumen_revisor(str(tmp_path))
+    assert r == {'revisiones': 2, 'rechazos': 1, 'con_notas': 1, 'juez_rechazos': 0,
+                 'tasa_hallazgos': 1.0}
