@@ -79,7 +79,12 @@ The left sidebar lists your projects (➕ adds one) and the sections
 - **Game mode** (Settings, off by default): the screen speaks like a game
   (task → quest, gate → trial, blocked → defeated…) without touching plan.md,
   the engine or the MCP, and each project earns local achievements (first
-  quest, a phase without failures, phase and plan completed).
+  quest, a phase without failures, phase and plan completed). The sections
+  are ordered like a game menu and a new home, **🏰 Adventure**, shows the task
+  tree under a bar with experience (plan progress), energy (quota, when known),
+  coins (cost) and who is working now; your agents appear as a character or a
+  party. Click a task to *equip* it: agent, model and weight are written under
+  the task in plan.md. `Ctrl+1…` still open the same sections.
 
 ![Run view](capturas/en/run.png)
 

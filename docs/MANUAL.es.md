@@ -82,7 +82,13 @@ La barra lateral izquierda lista tus proyectos (➕ añade uno) y las secciones
 - **Modo juego** (Ajustes, apagado por defecto): la pantalla habla como un
   juego (tarea → misión, gate → prueba, bloqueada → derrotada…) sin tocar
   plan.md, el motor ni el MCP, y cada proyecto gana logros guardados en local
-  (primera misión, una fase sin fallos, fase y plan completados).
+  (primera misión, una fase sin fallos, fase y plan completados). Las
+  secciones se ordenan como el menú de un juego y una pantalla nueva,
+  **🏰 Aventura**, muestra el árbol de tareas bajo una barra con experiencia
+  (avance del plan), energía (cuota, si se conoce), monedas (coste) y quién
+  trabaja ahora; tus agentes aparecen como un personaje o un grupo. Pulsa una
+  tarea para *equiparla*: agente, modelo y peso se escriben bajo la tarea en
+  plan.md. `Ctrl+1…` siguen abriendo las mismas secciones.
 
 ![Vista de ejecución](capturas/es/run.png)
 

@@ -64,6 +64,7 @@ from .paneles import (
     fase_actual,
 )
 from .paneles_metricas import PanelMetricas
+from .pantalla_juego import PanelJuego
 from .proceso import Proceso, Trabajo
 from .proyectos import (
     RegistroCorrupto,
@@ -213,6 +214,9 @@ class Ventana(QMainWindow):
         self.timer_juego = QTimer(self)
         self.timer_juego.timeout.connect(self._tick_modo_juego)
         self.timer_juego.start(2000)
+        if self._modo_juego():
+            self._ordenar_secciones(True)
+            self._cambiar_seccion(self._claves_seccion.index("juego"))
 
         # Auto-reload plan.md if it changes on disk (loop/external)
         self.timer_plan = QTimer(self)
@@ -491,15 +495,22 @@ class Ventana(QMainWindow):
         # Stable keys of the sections: a theme may give each its own icon.
         self._claves_seccion = ["plan", "lecciones", "contexto", "incidencias", "ejecucion",
                                 "logs", "mapa", "git", "metricas", "seguridad", "ajustes"]
-        for i, (nombre, panel) in enumerate(self._secciones):
-            self.sidebar.addItem(nombre)
+        for i, (_nombre, panel) in enumerate(self._secciones):
             self.stack.addWidget(panel)
-            # Ctrl+1..7 shortcuts per section
+            # Ctrl+1..N shortcuts per section (same section in game mode)
             atajo = QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self)
             atajo.activated.connect(
                 lambda _n=i: self._cambiar_seccion(_n))
+        # Game mode home (task tree + status bar): only listed in game mode.
+        self.pan_juego = PanelJuego()
+        self.stack.addWidget(self.pan_juego)
+        self._paneles = [*self._secciones, (t("🏰 Adventure"), self.pan_juego)]
+        self._claves_seccion.append("juego")
+        # sidebar row -> stack index (game mode lists them like a game menu)
+        self._orden = list(range(len(self._secciones)))
+        self._rellenar_sidebar()
         self.sidebar.setCurrentRow(0)
-        self.sidebar.currentRowChanged.connect(self._cambiar_seccion)
+        self.sidebar.currentRowChanged.connect(self._fila_pulsada)
         # F1: the user manual in the interface language.
         self._atajo_manual = QShortcut(QKeySequence("F1"), self)
         self._atajo_manual.activated.connect(self._abrir_manual)
@@ -514,11 +525,29 @@ class Ventana(QMainWindow):
         self.barra_estado.addPermanentWidget(self.pill_loop)
         self.setStatusBar(self.barra_estado)
 
+    ORDEN_JUEGO = ("juego", "ejecucion", "plan", "mapa", "lecciones", "contexto",
+                   "incidencias", "logs", "metricas", "git", "seguridad", "ajustes")
+
+    def _rellenar_sidebar(self):
+        """Sidebar items in the current order (`self._orden`)."""
+        self.sidebar.blockSignals(True)
+        self.sidebar.clear()
+        for indice in self._orden:
+            self.sidebar.addItem(self._paneles[indice][0])
+        self.sidebar.blockSignals(False)
+        self._iconos_seccion(forma_tema(getattr(self, "tema", "")).get("iconos") or {})
+
+    def _fila_pulsada(self, fila):
+        if 0 <= fila < len(self._orden):
+            self._cambiar_seccion(self._orden[fila])
+
     def _cambiar_seccion(self, indice: int):
         """Switches the visible section (sidebar ↔ stack, with Ctrl+N shortcuts)."""
         if 0 <= indice < self.stack.count():
             self.stack.setCurrentIndex(indice)
-            self.sidebar.setCurrentRow(indice)
+            self.sidebar.blockSignals(True)
+            self.sidebar.setCurrentRow(self._orden.index(indice) if indice in self._orden else -1)
+            self.sidebar.blockSignals(False)
             if self.stack.widget(indice) is self.pan_metricas:
                 self._actualizar_metricas()
 
@@ -538,6 +567,8 @@ class Ventana(QMainWindow):
         self._iconos_seccion(forma.get("iconos") or {})
         if hasattr(self.pan_mapa, "arbol"):
             self.pan_mapa.arbol.set_tema(nombre)
+        if hasattr(self, "pan_juego"):
+            self.pan_juego.set_tema(nombre)
         ms = int(forma.get("animacion_ms", 150))
         if ms and self.isVisible():
             # A short fade so the new theme arrives instead of popping in.
@@ -553,18 +584,34 @@ class Ventana(QMainWindow):
     def _cambiar_modo_juego(self, activo):
         self._settings.setValue("modo_juego", bool(activo))
         self._firma_logros = None
+        self._ordenar_secciones(activo)
         if activo:
             self._tick_modo_juego()
+            self._cambiar_seccion(self._claves_seccion.index("juego"))
         else:
             self._vocab.quitar()
             self.pan_ajustes.mostrar_logros([])
+            self._cambiar_seccion(0)
+
+    def _ordenar_secciones(self, juego):
+        """Game mode: the game screen first and the sections like a game menu."""
+        self._vocab.quitar()
+        if juego:
+            self._orden = [self._claves_seccion.index(c) for c in self.ORDEN_JUEGO]
+        else:
+            self._orden = list(range(len(self._secciones)))
+        actual = self.stack.currentIndex()
+        self._rellenar_sidebar()
+        if actual in self._orden:
+            self._cambiar_seccion(actual)
 
     def _tick_modo_juego(self):
         """Game words on screen and new achievements (only in game mode)."""
         if not self._modo_juego():
             return
+        self.pan_juego.lanzamiento = dict(self._lanzamiento or {})
         self._vocab.aplicar()
-        nombre, ruta = self._proyecto_actual()
+        nombre, ruta = self._proyecto_actual() or ("", "")
         if not ruta:
             return
         plan, metricas = rutas.proyecto_archivo(ruta, "plan.md"), rutas.metrics(ruta)
@@ -594,11 +641,12 @@ class Ventana(QMainWindow):
 
     def _iconos_seccion(self, iconos):
         """Sidebar labels with the theme's icons (classic themes: their own)."""
-        for i, (nombre, _panel) in enumerate(getattr(self, "_secciones", [])):
-            item = self.sidebar.item(i)
+        for fila, indice in enumerate(getattr(self, "_orden", [])):
+            item = self.sidebar.item(fila)
             if item is None:
                 continue
-            icono = iconos.get(self._claves_seccion[i])
+            nombre = self._paneles[indice][0]
+            icono = iconos.get(self._claves_seccion[indice])
             base = re.sub(r"^[^\w(]+\s*", "", nombre)
             item.setText(f"{icono} {base}" if icono else nombre)
 
@@ -731,6 +779,7 @@ class Ventana(QMainWindow):
             self.pan_incidencias.cargar(None)
             self.pan_git.cargar(None)
             self.pan_mapa.cargar(None, None)
+            self.pan_juego.set_proyecto("")
             self.pan_logs.panel_loop.clear()
             self.pan_logs.panel_gate.clear()
             return
@@ -753,6 +802,7 @@ class Ventana(QMainWindow):
         self.pan_incidencias.cargar(rutas.incidencias(ruta))
         self.pan_git.cargar(ruta)
         self.pan_mapa.cargar(rutas.mapeo(ruta), ruta)
+        self.pan_juego.set_proyecto(ruta, self._lanzamiento)
         self.pan_ejec.actualizar_ramas(ruta)
         self.pan_ejec.cargar_proyecto(ruta)
         self.pan_ejec.aplicar_config(self._lanzamiento)

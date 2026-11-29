@@ -100,10 +100,14 @@ def ventana(app, tmp_path, monkeypatch):
 
 
 def _textos(w):
+    """Visible texts outside the game screen (that one only shows in game mode)."""
     from PySide6.QtWidgets import QAbstractButton
+
+    def fuera(x):
+        return not w.pan_juego.isAncestorOf(x)
     return ([w.sidebar.item(i).text() for i in range(w.sidebar.count())]
-            + [x.text() for x in w.findChildren(QLabel)]
-            + [x.text() for x in w.findChildren(QAbstractButton)])
+            + [x.text() for x in w.findChildren(QLabel) if fuera(x)]
+            + [x.text() for x in w.findChildren(QAbstractButton) if fuera(x)])
 
 
 def test_con_el_modo_apagado_la_interfaz_no_cambia(ventana, app):
@@ -119,7 +123,58 @@ def test_activar_y_desactivar_el_modo_juego(ventana, app):
     ventana.pan_ajustes.chk_juego.setChecked(True)
     app.processEvents()
     plan = "Misiones" if idioma() == "es" else "Quests"
-    assert ventana.sidebar.item(0).text() == plan
+    assert ventana.sidebar.item(ventana._orden.index(0)).text() == plan
     ventana.pan_ajustes.chk_juego.setChecked(False)
     app.processEvents()
     assert _textos(ventana) == antes
+
+
+def test_datos_del_hud_desde_plan_metricas_y_log(tmp_path):
+    from dedalo import pantalla_juego
+    (tmp_path / ".dedalo" / "estado").mkdir(parents=True)
+    (tmp_path / "plan.md").write_text(PLAN, encoding="utf-8")
+    (tmp_path / ".dedalo" / "estado" / "metrics.jsonl").write_text(
+        json.dumps({"tarea": "a", "costo_usd": 0.25, "tokens_in": 10, "tokens_out": 5}) + "\n",
+        encoding="utf-8")
+    log = tmp_path / ".dedalo" / "estado" / "progreso.log"
+    log.write_text("== Iteración 4: d (rama x)\n", encoding="utf-8")
+    d = pantalla_juego.datos_hud(str(tmp_path))
+    assert (d["hechas"], d["total"], d["nivel"]) == (3, 4, 2)
+    assert d["monedas"] == 0.25 and d["energia"] == 100 and d["trabajando"] == "d"
+    log.write_text(log.read_text() + "ESPERANDO CUOTA: se reanuda a las 14:30\n", encoding="utf-8")
+    d = pantalla_juego.datos_hud(str(tmp_path))
+    assert d["energia"] == 0 and d["reseteo"] == "14:30"
+
+
+def test_un_agente_es_un_personaje_y_varios_un_grupo():
+    from dedalo.pantalla_juego import grupo_de
+    assert len(grupo_de({"agente_cli": "claude", "revisor_cli": "claude"})) == 1
+    assert [m[1] for m in grupo_de({"agente_cli": "claude", "revisor_cli": "codex"})] == \
+        ["claude", "codex"]
+
+
+def test_equipar_una_tarea_escribe_sus_claves_en_el_plan(tmp_path):
+    from dedalo.pantalla_juego import equipar
+    plan = tmp_path / "plan.md"
+    plan.write_text("# P\n## F\n- [ ] a\n  criterio: x\n- [ ] b\n", encoding="utf-8")
+    equipar(str(plan), 3, {"agente": "codex", "modelo": "gpt-5", "peso": "pesado"})
+    texto = plan.read_text(encoding="utf-8")
+    assert "  agente: codex" in texto and "  modelo: gpt-5" in texto and "  peso: pesado" in texto
+    assert texto.index("peso: pesado") < texto.index("- [ ] b")
+    equipar(str(plan), 3, {"agente": "", "modelo": "", "peso": ""})
+    assert plan.read_text(encoding="utf-8") == "# P\n## F\n- [ ] a\n  criterio: x\n- [ ] b\n"
+
+
+def test_modo_juego_reordena_el_menu_y_los_atajos_siguen(ventana, app):
+    normal = [ventana.sidebar.item(i).text() for i in range(ventana.sidebar.count())]
+    ventana.pan_ajustes.chk_juego.setChecked(True)
+    app.processEvents()
+    assert ventana.stack.currentWidget() is ventana.pan_juego
+    assert ventana.sidebar.count() == len(normal) + 1
+    # Ctrl+1 is still Plan, wherever it sits in the game menu.
+    ventana._cambiar_seccion(0)
+    assert ventana.stack.currentWidget() is ventana.pan_plan
+    assert ventana._orden[ventana.sidebar.currentRow()] == 0
+    ventana.pan_ajustes.chk_juego.setChecked(False)
+    app.processEvents()
+    assert [ventana.sidebar.item(i).text() for i in range(ventana.sidebar.count())] == normal

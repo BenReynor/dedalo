@@ -8,7 +8,7 @@ dependencies, available, in progress, done, blocked [B] and for a person [M].
 import os
 import re
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
 
@@ -68,7 +68,11 @@ def tarea_en_curso(ruta_proyecto):
 
 
 class ArbolTareas(QGraphicsView):
-    """Zoomable, draggable view of the task tree; refreshes on its own."""
+    """Zoomable, draggable view of the task tree; refreshes on its own.
+
+    `tarea_pulsada(id)` fires on a click (not a drag) on a task."""
+
+    tarea_pulsada = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -102,6 +106,22 @@ class ArbolTareas(QGraphicsView):
         self.proyecto = ruta or ""
         self._firma = None
         self.refrescar()
+
+    def mousePressEvent(self, evento):  # noqa: N802 - Qt API
+        self._pulsado_en = evento.position().toPoint()
+        super().mousePressEvent(evento)
+
+    def mouseReleaseEvent(self, evento):  # noqa: N802 - Qt API
+        super().mouseReleaseEvent(evento)
+        inicio = getattr(self, "_pulsado_en", None)
+        punto = evento.position().toPoint()
+        if inicio is None or (punto - inicio).manhattanLength() > 6:
+            return  # it was a drag
+        for item in self.items(punto):
+            tid = item.data(0)
+            if tid:
+                self.tarea_pulsada.emit(str(tid))
+                return
 
     def wheelEvent(self, evento):  # noqa: N802 - Qt API
         factor = 1.15 if evento.angleDelta().y() > 0 else 1 / 1.15
@@ -149,8 +169,9 @@ class ArbolTareas(QGraphicsView):
             fondo = QColor(color)
             fondo.setAlpha(40 if n["estado"] == "esperando" else 70)
             rect = QRectF(pos[n["id"]], pos[n["id"]] + QPointF(ANCHO, ALTO))
-            escena.addRect(rect, QPen(color, 2.5 if n["estado"] == "en_curso" else 1.5),
-                           QBrush(fondo))
+            caja = escena.addRect(rect, QPen(color, 2.5 if n["estado"] == "en_curso" else 1.5),
+                                  QBrush(fondo))
+            caja.setData(0, n["id"])
             texto = n["titulo"] if len(n["titulo"]) <= 34 else n["titulo"][:33] + "…"
             item = escena.addText(f"{ETIQUETAS[n['estado']]} {texto}", fuente)
             item.setPos(rect.topLeft() + QPointF(6, 6))
@@ -158,5 +179,6 @@ class ArbolTareas(QGraphicsView):
                 item.setDefaultTextColor(color_texto)
             item.setTextWidth(ANCHO - 12)
             item.setToolTip(f"{n['titulo']}\n{n['id']} · {n['estado']}")
+            item.setData(0, n["id"])
         self.setSceneRect(escena.itemsBoundingRect().adjusted(-20, -20, 20, 20))
         self.setAlignment(Qt.AlignLeft | Qt.AlignTop)
