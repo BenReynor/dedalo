@@ -318,12 +318,12 @@ Orden: primero lo ya hecho, luego los arreglos (van a `main` al estar probados),
   nota: «N carriles activos» en la cabina (la línea de estado ya tenía Iniciar/Detener/Gate), columnas piso, depende de y carril, agentes a la vez y compilación compartida/por carril, color por carril en Logs; smoke con dos carriles.
   criterio: arriba de Ejecutar, el estado resumido pasa a una línea (en curso / esperando cuota / parado, progreso del plan y «N carriles activos») con Iniciar / Detener todo / Ejecutar gate; la lista de tareas añade las columnas piso y depende de, y marca el carril de las tareas en curso; las opciones de lanzamiento añaden agentes a la vez y carpeta de compilación compartida/por carril; Logs da un color por carril; smoke de Ejecutar con dos carriles (QT offscreen)
 
-- [ ] Mapeo con varios agentes
-  nota: HECHO a medias: solo el coordinador regenera mapeo.txt tras cada integración; cada carril recibe el mapa con «[en obras por tN]» y el aviso de no tocarlos. FALTA: la actualización incremental y su test frente al mapeo completo (hoy se regenera entero).
+- [x] Mapeo con varios agentes
+  nota: solo el coordinador escribe mapeo.txt: incremental tras cada integración (caché por archivo; solo se releen los archivos de la tarea) y completo al final del run; cada carril recibe el mapa con «[en obras por tN]». Test: incremental igual al completo.
   criterio: mapeo.txt lo escribe solo el coordinador, después de cada integración (en el orden de la cola) y a partir de la rama del run, nunca de las copias de las tareas; la actualización es incremental (solo los archivos que tocó la tarea integrada) y al final del run se hace un mapeo completo; cada agente recibe el mapa más reciente al empezar o al rehacer su tarea; el mapa que recibe marca como «en obras por [id]» los archivos que están cambiando otras tareas en curso y las zonas declaradas, y el prompt le pide no tocarlos (el revisor lo comprueba después); tests: mapeo incremental igual al completo, marcas «en obras» con dos tareas simultáneas
 
-- [ ] Integración en cola y conflictos
-  nota: HECHO salvo un test: integración en cola en la rama del run, conflicto que se rehace sobre la rama actualizada hasta 2 veces y luego `[B]`, y `zona:` que no lanza a la vez dos tareas de la misma zona; tests de integración limpia y de conflicto rehecho. FALTA: un test del conflicto que acaba bloqueando.
+- [x] Integración en cola y conflictos
+  nota: integración en cola en la rama del run, conflicto que se rehace sobre la rama actualizada hasta 2 veces y luego `[B]` con lección, y `zona:` que no junta tareas de la misma zona; tests de integración limpia, conflicto rehecho y conflicto que bloquea.
   criterio: las tareas terminadas se integran de una en una en la rama del run (cola); si una integración da conflicto, la tarea se rehace automáticamente sobre la rama actualizada (con su informe anterior como contexto) hasta 2 veces y luego se marca `[B]` con el motivo; `zona:` se usa también para no lanzar a la vez dos tareas de la misma zona; tests de integración limpia, conflicto resuelto rehaciendo y conflicto que bloquea
 
 ## FASE 10 — Trabajar en grupo sobre GitHub (después de la versión 3)

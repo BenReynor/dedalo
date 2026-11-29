@@ -1660,7 +1660,11 @@ def _integrar_carril(cfg, d, tarea, estado):
         logx(cfg.log, f"FUERA DE ZONA «{zona}» en «{tarea}»: "
                       + ", ".join(informe["fuera_de_zona"][:8]))
     _registrar_cambios(cfg, informe)
-    _mapear(cfg)
+    try:  # incremental: only the files this task touched are read again
+        mapeo.actualizar(cfg.proyecto, estado["cache_mapa"],
+                         [a["ruta"] for a in informe["archivos"]], cfg.mapa)
+    except OSError:
+        pass
     _marcar(cfg, "x", tarea)
     if st.fallos_gate:
         registrar_leccion(cfg.lecciones, f"Corregida en reintento: {tarea}",
@@ -1690,7 +1694,11 @@ def _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate):
     logx(cfg.log, f"MODO PARALELO (experimental): hasta {cfg.max_agentes} carriles")
     rel_plan = os.path.relpath(cfg.plan_md, cfg.proyecto)
     terminadas = queue.Queue()
-    estado = {"en_curso": {}, "rehechas": {}, "contexto": {}, "esperan": {}}
+    estado = {"en_curso": {}, "rehechas": {}, "contexto": {}, "esperan": {}, "cache_mapa": {}}
+    try:
+        mapeo.construir(cfg.proyecto, estado["cache_mapa"])  # warm the incremental map
+    except OSError:
+        pass
     libres = list(range(1, cfg.max_agentes + 1))
     iteracion, costo_total, rc_abortar = 0, "0.00", None
     while True:
@@ -1824,6 +1832,8 @@ def _bucle_paralelo(cfg, rama_run, usa_codex, dir_gate):
                 for x in estado["esperan"].values()):
             continue
     logx(cfg.log, f"Costo estimado acumulado (carriles): {costo_total} USD")
+    checkout(cfg.proyecto, rama_run)
+    _mapear(cfg)  # full map at the end of the run
     return rc_abortar
 
 
