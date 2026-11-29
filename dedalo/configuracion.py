@@ -34,12 +34,7 @@ SIDEBAR_ANCHO = 220
 MOTION = True
 
 # ----- Thermal safety -----
-SEGURIDAD_DEFECTO = {
-    "activo": True,
-    "ver": False,
-    "umbral": 85,
-    "segundos": 5,
-}
+SEGURIDAD_DEFECTO = {}  # the thermal shutdown it configured was removed
 
 # ----- Launch default values -----
 LAUNCH_DEFECTO = {
@@ -99,7 +94,6 @@ TIMEOUT_NAVEGADOR = 60
 
 # ----- Timers (ms) -----
 TIMER_TAIL_MS = 1000
-TIMER_TEMP_MS = 1000
 TIMER_NET_MS = 15000
 TIMER_METRICAS_MS = 5000
 TAIL_LOG_BYTES = 4000

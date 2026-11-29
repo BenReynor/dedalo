@@ -40,14 +40,12 @@ from . import (
     notificaciones,
     plantillas,
     rutas,
-    sensor,
 )
 from . import configuracion as cfg
 from .carga import PantallaCarga, precalentar_agentes
 from .gate import argv_gate
 from .i18n import IDIOMAS, NOMBRES_IDIOMA, idioma, set_idioma, t
 from .paneles import (
-    AvisoTemperatura,
     LoopPill,
     PanelContexto,
     PanelEjecucion,
@@ -146,11 +144,8 @@ class Ventana(QMainWindow):
         self._loop_externo = False
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tail_log)
-        self.timer_temp = QTimer(self)
-        self.timer_temp.timeout.connect(self._comprobar_temp)
         self.timer_net = QTimer(self)
         self.timer_net.timeout.connect(self._comprobar_net)
-        self._aviso_abierto = None
         self._nombre_activo = ""
         self._log_tam = 0
         self._log_marca = 0
@@ -179,7 +174,6 @@ class Ventana(QMainWindow):
         self._cargar_proyecto()
         self._cargar_modelos_en_fondo()
         self._sondear_sesiones_en_fondo()
-        self._iniciar_vigilancia()
         self._comprobar_net()
         self.timer_net.start(cfg.TIMER_NET_MS)
 
@@ -516,54 +510,6 @@ class Ventana(QMainWindow):
             QApplication.instance().setPalette(paleta_tema(nombre))
         self.pan_ejec.cabina.set_tema(nombre)
 
-    # ---------- Thermal monitoring ----------
-
-    def _iniciar_vigilancia(self):
-        seg = self.seguridad
-        activo = bool(seg.get("activo"))
-        ver = bool(seg.get("ver"))
-        self.pan_seg.set_visibilidad_temp(ver)
-        if (activo or ver) and sensor.leer_temperatura() is not None:
-            self.timer_temp.start(cfg.TIMER_TEMP_MS)
-        else:
-            self.timer_temp.stop()
-        self._comprobar_temp()
-
-    def _comprobar_temp(self):
-        temp = sensor.leer_temperatura()
-        self.pan_seg.actualizar_temp(temp, self.seguridad.get("umbral", 85))
-        seg = self.seguridad
-        if not seg.get("activo") or temp is None:
-            return
-        if temp >= float(seg.get("umbral", 85)):
-            if not self._aviso_abierto or not self._aviso_abierto.isVisible():
-                self._abrir_aviso(temp)
-        elif self._aviso_abierto is not None:
-            self._aviso_abierto._continuar()
-
-    def _abrir_aviso(self, temp):
-        aviso = AvisoTemperatura(temp, self.seguridad.get("segundos", 5), self)
-        self._aviso_abierto = aviso
-        aviso.finished.connect(self._aviso_terminado)
-        aviso.show()
-        aviso.raise_()
-        aviso.activateWindow()
-
-    def _aviso_terminado(self, _codigo):
-        aviso = self._aviso_abierto
-        self._aviso_abierto = None
-        if aviso and aviso.apagar:
-            self._apagar_aplicacion()
-
-    def _apagar_aplicacion(self):
-        self.estado.setText(t("🔥 Shut down due to overheating"))
-        if self.loop and self.loop.state() == QProcess.Running:
-            self._detener_loop()
-        self.timer.stop()
-        self.timer_temp.stop()
-        self.estado.setText(t("🔥 Shut down due to overheating. See you later."))
-        QTimer.singleShot(1200, QApplication.instance().quit)
-
     def _guardar_seguridad(self, datos):
         """Receives dict with keys: seguridad, webhooks"""
         if isinstance(datos, dict) and "seguridad" in datos:
@@ -576,7 +522,6 @@ class Ventana(QMainWindow):
             self.seguridad = datos
         guardar(self.proyectos, self.tema, self.seguridad, self.webhooks_config)
         self._guardar_config_proyecto()
-        self._iniciar_vigilancia()
         self.estado.setText(t("Settings saved"))
 
     # ---------- Projects ----------
@@ -709,7 +654,6 @@ class Ventana(QMainWindow):
         self.cmb_tema.blockSignals(False)
         self._aplicar_tema(self.tema)
         self.pan_seg.aplicar_config(self.seguridad, self.webhooks_config)
-        self._iniciar_vigilancia()
         self.estado.setText(t("Project: {nombre} — {ruta}", nombre=nombre, ruta=ruta))
         self.pan_plan.cargar(rutas.proyecto_archivo(ruta, "plan.md"))
         self.pan_lecciones.cargar(rutas.proyecto_archivo(ruta, "lecciones.md"))
@@ -1454,7 +1398,7 @@ class Ventana(QMainWindow):
             self._guardar_config_proyecto()
         self._settings.setValue("ventana/geometria", self.saveGeometry())
         # Stop timers
-        for temporizador in (self.timer, self.timer_temp, self.timer_net,
+        for temporizador in (self.timer, self.timer_net,
                              self.timer_revision, self.timer_metricas,
                              self.timer_plan, self.timer_lecciones,
                              self.timer_incidencias, self.timer_estado):

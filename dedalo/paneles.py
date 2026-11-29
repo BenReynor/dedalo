@@ -299,74 +299,6 @@ class LoopPill(QLabel):
             self.setText(t("Loop stopped"))
 
 
-class AvisoTemperatura(QDialog):
-    """Overheat warning with countdown.
-
-    If nobody clicks the buttons before it reaches 0, the application shuts down.
-    """
-
-    def __init__(self, temp, segundos, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(t("⚠ PC too hot"))
-        self.setModal(True)
-        self._segundos = max(1, int(segundos))
-        self._restante = self._segundos
-        self._apagar = None
-
-        v = QVBoxLayout(self)
-        v.setSpacing(16)
-        v.setContentsMargins(24, 24, 24, 24)
-
-        self.lbl_temp = QLabel(
-            t("⚠ Critical temperature: <b>{temp} °C</b>", temp=temp))
-        self.lbl_temp.setWordWrap(True)
-        v.addWidget(self.lbl_temp)
-
-        self.lbl_conteo = QLabel(
-            t("The application will shut down in <b>{restante}</b> s.",
-              restante=self._restante))
-        v.addWidget(self.lbl_conteo)
-
-        h = QHBoxLayout()
-        h.setSpacing(12)
-        b_continuar = _BtnPrimary(t("Continue"))
-        b_continuar.clicked.connect(self._continuar)
-        b_apagar = _BtnDanger(t("Shut down now"))
-        b_apagar.clicked.connect(self._apagar_ahora)
-        h.addWidget(b_continuar)
-        h.addWidget(b_apagar)
-        v.addLayout(h)
-
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self._tick)
-        self.timer.start(1000)
-
-    def _tick(self):
-        self._restante -= 1
-        if self._restante <= 0:
-            self.timer.stop()
-            self._apagar = True
-            self.accept()
-        else:
-            self.lbl_conteo.setText(
-                t("The application will shut down in <b>{restante}</b> s.",
-                  restante=self._restante))
-
-    def _continuar(self):
-        self.timer.stop()
-        self._apagar = False
-        self.accept()
-
-    def _apagar_ahora(self):
-        self.timer.stop()
-        self._apagar = True
-        self.accept()
-
-    @property
-    def apagar(self):
-        return self._apagar is True
-
-
 class KanbanWidget(QWidget):
     """Kanban view of tasks: 3 columns (Pending, Done, Blocked)."""
 
@@ -1807,7 +1739,7 @@ class PanelGit(QWidget):
 
 
 class PanelSeguridad(QWidget):
-    """Thermal protection and push notifications."""
+    """Push notifications (Telegram, Discord, WhatsApp)."""
 
     guardar_ajustes = Signal(dict)
 
@@ -1817,64 +1749,9 @@ class PanelSeguridad(QWidget):
         v.setSpacing(8)
         v.setContentsMargins(0, 0, 0, 0)
 
-        # Tabs: Temperature / Notifications
+        # Notifications (the thermal shutdown was removed in Dédalo 3)
         self.tabs = QTabWidget()
         v.addWidget(self.tabs, 1)
-
-        # --- Temperature tab ---
-        tab_temp = QWidget()
-        vt = QVBoxLayout(tab_temp)
-        vt.setSpacing(12)
-        vt.setContentsMargins(0, 0, 0, 0)
-
-        grupo = QGroupBox(t("Temperature and protection"))
-        g = QGridLayout(grupo)
-        g.setSpacing(8)
-        g.setHorizontalSpacing(12)
-        g.setVerticalSpacing(8)
-        g.setContentsMargins(12, 12, 12, 12)
-
-        self.chk_activo = QCheckBox(t(
-            "Check the temperature and shut down the app if it overheats"))
-        self.chk_activo.setChecked(bool(seguridad.get("activo")))
-        g.addWidget(self.chk_activo, 0, 0, 1, 2)
-
-        self.chk_ver = QCheckBox(t(
-            "Show the temperature in this panel (updates every second)"))
-        self.chk_ver.setChecked(bool(seguridad.get("ver")))
-        g.addWidget(self.chk_ver, 1, 0, 1, 2)
-
-        def add_num_field(row, label_text, valor, minimo=1):
-            lbl = QLabel(label_text)
-            _fuente_ui(lbl)
-            g.addWidget(lbl, row, 0)
-            le = QLineEdit(str(valor))
-            _fuente_ui(le)
-            g.addWidget(le, row, 1)
-            return le
-
-        self.txt_umbral = add_num_field(2, t("Danger threshold (°C):"),
-                                        seguridad.get("umbral", 85))
-        self.txt_segundos = add_num_field(
-            3, t("Warning seconds before shutdown:"),
-            seguridad.get("segundos", 5))
-
-        b_guardar = _BtnPrimary(t("Save settings"))
-        b_guardar.clicked.connect(self._emitir_ajustes)
-        g.addWidget(b_guardar, 4, 0, 1, 2)
-
-        vt.addWidget(grupo)
-
-        self.lbl_titulo_temp = _LabelMuted(t("Current temperature:"))
-        self.lbl_temp = QLabel("—")
-        self.lbl_estado_temp = _LabelMuted("")
-
-        vt.addWidget(self.lbl_titulo_temp)
-        vt.addWidget(self.lbl_temp)
-        vt.addWidget(self.lbl_estado_temp)
-        vt.addStretch()
-
-        self.tabs.addTab(tab_temp, t("🌡 Temperature"))
 
         # --- Notifications tab (Webhooks) ---
         self.panel_webhooks = PanelWebhooks(webhooks_config)
@@ -1889,21 +1766,10 @@ class PanelSeguridad(QWidget):
         })
 
     def ajustes(self):
-        return {
-            "activo": self.chk_activo.isChecked(),
-            "ver": self.chk_ver.isChecked(),
-            "umbral": int(_numero(self.txt_umbral.text(), 85, int, 1)),
-            "segundos": int(_numero(self.txt_segundos.text(), 5, int, 1)),
-        }
+        return {}
 
     def aplicar_config(self, seguridad, webhooks=None):
         """Fills the controls with the active project's configuration."""
-        seguridad = seguridad or {}
-        self.chk_activo.setChecked(bool(seguridad.get("activo")))
-        self.chk_ver.setChecked(bool(seguridad.get("ver")))
-        self.txt_umbral.setText(str(seguridad.get("umbral", 85)))
-        self.txt_segundos.setText(str(seguridad.get("segundos", 5)))
-        self.set_visibilidad_temp(bool(seguridad.get("ver")))
         if webhooks is not None:
             self.panel_webhooks.aplicar_config(webhooks)
 
@@ -1913,31 +1779,6 @@ class PanelSeguridad(QWidget):
             "seguridad": self.ajustes(),
             "webhooks": self.panel_webhooks.obtener_config(),
         })
-
-    def set_visibilidad_temp(self, ver):
-        self.lbl_titulo_temp.setVisible(ver)
-        self.lbl_temp.setVisible(ver)
-        self.lbl_estado_temp.setVisible(ver)
-
-    def actualizar_temp(self, temp, umbral):
-        if temp is None:
-            self.lbl_temp.setText(t("unknown"))
-            self.lbl_temp.setStyleSheet("font-size: 28px; font-weight: 600; color: palette(text);")
-            self.lbl_estado_temp.setText(
-                t("No temperature sensor is available."))
-            return
-        if temp >= umbral:
-            color = "#ef4444"
-            estado = t("⚠ OVERHEATING: the shutdown warning will open.")
-        elif temp >= umbral - 10:
-            color = "#f59e0b"
-            estado = t("High temperature: keep an eye on it.")
-        else:
-            color = "#22c55e"
-            estado = t("Normal temperature.")
-        self.lbl_temp.setStyleSheet(f"font-size: 28px; font-weight: 600; color: {color};")
-        self.lbl_temp.setText(f"{temp:.1f} °C")
-        self.lbl_estado_temp.setText(estado)
 
 
 class PanelLogs(QWidget):

@@ -503,14 +503,12 @@ def test_ejecucion_auto_usa_current_data(app, proyecto_git, monkeypatch):
 
 # ─── PanelSeguridad / PanelWebhooks ───────────────────────────
 
-def test_seguridad_guardar_emite(app, proyecto_git, cerrar_modales):
+def test_seguridad_solo_tiene_notificaciones(app, proyecto_git, cerrar_modales):
+    """The thermal shutdown was removed: the panel only holds notifications."""
     from dedalo.paneles import PanelSeguridad
-    p = PanelSeguridad({"activo": True, "umbral": 85, "segundos": 5, "ver": False}, {})
-    datos = []
-    p.guardar_ajustes.connect(datos.append)
-    p.txt_umbral.setText("90")
-    boton(p, "Save settings").click()
-    assert datos and datos[-1]["seguridad"]["umbral"] == 90
+    p = PanelSeguridad({"activo": True, "umbral": 85}, {})
+    assert p.tabs.count() == 1 and p.ajustes() == {}
+    assert not hasattr(p, "txt_umbral")
 
 
 def test_webhooks_guardar_emite_y_probar_no_crashea(app, cerrar_modales):
@@ -552,15 +550,6 @@ def test_logs_limpiar_maximizar(app):
     p._toggle_maximizar("gate")
     assert p.panel_gate.isVisible()
     p.hide()
-
-
-# ─── AvisoTemperatura ─────────────────────────────────────────
-
-def test_aviso_continuar_no_apaga(app):
-    from dedalo.paneles import AvisoTemperatura
-    a = AvisoTemperatura(95, 30)
-    boton(a, "Continue").click()
-    assert not a.apagar
 
 
 # ─── All the commits (not just dedalo) ─────────────────────

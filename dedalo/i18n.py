@@ -100,8 +100,6 @@ _ES: dict[str, str] = {
     "Branch: —": "Rama: —",
     "Chat ID (numeric, e.g. 123456789)": "Chat ID (numérico, ej. 123456789)",
     "Chat ID:": "Chat ID:",
-    "Check the temperature and shut down the app if it overheats":
-        "Verificar la temperatura y apagar la app si se sobrecalienta",
     "Clear output": "Limpiar salida",
     "Collapse/expand panel": "Colapsar/expandir panel",
     "Configuration saved ✓": "Configuración guardada ✓",
@@ -114,8 +112,6 @@ _ES: dict[str, str] = {
     "Could not revert commit {sha}": "No se pudo revertir el commit {sha}",
     "Could not send. Check the configuration.":
         "No se pudo enviar. Revisa la configuración.",
-    "Current temperature:": "Temperatura actual:",
-    "Danger threshold (°C):": "Umbral de peligro (°C):",
     "Date": "Fecha",
     "Destination (international format, e.g. 34600123456)":
         "Destino (formato internacional, ej. 34600123456)",
@@ -154,7 +150,6 @@ _ES: dict[str, str] = {
     "Gate output": "Salida del gate",
     "Gate: OK / FAIL": "Gate: OK / FAIL",
     "Git": "Git",
-    "High temperature: keep an eye on it.": "Temperatura alta: vigílala.",
     "Injected into the agent before every task; it adds an entry automatically when a task gets blocked.":
         "Se inyecta en el agente antes de cada tarea; añade una entrada automáticamente cuando una tarea se bloquea.",
     "Installed: {inst}\nWith session: {ses}\nModels: only for opencode":
@@ -207,9 +202,7 @@ _ES: dict[str, str] = {
         "No se detectó ningún agente CLI con sesión (opencode, codex o claude)",
     "No internet": "Sin internet",
     "No project": "Sin proyecto",
-    "No temperature sensor is available.": "No hay sensor de temperatura disponible.",
     "No tests yet": "Sin pruebas todavía",
-    "Normal temperature.": "Temperatura normal.",
     "Nothing to clean (it was already clean)": "Nada que limpiar (ya estaba limpio)",
     "Parent (base branch):": "Padre (rama base):",
     "Pending": "Pendientes",
@@ -274,8 +267,6 @@ _ES: dict[str, str] = {
     "See progreso.log": "Ver progreso.log",
     "Select the project root": "Selecciona la raíz del proyecto",
     "Settings saved": "Ajustes guardados",
-    "Show the temperature in this panel (updates every second)":
-        "Mostrar la temperatura en este panel (se actualiza cada segundo)",
     "Shut down now": "Apagar ahora",
     "Start from scratch (copy preserved)": "Empezar de cero (copia conservada)",
     "Status": "Estado",
@@ -286,7 +277,6 @@ _ES: dict[str, str] = {
     "Task": "Tarea",
     "Task: {tarea}": "Tarea: {tarea}",
     "Tasks completed / iteration": "Tareas completadas / iteración",
-    "Temperature and protection": "Temperatura y protección",
     "Test {a}": "Test {a}",
     "The application will shut down in <b>{restante}</b> s.":
         "La aplicación se apagará en <b>{restante}</b> s.",
@@ -311,7 +301,6 @@ _ES: dict[str, str] = {
     "Until (HH:MM, empty = no limit):": "Hasta (HH:MM, vacío = sin límite):",
     "Voice alerts on block/finish (notify-send/spd-say)":
         "Avisos de voz al bloquear/terminar (notify-send/spd-say)",
-    "Warning seconds before shutdown:": "Segundos de aviso antes de apagar:",
     "Webhook URL (from Server Settings → Integrations)":
         "Webhook URL (desde Ajustes del servidor → Integraciones)",
     "Webhook URL:": "Webhook URL:",
@@ -359,12 +348,8 @@ _ES: dict[str, str] = {
     "■ Stop": "■ Detener",
     "▶ Start loop": "▶ Iniciar loop",
     "⚠ Blocked task: {tarea}": "⚠ Tarea bloqueada: {tarea}",
-    "⚠ Critical temperature: <b>{temp} °C</b>":
-        "⚠ Temperatura crítica: <b>{temp} °C</b>",
     "⚠ Incidents": "⚠ Incidencias",
     "⚠ Loop incidents": "⚠ Incidencias del loop",
-    "⚠ OVERHEATING: the shutdown warning will open.":
-        "⚠ SOBRECALENTAMIENTO: se abrirá el aviso de apagado.",
     "⚠ PC too hot": "⚠ PC demasiado caliente",
     "⚠ Task blocked": "⚠ Tarea bloqueada",
     "For a person: {n}": "Para una persona: {n}",
@@ -385,7 +370,6 @@ _ES: dict[str, str] = {
     "✗ Reject and retry": "✗ Rechazar y reintentar",
     "✗ {a}: incomplete configuration": "✗ {a}: configuración incompleta",
     "＋ New lesson": "＋ Nueva lección",
-    "🌡 Temperature": "🌡 Temperatura",
     "💥 Critical error": "💥 Error crítico",
     "💸 Tokens exhausted": "💸 Tokens agotados",
     "💾 Save settings": "💾 Guardar configuración",
@@ -403,9 +387,6 @@ _ES: dict[str, str] = {
         "Un mensaje por cada tarea que termina en verde, con su commit.",
     "Only for loops launched outside the panel (MCP tools or command line).":
         "Solo para loops lanzados fuera del panel (herramientas MCP o línea de comandos).",
-    "🔥 Shut down due to overheating": "🔥 Apagado por sobrecalentamiento",
-    "🔥 Shut down due to overheating. See you later.":
-        "🔥 Apagado por sobrecalentamiento. Hasta luego.",
     "🔴 Internet: NO CONNECTION — AI models won't respond":
         "🔴 Internet: SIN CONEXIÓN — los modelos IA no responderán",
     "🗑 Clear": "🗑 Limpiar",
