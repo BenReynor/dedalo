@@ -616,3 +616,18 @@ def test_el_venv_del_proyecto_va_primero_en_el_path(tmp_path):
     assert env["VIRTUAL_ENV"] == str(tmp_path / ".venv")
     sin = {"PATH": "/usr/bin"}
     assert loop.con_venv_del_proyecto(sin, str(tmp_path / "otro")) is sin
+
+
+def test_un_residuo_ignorado_no_da_un_gate_verde(tmp_path):
+    """The gate must judge what will be committed: a new source file kept out
+    by .gitignore made the gate green while the commit was broken."""
+    gate = "#!/usr/bin/env bash\n[ -f src/nuevo.py ] && exit 0 || exit 1\n"
+    proyecto = _escenario(tmp_path, gate)
+    (proyecto / ".gitignore").write_text("src/\n", encoding="utf-8")
+    _git("add", "-A", cwd=proyecto)
+    _git("commit", "-q", "-m", "ignora src", cwd=proyecto)
+    rc, _cfg = _correr(proyecto, _entorno(_agente_falso(tmp_path / "bin")))
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+    plan = (proyecto / "plan.md").read_text(encoding="utf-8")
+    assert "- [x] t1" not in plan, log[-2000:]
+    assert "rutas nuevas ignoradas fuera del commit: src/" in log

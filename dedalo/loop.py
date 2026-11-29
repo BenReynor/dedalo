@@ -1375,6 +1375,7 @@ def _run(cfg):
         after = cfg.tmp("after")
         out = cfg.tmp("out")
         snapshot(cfg.proyecto, before)
+        ignoradas_antes = loop_git.ignoradas_presentes(cfg.proyecto)
         verificacion_restaurada = _restaurar_verificacion(cfg, tarea, criterio)
         hecho = 0
         gate_out = None
@@ -1666,6 +1667,26 @@ def _run(cfg):
                             tarea=tarea, iteracion=iteracion, rama=rama_tarea)
                 alerta(cfg.voz, "El juez no responde, se detiene el dedalo")
                 return 8
+            if rc_gate == 0:
+                # The gate must judge what will be committed: a new file kept
+                # out by .gitignore may be what made it green.
+                residuos = loop_git.ignoradas_fuente(
+                    cfg.proyecto,
+                    sorted(loop_git.ignoradas_presentes(cfg.proyecto) - ignoradas_antes))
+                if residuos:
+                    lista = ", ".join(residuos[:8])
+                    rc_gate = 1
+                    gate_salida += ("\n[GATE] ✗ commit: rutas nuevas ignoradas por "
+                                    f".gitignore que el commit no llevaría: {lista}. "
+                                    "Ponlas en una ruta versionada o ajusta .gitignore\n")
+                    try:
+                        with open(gate_out, "a", encoding="utf-8") as f:
+                            f.write(gate_salida.splitlines()[-1] + "\n")
+                    except (OSError, TypeError):
+                        pass
+                    logx(cfg.log, f"GATE: rutas nuevas ignoradas fuera del commit: {lista}")
+                    _incidencia(cfg, "gate_residuo_ignorado", lista, tarea=tarea,
+                                iteracion=iteracion, rama=rama_tarea)
             gate_rc = rc_gate
             cfg.vivo.resultado("Gate", rc_gate == 0, "\n".join(
                 li for li in gate_salida.splitlines()
