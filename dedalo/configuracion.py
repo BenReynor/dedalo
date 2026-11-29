@@ -51,8 +51,6 @@ LAUNCH_DEFECTO = {
 }
 
 # ----- Navigator (context search before each task) -----
-NAVEGADOR_DEFECTO = False
-MODELO_NAVEGADOR_SUGERIDO = "opencode/big-pickle"
 
 # ----- Webhooks (push notifications) -----
 WEBHOOK_DEFECTO = {
@@ -89,7 +87,6 @@ TIMEOUT_OPENCODE = 20
 TIMEOUT_GIT = 20
 TIMEOUT_SENSORES = 5
 TIMEOUT_CATALOGO = 15
-TIMEOUT_NAVEGADOR = 60
 
 # ----- Timers (ms) -----
 TIMER_TAIL_MS = 1000

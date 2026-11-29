@@ -12,7 +12,7 @@ import pytest
 from dedalo import modelos
 from dedalo.codex_cli import flags_codex, modelo_codex, resultado_codex
 from dedalo.loop import Config
-from dedalo.loop_agentes import revisar_diff, run_agente, run_navegador
+from dedalo.loop_agentes import revisar_diff, run_agente
 from dedalo.loop_args import parse_args
 from dedalo.loop_launch import entorno_juez, preparar
 
@@ -148,16 +148,6 @@ def test_reviewer_uses_last_verdict(tmp_path, codex):
     assert revisar_diff(cfg, 'codex', 'tarea', 'diff')[0] == 'fail'
 
 
-def test_navigator_uses_read_only_and_selected_model(tmp_path, codex):
-    cfg = config(tmp_path, codex)
-    rc, _ = run_navegador(cfg, str(tmp_path / 'nav'), 'openai/gpt-5', 'tarea', 'codex')
-    assert rc == 0
-    assert (tmp_path / 'nav').read_text() == 'ARCHIVOS: src/nuevo.py'
-    args = json.loads((tmp_path / 'invocation.json').read_text())['args']
-    assert args[args.index('--sandbox') + 1] == 'read-only'
-    assert args[args.index('--model') + 1] == 'gpt-5'
-
-
 def test_judge_flags_protect_installed_gate_checks(tmp_path, codex):
     cfg = config(tmp_path, codex)
     cfg.environ['CODEX_FLAGS'] = '--sandbox danger-full-access'
@@ -289,7 +279,7 @@ def run(env):
 
 
 @pytest.mark.parametrize('judge_extension', ['sh', 'py'])
-def test_complete_codex_loop_with_navigator_reviewer_gate_and_commit(tmp_path, codex, judge_extension):
+def test_complete_codex_loop_with_reviewer_gate_and_commit(tmp_path, codex, judge_extension):
     from pathlib import Path
 
     from test_e2e_loop_python import _correr, _entorno, _escenario
@@ -304,7 +294,7 @@ def test_complete_codex_loop_with_navigator_reviewer_gate_and_commit(tmp_path, c
                 'AGENTE_JUEZ': 'codex', 'FICHA_ACTIVA': '1',
                 'MODELO_TAREA': 'openai/gpt-5', 'MODELO_REVISOR': 'openai/gpt-5',
                 'MODELO_NAVEGADOR': '',
-                'NAVEGADOR': '1', 'REVISION_DUAL': '1'})
+                'REVISION_DUAL': '1'})
     rc, cfg = _correr(proyecto, env)
     assert rc == 0
     assert '- [x] t1' in (proyecto / 'plan.md').read_text()
@@ -315,7 +305,7 @@ def test_complete_codex_loop_with_navigator_reviewer_gate_and_commit(tmp_path, c
     with open(cfg.metrics) as f:
         lineas = [json.loads(line) for line in f]
     metrics = [m for m in lineas if 'tipo' not in m]
-    assert len(metrics) >= 4
+    assert len(metrics) >= 2
     assert all(m['agente'] == 'codex' for m in metrics)
     assert [r['revisor'] for r in lineas if r.get('tipo') == 'revision'] == ['pass']
     assert all(m['tokens_in'] == 123 for m in metrics)

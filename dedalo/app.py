@@ -443,7 +443,6 @@ class Ventana(QMainWindow):
         self.pan_ejec.refrescar_modelos.connect(self._refrescar_modelos)
         self.pan_ejec.modelos_modificados.connect(self._guardar_sel_modelos)
         # Navigator signals
-        self.pan_ejec.cmb_nav.currentTextChanged.connect(self._guardar_sel_modelos)
         # Connect review panel
         self.pan_ejec.panel_revision.aprobado.connect(self._revision_aprobada)
         self.pan_ejec.panel_revision.rechazado.connect(self._revision_rechazada)

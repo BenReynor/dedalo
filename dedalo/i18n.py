@@ -186,7 +186,6 @@ _ES: dict[str, str] = {
     "Max iterations (0 = automatic):": "Máx. iteraciones (0 = automático):",
     "Message": "Mensaje",
     "Model": "Modelo",
-    "Model (navigator):": "Modelo (navegador):",
     "Models refreshed": "Modelos actualizados",
     "Refreshing models…": "Actualizando modelos…",
     "Preparing loop…": "Preparando el loop…",
@@ -378,8 +377,6 @@ _ES: dict[str, str] = {
     "🔄 Refresh now": "🔄 Actualizar ahora",
     "🔄 Regenerate map": "🔄 Regenerar mapeo",
     "🔄 reloaded ({ruta})": "🔄 recargado ({ruta})",
-    "🔍 Automatic Navigator (finds context before each task)":
-        "🔍 Navegador automático (busca contexto antes de cada tarea)",
     "🔔 Notifications": "🔔 Notificaciones",
     "One message per task that ends green, with its commit.":
         "Un mensaje por cada tarea que termina en verde, con su commit.",

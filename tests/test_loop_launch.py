@@ -55,7 +55,6 @@ def test_construir_entorno_filtra_y_conserva_el_contrato(monkeypatch):
     env = ll.construir_entorno(_conf(iteraciones=3), {}, [], base)
     assert env["MAX_ITER"] == "3"
     assert env["AGENTES_PREFERIDOS"] == ""
-    assert env["NAVEGADOR"] == "0"
     assert env["DEDALO_X"] == "1"
     assert env["PATH"] == "/usr/bin"
     assert "SECRET_XYZ" not in env

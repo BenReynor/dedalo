@@ -1248,17 +1248,6 @@ class PanelEjecucion(QWidget):
         self.cmb_trabajo.setCurrentText(cfg.LAUNCH_DEFECTO["trabajo"])
         self.cmb_trabajo.currentTextChanged.connect(self.modelos_modificados)
 
-        # Navigator
-        self.chk_nav = QCheckBox(
-            t("🔍 Automatic Navigator (finds context before each task)"))
-        self.chk_nav.setChecked(cfg.NAVEGADOR_DEFECTO)
-        g.addWidget(self.chk_nav, 6, 0, 1, 2)
-
-        add_field(7, t("Model (navigator):"),
-                  SelectorModelo(proveedores=PROVEEDORES_CATALOGO))
-        self.cmb_nav = g.itemAtPosition(7, 1).widget()
-        self.cmb_nav.currentTextChanged.connect(self.modelos_modificados)
-
         b_modelos = _BtnGhost(t("↻ Refresh models"))
         b_modelos.clicked.connect(self.refrescar_modelos)
         g.addWidget(b_modelos, 8, 0, 1, 2)
@@ -1494,8 +1483,6 @@ class PanelEjecucion(QWidget):
                                  cfg.LAUNCH_DEFECTO["costo_max"], float),
             "costo_iter": _numero(self.txt_costo_iter.text(),
                                   cfg.LAUNCH_DEFECTO["costo_iter"], float),
-            "nav": self.chk_nav.isChecked(),
-            "nav_modelo": self.cmb_nav.currentText() if "/" in self.cmb_nav.currentText() else "",
         }
 
     def aplicar_config(self, conf):
@@ -1517,8 +1504,6 @@ class PanelEjecucion(QWidget):
         self.cmb_revisor_cli.setCurrentText(
             c.get("revisor_cli") or cfg.AGENTE_DEFECTO)
         self.cmb_revisor.setCurrentText(c.get("revisor") or "")
-        self.cmb_nav.setCurrentText(c.get("nav_modelo") or "")
-        self.chk_nav.setChecked(bool(c.get("nav")))
         self.chk_dual.setChecked(bool(c.get("dual")))
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
@@ -1577,18 +1562,12 @@ class PanelEjecucion(QWidget):
         }
 
     def navegador_config(self):
-        return {
-            "activo": self.chk_nav.isChecked(),
-            "modelo": self.cmb_nav.currentText() if "/" in self.cmb_nav.currentText() else "",
-        }
-
-    def aplicar_navegador(self, modelo: str):
-        self.cmb_nav.setCurrentText(modelo)
+        """The context navigator was removed; kept so callers stay simple."""
+        return {"activo": False, "modelo": ""}
 
     def agregar_catalogo(self, etiquetas):
         self.cmb_agente.addItems(etiquetas)
         self.cmb_revisor.addItems(etiquetas)
-        self.cmb_nav.addItems(etiquetas)
 
     def establecer_running(self, corriendo):
         self.b_iniciar.setEnabled(not corriendo)

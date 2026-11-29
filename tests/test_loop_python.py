@@ -111,7 +111,6 @@ def test_config_defaults_y_plan_absoluto(tmp_path):
     assert cfg.max_iter == _loop.iteraciones_auto(0) and cfg.max_reintentos == 2
     assert cfg.rama_base == "master"
     assert cfg.timeout_por_tarea == 900
-    assert cfg.navegador == "0"
     assert cfg.push is False
 
 

@@ -57,7 +57,6 @@ from .loop_agentes import (
     entorno_opencode,
     revisar_diff,
     run_agente,
-    run_navegador,
     sin_autenticacion,
     tokens_agotados,
 )
@@ -229,15 +228,11 @@ class Config:
         self.pausa_por_fase = env.get("PAUSA_POR_FASE", "0") == "1"
         self.revisor_estricto = env.get("REVISOR_ESTRICTO", "0") == "1"
         self.timeout_por_tarea = int(env.get("TIMEOUT_POR_TAREA", "900"))
-        self.timeout_navegador = int(env.get("TIMEOUT_NAVEGADOR", "60"))
         self.max_reintentos = 2  # hardcoded in the script (not passed via env)
         self.agente_tarea = env.get("AGENTE_TAREA", "") or ""
         self.agentes_preferidos = env.get("AGENTES_PREFERIDOS",
                                           "opencode codex claude") or ""
         self.modelo_tarea = env.get("MODELO_TAREA", "") or ""
-        self.modelo_navegador = env.get("MODELO_NAVEGADOR",
-                                        "opencode/big-pickle") or ""
-        self.navegador = env.get("NAVEGADOR", "0")
         self.agente_revisor = env.get("AGENTE_REVISOR", "") or ""
         self.revisor = ""  # resolved in run() (elegir_revisor)
         self.modelo_revisor = env.get("MODELO_REVISOR", "") or ""
@@ -1563,20 +1558,6 @@ def _run(cfg):
             if os.path.exists(cfg.contexto) and \
                     os.path.getsize(cfg.contexto) > 0:
                 contexto_ctx = _leer(cfg.contexto)
-            nav_ctx = ""
-            if (cfg.navegador == "1" and agente_ok(cfg.agente_tarea, cfg)
-                    and (cfg.modelo_navegador or cfg.agente_tarea == "codex")):
-                nav = cfg.tmp("nav")
-                run_navegador(cfg, nav, cfg.modelo_navegador, tarea,
-                              cfg.agente_tarea)
-                if os.path.isfile(nav) and os.path.getsize(nav) > 0:
-                    nav_ctx = _leer(nav)
-                try:
-                    os.unlink(nav)
-                    os.unlink(nav + ".err")
-                except OSError:
-                    pass
-
             criterio_texto = criterio or "<sin criterio explícito; usa los tests/mapeo.txt como contrato>"
             contexto_block = ("CONTEXTO DEL PROYECTO (de qué trata, requisitos, "
                               "filosofía y estructura — respétalo):\n"
@@ -1597,7 +1578,7 @@ def _run(cfg):
                       f"Lee plan.md y {rel_log} antes de tocar nada. Lee también "
                       f"{rel_mapa} (mapa módulos→tests): localiza el/los test del "
                       "código que vas a tocar y úsalos como contrato.\n"
-                      f"{nav_ctx}{contexto_block}{memoria_ctx}"
+                      f"{contexto_block}{memoria_ctx}"
                       f"{_checks_del_gate(cfg, rel_scripts)}"
                       f"{_comandos_permitidos(cfg)}"
                       "Ejecuta ÚNICAMENTE esta tarea.\n"
