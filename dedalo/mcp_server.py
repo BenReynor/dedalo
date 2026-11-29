@@ -912,14 +912,23 @@ def resumen_proyecto(nombre: str) -> str:
 def grafo(nombre: str) -> str:
     """Tasks with id, level (piso), state and what each needs (dependencies)."""
     from . import grafo as _grafo
-    texto = _leer_texto(rutas.proyecto_archivo(_ruta_de(nombre), "plan.md"))
+    from .loop import claves_tarea
+    ruta = _ruta_de(nombre)
+    plan = rutas.proyecto_archivo(ruta, "plan.md")
+    texto = _leer_texto(plan)
     v = _grafo.validar(texto)
+    corriendo = _estado_loop(nombre)["corriendo"]
+    carril_de = {c["tarea"]: c["carril"] for c in _en_curso(ruta, corriendo)}
+    tareas = []
+    for t in v["tareas"]:
+        claves = claves_tarea(plan, t["titulo"]) if t["estado"] == "pendiente" else {}
+        tareas.append({"id": t["id"], "piso": v["pisos"].get(t["id"]), "estado": t["estado"],
+                       "fase": t["fase"], "necesita": sorted(v["necesita"].get(t["id"], ())),
+                       "agente": claves.get("agente") or claves.get("peso") or "",
+                       "carril": carril_de.get(t["titulo"])})
     return json.dumps({"errores": v["errores"],
                        "modo": "dependencias" if _grafo.con_dependencias(texto) else "en fila",
-                       "tareas": [{"id": t["id"], "piso": v["pisos"].get(t["id"]),
-                                   "estado": t["estado"], "fase": t["fase"],
-                                   "necesita": sorted(v["necesita"].get(t["id"], ()))}
-                                  for t in v["tareas"]]}, ensure_ascii=False, indent=2)
+                       "tareas": tareas}, ensure_ascii=False, indent=2)
 
 
 def instalar_skills(destino: str = "") -> str:
