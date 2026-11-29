@@ -231,3 +231,28 @@ def test_prompt_del_juez_no_rechaza_por_lo_que_el_criterio_no_pide(tmp_path):
     assert "no pide NO es motivo" in prompt
     with open(ruta.replace(".py", ".sh"), encoding="utf-8") as f:
         assert "no pide NO es motivo" in f.read()
+
+
+def test_el_gate_del_agente_omite_al_juez(tmp_path, capsys, monkeypatch):
+    """The agent runs .dedalo/estado/gate inside its sandbox: the judge there
+    gave a misleading "no verdict"; the loop's own gate still runs it."""
+    juez = "def run(env):\n    print('JUEZ CORRIDO')\n    return 0\n"
+    proyecto = _escenario(tmp_path, {"01_ok.py": CHECK_OK, "98_criterio.py": juez})
+    monkeypatch.setenv("DEDALO_GATE_AGENTE", "1")
+    assert gate.correr(str(proyecto), bash="") == 0
+    salida = capsys.readouterr().out
+    assert "JUEZ CORRIDO" not in salida and "98_criterio omitido" in salida
+    monkeypatch.delenv("DEDALO_GATE_AGENTE")
+    gate.correr(str(proyecto), bash="")
+    assert "JUEZ CORRIDO" in capsys.readouterr().out
+
+
+def test_el_lanzador_del_agente_marca_su_gate(tmp_path):
+    from types import SimpleNamespace
+
+    from dedalo import loop
+    if os.name == "nt":
+        pytest.skip("sin lanzador en Windows")
+    (tmp_path / ".dedalo").mkdir()
+    rel = loop._lanzador_gate(SimpleNamespace(proyecto=str(tmp_path)))
+    assert "DEDALO_GATE_AGENTE=1" in (tmp_path / rel).read_text(encoding="utf-8")
