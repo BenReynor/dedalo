@@ -891,13 +891,14 @@ def sin_espacio(salida_gate, rutas, libre=None):
     return ""
 
 
-def murio_por_memoria(nombre, leer_journal=None):
+def murio_por_memoria(nombre, leer_journal=None, unidad=""):
     """Did systemd kill this project's engine scope for memory in the last day?
 
     `leer_journal` returns the user journal text (injectable for tests).
-    False when the journal is unavailable.
+    With `unidad` only that exact scope counts. False when the journal is
+    unavailable.
     """
-    unidad = "dedalo-" + re.sub(r"[^A-Za-z0-9_-]", "-", str(nombre or "loop")) + "-"
+    unidad = unidad or ("dedalo-" + re.sub(r"[^A-Za-z0-9_-]", "-", str(nombre or "loop")) + "-")
     if leer_journal is None:
         def leer_journal():
             try:
@@ -1120,6 +1121,11 @@ def _run(cfg):
          f"max_iter={cfg.max_iter}, "
          f"hasta={cfg.hasta or 'sin limite'}, base={cfg.rama_base}, "
          f"costo_max={cfg.max_costo}) ==")
+    if cfg.environ.get("DEDALO_TRAS_MEMORIA") == "1":
+        logx(cfg.log, "REANUDADO tras falta de memoria (systemd-oomd mató el motor): "
+                      "relanzado solo una vez, con CARGO_BUILD_JOBS=1")
+        _notificar(cfg, "error", detalle="el loop murió por falta de memoria y "
+                                         "se relanzó solo, con compilación ligera")
 
     print(f"[dedalo] Agente de tarea: {cfg.agente_tarea}"
           + (f" ({cfg.modelo_tarea})" if cfg.modelo_tarea else ""))

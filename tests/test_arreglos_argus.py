@@ -154,3 +154,33 @@ def test_el_path_del_baseline_verde_va_primero(tmp_path):
     loop.guardar_path_del_baseline(cfg)
     env = loop.path_del_baseline({"PATH": os.pathsep.join([str(malo), "/extra"])}, str(proyecto))
     assert env["PATH"].split(os.pathsep) == [str(bueno), str(malo), "/extra"]
+
+
+def test_tras_muerte_por_memoria_relanza_una_sola_vez():
+    """ARGUS 2026-11-28: three OOM kills left the loop stopped until noticed."""
+    from types import SimpleNamespace
+
+    from dedalo import mcp_server
+    mcp_server._REINTENTOS_MEMORIA.clear()
+    relanzados = []
+    oom = lambda nombre, unidad="": unidad == "dedalo-p-1-2"  # noqa: E731
+    muerto = SimpleNamespace(returncode=-9)
+    assert mcp_server._unidad_de(["--user", "--unit=dedalo-p-1-2", "x"]) == "dedalo-p-1-2"
+    assert mcp_server._tras_muerte("p", muerto, "dedalo-p-1-2", relanzados.append,
+                                   murio=oom, ahora=10_000)
+    # a second kill within two hours does not relaunch again
+    assert not mcp_server._tras_muerte("p", muerto, "dedalo-p-1-2", relanzados.append,
+                                       murio=oom, ahora=10_100)
+    # a normal exit or another unit never relaunches
+    assert not mcp_server._tras_muerte("p", SimpleNamespace(returncode=0), "dedalo-p-1-2",
+                                       relanzados.append, murio=oom, ahora=99_999)
+    assert not mcp_server._tras_muerte("q", muerto, "dedalo-q-3-4", relanzados.append,
+                                       murio=oom, ahora=99_999)
+    assert relanzados == ["p"]
+
+
+def test_murio_por_memoria_con_unidad_exacta():
+    from dedalo import loop
+    journal = "dedalo-p-1-2.scope: Failed with result 'oom-kill'.\n"
+    assert loop.murio_por_memoria("p", leer_journal=lambda: journal, unidad="dedalo-p-1-2")
+    assert not loop.murio_por_memoria("p", leer_journal=lambda: journal, unidad="dedalo-p-9-9")

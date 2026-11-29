@@ -24,6 +24,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 from . import (
     consentimiento,
@@ -171,12 +172,57 @@ def _ruta_de_fichero(nombre, fichero):
     return os.path.join(proyecto, fichero)
 
 
-def _recoger_al_terminar(proc):
+# One automatic relaunch per project after an out-of-memory kill, at most
+# every REINTENTO_MEMORIA_S seconds (a machine that keeps running out of memory
+# must not relaunch forever).
+REINTENTO_MEMORIA_S = 2 * 3600
+_REINTENTOS_MEMORIA = {}
+
+
+def _unidad_de(argv):
+    """`--unit=` value of a `systemd-run` command, or ""."""
+    for a in argv or []:
+        if str(a).startswith("--unit="):
+            return str(a)[len("--unit="):]
+    return ""
+
+
+def _tras_muerte(nombre, proc, unidad, relanzar, murio=None, ahora=None):
+    """After the engine exits: relaunch once if systemd-oomd killed its scope.
+
+    On ARGUS (2026-11-28) the loop died three times for lack of memory and
+    stayed stopped until someone noticed. The engine cannot save itself (the
+    whole scope is killed), but this server lives outside it. Returns True if
+    it relaunched.
+    """
+    if not nombre or not unidad or proc.returncode is None or proc.returncode >= 0:
+        return False
+    if murio is None:
+        from .loop import murio_por_memoria as murio  # lazy: heavy module
+    if not murio(nombre, unidad=unidad):
+        return False
+    ahora = time.time() if ahora is None else ahora
+    if ahora - _REINTENTOS_MEMORIA.get(nombre, 0) < REINTENTO_MEMORIA_S:
+        return False
+    _REINTENTOS_MEMORIA[nombre] = ahora
+    relanzar(nombre)
+    return True
+
+
+def _recoger_al_terminar(proc, nombre="", unidad=""):
     """Waits for `proc` in a daemon thread so it is reaped as soon as it exits.
 
     Reaping only in `_recoger_terminados` left a finished loop as a zombie
-    until some tool was called again, and a zombie still answers `kill -0`."""
-    threading.Thread(target=proc.wait, name=f"dedalo-wait-{proc.pid}",
+    until some tool was called again, and a zombie still answers `kill -0`.
+    With `nombre` and `unidad` it also relaunches once after an OOM kill."""
+    def _esperar():
+        proc.wait()
+        try:
+            _tras_muerte(nombre, proc, unidad,
+                         lambda n: _iniciar(n, memoria_baja=True))
+        except Exception:  # noqa: BLE001 - a reaper thread must never raise
+            pass
+    threading.Thread(target=_esperar, name=f"dedalo-wait-{proc.pid}",
                      daemon=True).start()
 
 
@@ -464,6 +510,10 @@ def correr_gate(nombre: str, timeout_s: int = 1800) -> str:
 
 def iniciar_loop(nombre: str) -> str:
     """Launches the loop in the background for the project (returns the pid)."""
+    return _iniciar(nombre)
+
+
+def _iniciar(nombre, memoria_baja=False):
     ruta = _ruta_de(nombre)
     estado = _estado_loop(nombre)
     if estado["corriendo"]:
@@ -485,6 +535,10 @@ def iniciar_loop(nombre: str) -> str:
         return json.dumps({"iniciado": False, "detectados": [],
                            "motivo": "ningún agente CLI con sesión"},
                           ensure_ascii=False, indent=2)
+    if memoria_baja:
+        # Relaunch after an OOM kill: lighter builds, and say why in the log.
+        plan["env"]["CARGO_BUILD_JOBS"] = "1"
+        plan["env"]["DEDALO_TRAS_MEMORIA"] = "1"
     programa, argv = loop_launch.en_scope_propio(
         plan["programa"], plan["argv"], nombre, plan["env"])
     proc = subprocess.Popen(
@@ -493,7 +547,7 @@ def iniciar_loop(nombre: str) -> str:
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         start_new_session=(os.name != "nt"))
     _LOOPS[nombre] = proc
-    _recoger_al_terminar(proc)
+    _recoger_al_terminar(proc, nombre, _unidad_de(argv))
     # Register immediately so the GUI (which reads the same file) sees the loop
     # even before the engine has finished booting; the engine re-registers
     # itself with the same pid once it holds its lock.
