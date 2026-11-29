@@ -545,3 +545,39 @@ def test_deshacer_run_y_recuperar(proyecto, monkeypatch):
     assert (proyecto / "hecho.txt").exists()
     (proyecto / "suelto.txt").write_text("x", encoding="utf-8")
     assert "sin commitear" in json.loads(m.deshacer_run("p1", confirmar=True))["motivo"]
+
+
+def test_skills_cortas_se_instalan_sin_sobrescribir(tmp_path):
+    destino = tmp_path / "skills"
+    (destino / "dedalo-plan").mkdir(parents=True)
+    (destino / "dedalo-plan" / "SKILL.md").write_text("mía", encoding="utf-8")
+    datos = json.loads(m.instalar_skills(str(destino)))
+    assert datos["ya_existian"] == ["dedalo-plan"]
+    assert sorted(datos["copiadas"]) == ["dedalo-diagnostico", "dedalo-piloto", "dedalo-reglas"]
+    assert (destino / "dedalo-plan" / "SKILL.md").read_text(encoding="utf-8") == "mía"
+    for skill in (destino.glob("*/SKILL.md")):
+        assert len(skill.read_text(encoding="utf-8")) <= 1500, skill
+    assert "esperar_evento" in m.MANUAL and "resumen_proyecto" in m.MANUAL
+
+
+def test_resumen_proyecto_es_corto_y_grafo(proyecto):
+    (proyecto / "progreso.log").write_text(
+        "== DEDALO INICIADO (x) ==\n[t] == Iteración 1: Hacer cosa (rama r) ==\n"
+        "[2026-11-29 10:00:00] tarea BLOQUEADA: Hacer cosa\n", encoding="utf-8")
+    texto = m.resumen_proyecto("p1")
+    assert len(texto) < 600 and len(texto.splitlines()) == 4
+    assert "tarea: 1: Hacer cosa" in texto and "1 tarea(s) bloqueada(s)" in texto
+    g = json.loads(m.grafo("p1"))
+    assert g["modo"] == "en fila" and [t["estado"] for t in g["tareas"]] == [
+        "hecha", "pendiente", "bloqueada"]
+
+
+def test_respuestas_cortas_por_defecto(proyecto):
+    largo = "x" * 2000
+    (proyecto / "incidencias.jsonl").write_text(
+        "".join(json.dumps({"tipo": "gate", "motivo": largo}) + "\n" for _ in range(30)),
+        encoding="utf-8")
+    corto = m.leer_incidencias("p1")
+    assert len(json.loads(corto)) == 10 and len(corto) < 5000
+    assert len(json.loads(m.leer_incidencias("p1", 30, completo=True))[0]["motivo"]) == 2000
+    assert len(m.cola_log("p1").splitlines()) <= 30
