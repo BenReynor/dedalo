@@ -87,7 +87,7 @@ def test_selector_de_tema_vive_en_ajustes_y_aplica_sin_reiniciar(ventana, app):
     from dedalo.ajustes import PanelAjustes
     assert isinstance(ventana.pan_ajustes, PanelAjustes)
     assert ventana.cmb_tema is ventana.pan_ajustes.cmb_tema
-    assert ventana.stack.indexOf(ventana.pan_ajustes) == ventana.sidebar.count() - 1
+    assert ventana.stack.indexOf(ventana.pan_ajustes) == ventana._claves_seccion.index("ajustes")
     ventana.cmb_tema.setCurrentText("🎮 Retro pixel")
     app.processEvents()
     assert app.styleSheet() == temas.obtener_temas()["🎮 Retro pixel"]

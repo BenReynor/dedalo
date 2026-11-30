@@ -475,16 +475,16 @@ def _forma(fuente, radios, iconos, animacion_ms):
 # Section keys (app.py) → icon. Classic themes keep the icons of their labels.
 _ICONOS_RETRO = {"plan": "▶", "lecciones": "★", "contexto": "◆", "incidencias": "!",
                  "ejecucion": "►", "logs": "≡", "mapa": "▦", "git": "♦",
-                 "metricas": "▲", "seguridad": "■", "ajustes": "✚"}
+                 "metricas": "▲", "seguridad": "■", "ajustes": "✚", "guia": "?"}
 _ICONOS_HUD = {"plan": "⌖", "lecciones": "◈", "contexto": "⧉", "incidencias": "⚠",
                "ejecucion": "⏵", "logs": "⌁", "mapa": "⌗", "git": "⎇",
-               "metricas": "◔", "seguridad": "⛨", "ajustes": "⚙"}
+               "metricas": "◔", "seguridad": "⛨", "ajustes": "⚙", "guia": "ⓘ"}
 _ICONOS_ANIME = {"plan": "🌸", "lecciones": "📖", "contexto": "💭", "incidencias": "💢",
                  "ejecucion": "✨", "logs": "📜", "mapa": "🗾", "git": "🎀",
-                 "metricas": "📈", "seguridad": "🛡", "ajustes": "🎐"}
+                 "metricas": "📈", "seguridad": "🛡", "ajustes": "🎐", "guia": "📗"}
 _ICONOS_RPG = {"plan": "📜", "lecciones": "📚", "contexto": "🕯", "incidencias": "💀",
                "ejecucion": "⚔", "logs": "🪶", "mapa": "🗺", "git": "🏰",
-               "metricas": "🏆", "seguridad": "🛡", "ajustes": "⚒"}
+               "metricas": "🏆", "seguridad": "🛡", "ajustes": "⚒", "guia": "📖"}
 
 
 def _paleta_juego(bg, panel, elev, texto, texto2, texto3, acento, acento_hover, acento_activo,

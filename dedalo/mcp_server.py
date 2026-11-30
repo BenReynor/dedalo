@@ -96,7 +96,9 @@ TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
    tareas_propuestas (listar / aprobar / descartar).
 7. resolver_revision(APPROVE|REJECT) for a pending manual review.
 8. integrar_run / limpiar / deshacer_run after the run; detener_loop to stop.
-Optional skills with this guidance: instalar_skills.
+Optional skills with this guidance: instalar_skills. To explain Dédalo to a
+person, read the guide: guia() for its index, guia("4") or guia("plan") for
+a section (resource dedalo://guia has it whole).
 
 The full text of this manual is in the resource `dedalo://manual`.
 """
@@ -1058,6 +1060,19 @@ def registro_cambios(nombre: str, ultimos: int = 10) -> str:
     return json.dumps({"cambios": datos}, ensure_ascii=False, indent=2)
 
 
+def guia_completa() -> str:
+    from .ayuda import texto_guia
+    return texto_guia("es")
+
+
+def guia(tema: str = "", idioma: str = "es") -> str:
+    """Dédalo's step-by-step guide for people (how to go from an idea to a
+    project): without `tema` the index; with a section number or words of
+    its title, that section. Read it to explain Dédalo to someone."""
+    from .ayuda import seccion
+    return seccion(tema, "es" if str(idioma).lower().startswith("es") else "en")
+
+
 def continuar_fase(nombre: str) -> str:
     """Goes on after a phase pause: relaunches the loop with the same settings.
 
@@ -1417,7 +1432,7 @@ def _registrar(server):
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                pista_tarea, deshacer_run, validar_plan, resumen_proyecto, grafo,
                tareas_en_curso, continuar_fase, ensayo, tareas_propuestas,
-               registro_cambios,
+               registro_cambios, guia,
                instalar_skills,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,
@@ -1429,6 +1444,11 @@ def _registrar(server):
                     name="fichero_proyecto",
                     description="Lee un fichero permitido del proyecto",
                     mime_type="text/markdown")(leer_recurso)
+    server.resource("dedalo://guia",
+                    name="guia",
+                    title="Guía de Dédalo",
+                    description="Cómo pasar de una idea a un proyecto hecho con Dédalo",
+                    mime_type="text/markdown")(lambda: guia_completa())
     server.resource("dedalo://manual",
                     name="manual",
                     title="Manual de Dédalo",

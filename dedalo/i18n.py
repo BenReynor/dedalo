@@ -396,6 +396,8 @@ _ES: dict[str, str] = {
     "🚀 Loop started": "🚀 Loop iniciado",
     "🚀 Started from MCP / CLI": "🚀 Iniciado por MCP / CLI",
     "🛡 Security": "🛡 Seguridad",
+    "Whole guide": "Guía completa",
+    "📘 Guide": "📘 Guía",
     "More options (parallel agents, isolation, group work, PR mode…) in Settings → Expert mode.": "Más opciones (agentes en paralelo, aislamiento, trabajo en grupo, modo PR…) en Ajustes → Modo experto.",
     "Expert mode": "Modo experto",
     "Show every option (parallel agents, isolation, group work, PR mode, cost per task)": "Mostrar todas las opciones (agentes en paralelo, aislamiento, trabajo en grupo, modo PR, coste por tarea)",

@@ -51,6 +51,7 @@ from .gate import argv_gate
 from .i18n import idioma, set_idioma, t
 from .i18n import idioma as _idioma_ui
 from .modo_juego import Vocabulario
+from .panel_guia import PanelGuia
 from .paneles import (
     LoopPill,
     PanelContexto,
@@ -489,6 +490,7 @@ class Ventana(QMainWindow):
         self.pan_seg = PanelSeguridad(self.seguridad, self.webhooks_config)
         self.pan_seg.guardar_ajustes.connect(self._guardar_seguridad)
 
+        self.pan_guia = PanelGuia()
         self._secciones = [
             (t("Plan"), self.pan_plan),
             (t("🧠 Lessons"), self.pan_lecciones),
@@ -501,10 +503,12 @@ class Ventana(QMainWindow):
             (t("📊 Metrics"), self.pan_metricas),
             (t("🛡 Security"), self.pan_seg),
             (t("⚙ Settings"), self.pan_ajustes),
+            (t("📘 Guide"), self.pan_guia),
         ]
         # Stable keys of the sections: a theme may give each its own icon.
         self._claves_seccion = ["plan", "lecciones", "contexto", "incidencias", "ejecucion",
-                                "logs", "mapa", "git", "metricas", "seguridad", "ajustes"]
+                                "logs", "mapa", "git", "metricas", "seguridad", "ajustes",
+                                "guia"]
         for i, (_nombre, panel) in enumerate(self._secciones):
             self.stack.addWidget(panel)
             # Ctrl+1..N shortcuts per section (same section in game mode)
@@ -539,7 +543,7 @@ class Ventana(QMainWindow):
         self.setStatusBar(self.barra_estado)
 
     ORDEN_JUEGO = ("juego", "ejecucion", "plan", "mapa", "lecciones", "contexto",
-                   "incidencias", "logs", "metricas", "git", "seguridad", "ajustes")
+                   "incidencias", "logs", "metricas", "git", "seguridad", "ajustes", "guia")
 
     def _rellenar_sidebar(self):
         """Sidebar items in the current order (`self._orden`)."""
