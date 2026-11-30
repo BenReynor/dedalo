@@ -1,6 +1,6 @@
 <img src="dedalo/icono.svg" width="88" align="right" alt="Icono de Dédalo">
 
-[English](README.md) · **Español** · 📖 [Manual de usuario](docs/MANUAL.es.md)
+[English](README.md) · **Español** · 📘 [Guía](dedalo/guia/GUIA.es.md) · 📖 [Manual de usuario](docs/MANUAL.es.md)
 
 # Dédalo
 
