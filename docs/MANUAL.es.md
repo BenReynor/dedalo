@@ -312,7 +312,9 @@ venv de Dédalo, por ejemplo en Claude Code:
 (los ejemplos de opencode y Claude Desktop están en el README). Flujo con
 pocos tokens: `resumen_proyecto` → `validar_plan` → `configurar_lanzamiento` →
 `iniciar_loop` → `esperar_evento` → `cola_log` solo si hace falta.
-`instalar_skills` copia cuatro skills cortas con esta guía. Todas las
+`instalar_skills` copia cuatro skills cortas con esta guía. Pide al cliente
+que te explique Dédalo y leerá la guía con `guia`; en un proyecto que ya
+existe puede proponer cambios por delta con `cambios`. Todas las
 herramientas están en [MCP.md](MCP.md).
 
 ## 9. Notificaciones

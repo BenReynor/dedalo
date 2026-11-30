@@ -9,7 +9,7 @@
 [![Última versión](https://img.shields.io/github/v/release/BenReynor/dedalo?sort=semver&color=blue)](https://github.com/BenReynor/dedalo/releases)
 [![Licencia: MIT](https://img.shields.io/github/license/BenReynor/dedalo?color=green)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
-[![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20Windows%20experimental-informational)](#-compatibilidad)
+[![Plataformas](https://img.shields.io/badge/plataformas-Linux%20%7C%20macOS%20%7C%20Windows%20experimental-informational)](#-compatibilidad)
 
 **Para quien programa solo o en grupos pequeños con agentes de IA.** Dédalo es
 un panel de escritorio que convierte una lista de tareas en Markdown en commits
@@ -130,6 +130,10 @@ python -m dedalo
 
 > **Python**: necesita 3.10+.
 
+> **Sin pantalla** (un servidor, CI): `python -m dedalo run <proyecto-o-carpeta>` corre el
+> loop en la terminal y sale con su código; `estado` y `gate` funcionan igual. Ver el
+> [manual](docs/MANUAL.es.md).
+
 > **Reparar o empezar de cero**: `rm -rf .venv && bash install.sh` reconstruye
 > el entorno desde cero con una sola orden, sin tocar tus proyectos, modelos ni
 > ajustes de notificaciones.
@@ -140,16 +144,18 @@ python -m dedalo
 
 | Función | Descripción |
 |---------|-------------|
-| **Plan** | Kanban + editor Markdown de `plan.md` (tareas `- [ ]`, hechas `- [x]`, bloqueadas `- [B]`). |
+| **Plan** | Kanban + editor Markdown de `plan.md` (tareas `- [ ]`, hechas `- [x]`, bloqueadas `- [B]`). **Δ Cambios…** propone cambios por delta contra `ESPEC.md` en proyectos que ya existen. |
 | **Lecciones** | Editor de `lecciones.md` (memoria del proyecto): se inyecta al agente antes de cada tarea y se añade una entrada cuando una tarea se bloquea. |
 | **Progreso** | Cada tarea terminada se commitea junto con su `plan.md` y `lecciones.md` actualizados: la rama cuenta la historia completa, no solo el código. |
 | **Incidencias** | Tabla de `incidencias.jsonl` (hora, iteración, tarea, tipo, motivo): fallos, abortos y bloqueos con su causa real. |
 | **Ejecutar** | Lanza el loop: agente → gate → revisor → commit. Parámetros: hora límite, iteraciones, rama base, coste máximo, revisión dual/manual. Una **cabina** arriba muestra la ejecución de un vistazo: estado y reloj, avance del plan por `## FASE`, la tarea e intento actuales, el recorrido de fases (Plan → Agente → Gate → Revisor → Commit; haz clic en una fase para ver lo que produjo) y una línea de tiempo con una estimación de lo que falta. Los loops lanzados desde MCP se ven igual. |
 | **Logs** | Salida en vivo de `progreso.log` (loop) y `gate.sh`. Plegable (⛶) con la cabecera siempre visible. Desplazamiento automático. |
-| **Mapa** | Visor de `mapeo.txt`: módulos, tests (con sus nombres), rutas HTTP (Django, Flask, FastAPI, Express, actix/axum, Go) y comandos CLI (argparse, click/typer). Se genera en Python para cualquier stack; **Regenerar** lo reconstruye. Un `mapear.sh` que hayas personalizado sigue teniendo prioridad. |
+| **Mapa** | Visor de `mapeo.txt`: módulos, tests (con sus nombres), rutas HTTP (Django, Flask, FastAPI, Express, actix/axum, Go) y comandos CLI (argparse, click/typer). Se genera en Python para cualquier stack; **Regenerar** lo reconstruye. Un `mapear.sh` que hayas personalizado sigue teniendo prioridad. La pestaña **Árbol de tareas** dibuja el plan por pisos con el estado de cada tarea. |
 | **Métricas** | Panel en tiempo real: tareas hechas por iteración, coste estimado acumulado (ámbar), gate OK/FAIL, revisor PASS/FAIL. Exporta CSV. |
 | **Git** | Historial de commits del proyecto, revertir rápido. |
-| **Seguridad** | Notificaciones al móvil (Telegram, Discord, WhatsApp). |
+| **Seguridad** | Notificaciones al móvil (Telegram, Discord, WhatsApp; tokens en el llavero del sistema) y control remoto desde Telegram. |
+| **Ajustes** | Tema (9 clásicos + 4 de juego), idioma, modo experto (muestra agentes en paralelo, aislamiento, trabajo en grupo, modo PR) y el modo juego opcional. |
+| **Guía** | Guía paso a paso para pasar de una idea a un proyecto terminado; el MCP también la sirve (`guia`). |
 
 > **Contexto del proyecto (`CONTEXTO.md`)**: un archivo permanente que describe
 > *de qué va el proyecto* (qué hace, requisitos, filosofía, estructura). El loop
@@ -639,7 +645,8 @@ los tokens de los webhooks y los ajustes de la ventana.
 
 | Sistema | Estado |
 |----|--------|
-| **Linux** | ✅ **Soportado.** Entorno de referencia: uso diario más los tests del CI. |
+| **Linux** | ✅ **Soportado.** Entorno de referencia: uso diario más los tests del CI. Aquí el modo aislado usa bubblewrap. |
+| **macOS** | 🧪 **Funciona desde el código.** El CI ejecuta todos los tests en `macos-latest`; no hay versión empaquetada, y el modo aislado necesita Podman o Docker con una imagen. |
 | **Windows** | 🧪 **Experimental.** El CI ejecuta todos los tests en `windows-latest` con Git Bash real. La interfaz, el loop (`dedalo/loop.py`) y el gate (`dedalo/gate.py`) son motores nativos en Python lanzados con el intérprete de la propia app, así que **no hace falta Git Bash** (`os.pathsep`, sufijos `.exe`/`.cmd`). **Sin probar en un PC real:** instalador y acceso directo, bandeja y un loop real con opencode, codex o claude. Bash (Git Bash o WSL) solo hace falta para un `mapear.sh` personalizado; el mapa del proyecto se genera en Python. |
 
 Lo que ya es independiente del sistema: los finales de línea de los `.sh`
@@ -693,8 +700,7 @@ binarios de cada sistema. Conviene saber:
 
 ## 🔧 Variables de entorno del loop
 
-El motor del loop (`dedalo/loop.py`, una versión en Python del `dedalo.sh`
-original, que la interfaz ya no usa) se configura con variables de entorno (la
+El motor del loop (`dedalo/loop.py` y sus módulos `loop_*.py`) se configura con variables de entorno (la
 interfaz las rellena desde el formulario Ejecutar). Las más útiles:
 
 | Variable | Descripción |
@@ -716,6 +722,21 @@ interfaz las rellena desde el formulario Ejecutar). Las más útiles:
 | `CODEX_RED_TAREA` | `1` (por defecto) da red al agente de tareas de Codex (descargar crates/paquetes); `0` la corta. |
 | `CODEX_RAZONAMIENTO_TAREA` / `_REVISOR` / `_JUEZ` | Razonamiento de Codex por rol: `minimal`, `low`, `medium`, `high`, `xhigh`. |
 | `DEDALO_GATE_CONSENT` | `1` confía en el gate del proyecto sin preguntar (para CI/scripts). Sin definir = pregunta una vez por proyecto (interactivo) o aborta. |
+| `MAX_ITER` | Tope de iteraciones (las «iteraciones» de la GUI; `0` allí = tareas pendientes + 30 %). |
+| `MAX_AGENTES` | Las tareas listas de un plan con grafo corren a la vez en carriles (2–8, experimental; por defecto `1` = en fila). `COMPILACION_CARRILES`: `compartida` (por defecto) o `propia` por carril. |
+| `TRABAJO_AISLADO` | `1` = el loop trabaja en su propia copia (`~/.cache/dedalo/copias/`, `DEDALO_COPIAS_DIR` la mueve) y tu carpeta queda libre. |
+| `AISLAR` | `1` = modo aislado (bwrap, o podman/docker con `AISLAR_IMAGEN`; `AISLAR_HERRAMIENTA` elige, `AISLAR_RED` son los hosts permitidos y `AISLAR_O_SEGUIR=1` sigue sin aislar si no se puede). |
+| `REANUDAR_TRAS_CUOTA` / `CADENA_RESPALDO` | Esperar la cuota y seguir / cadena JSON de agentes de respaldo cuando uno se queda sin cuota. |
+| `REVISION_CRUZADA` / `REVISOR_ESTRICTO` / `MODELO_JUEZ` | Revisor de otra empresa / revisor estricto / modelo del juez. |
+| `PESOS` | JSON `{ligero\|normal\|pesado: {agente_cli, agente}}`: qué significa cada peso de tarea. |
+| `PAUSA_POR_FASE` / `PAUSAR_SI_CRECE` | Parar tras cada fase / parar si el plan crece durante el run. |
+| `PROPUESTAS_CON_APROBACION` | `1` = las tareas que añaden los agentes esperan en `tareas_propuestas`. |
+| `PROTEGIDOS` | Rutas protegidas extra (separadas por comas) que se restauran si un agente las toca. |
+| `CAPTURAS_CMD` | Comando que guarda capturas para las tareas `UI:` (el revisor las ve). |
+| `MODO_PR` | `1` = abre un pull request por tarea y espera su CI (`PR_BASE`, `PR_ESPERA_S`). |
+| `GRUPO_USUARIO` | Tu usuario de GitHub en trabajo en grupo: se saltan las tareas con otro `responsable:` y las libres se reservan en main (`GRUPO_RAMA`). |
+| `CODEX_CACHES` | `0` impide que el agente de tarea de Codex escriba en las cachés de paquetes (activado por defecto). |
+| `DEDALO_ESCENARIOS` | Carpeta de los escenarios de prueba ocultos (por defecto `.dedalo/escenarios/`). |
 
 > Mientras espera la `REVISION_MANUAL`, si se cae la red el loop aborta (en vez de
 > quedarse colgado); y si vence `TIMEOUT_REVISION_MANUAL`, la tarea se marca `[B]`.
@@ -850,19 +871,29 @@ reiniciar el cliente.
 
 ### Qué expone
 
-- **Lectura (12):** `listar_proyectos`, `estado_proyecto`, `leer_fichero`,
-  `leer_plan`, `leer_lecciones`, `leer_contexto`, `leer_incidencias`,
-  `resumen_metricas`, `cola_log`, `estado_agentes`, `listar_modelos`,
-  `listar_plantillas`.
-- **Acción (7):** `instalar_proyecto`, `confiar_gate`, `correr_gate`,
-  `iniciar_loop` (en segundo plano), `estado_loop`, `detener_loop`,
-  `resolver_revision`. `confiar_gate` aprueba los `gate_checks` de un repo (el
-  mismo consentimiento que pide la interfaz) antes de que un loop sin interfaz
-  pueda ejecutar su gate. `instalar_proyecto` rechaza un nombre ya registrado en
-  otra ruta (salvo con `sobrescribir=True`) y nunca instala en `/`, en `$HOME`
-  mismo, en carpetas del sistema (`/etc`, `/usr`, `/var/lib`...) ni en carpetas
-  ocultas (`~/.ssh`, `~/.config`...), para que un agente con prompt injection no
-  pueda secuestrar un proyecto.
+- **Lectura (16):** `listar_proyectos`, `estado_proyecto`, `resumen_proyecto` (el estado en
+  pocas líneas: empieza aquí), `leer_fichero`, `leer_plan`, `leer_lecciones`, `leer_contexto`,
+  `leer_incidencias`, `resumen_metricas`, `cola_log`, `estado_agentes`, `listar_modelos`,
+  `listar_plantillas`, `tareas_en_curso`, `registro_cambios`, `guia` (la guía paso a paso,
+  para explicarle Dédalo a alguien).
+- **Plan (7):** `validar_plan`, `ensayo` (ensayo con coste), `grafo` (pisos, agente y carril
+  de cada tarea), `agregar_tareas` (en cola si el loop corre), `pista_tarea`,
+  `tareas_propuestas` (aprobar o descartar tareas que propusieron los agentes), `cambios`
+  (cambios por delta contra `ESPEC.md`).
+- **Ejecución (14):** `instalar_proyecto`, `instalar_skills`, `confiar_gate`, `correr_gate`,
+  `configurar_lanzamiento`, `iniciar_loop` (en segundo plano), `estado_loop` (baseline,
+  espera de cuota, pausa de fase, carriles, aislamiento), `esperar_evento` (una llamada por
+  evento en vez de consultar), `continuar_fase`, `detener_loop`, `resolver_revision`,
+  `integrar_run`, `deshacer_run`, `limpiar`. `confiar_gate` aprueba los `gate_checks` de un
+  repo (el mismo consentimiento que pide la interfaz) antes de que un loop sin interfaz pueda
+  ejecutar su gate. `instalar_proyecto` rechaza un nombre ya registrado en otra ruta (salvo
+  con `sobrescribir=True`) y nunca instala en `/`, en `$HOME` mismo, en carpetas del sistema
+  (`/etc`, `/usr`, `/var/lib`...) ni en carpetas ocultas (`~/.ssh`, `~/.config`...), para
+  que un agente con prompt injection no pueda secuestrar un proyecto. Las opciones que bajan
+  la seguridad (push, sin sandbox, más red, apagar la revisión manual o el aislamiento) son
+  solo de la GUI, y los escenarios de prueba ocultos nunca se escriben por el MCP.
+
+Todas las herramientas, con sus parámetros, están en [docs/MCP.md](docs/MCP.md).
 
 **Estado compartido:** el servidor MCP, la interfaz y el motor comparten un único
 registro de ejecuciones (`dedalo/loops_estado.py`, `~/.config/dedalo/loops.json`)
@@ -879,7 +910,7 @@ recurso `dedalo://manual`.
 
 **Recursos:** `dedalo://{nombre}/{fichero}` con una lista permitida (`plan.md`,
 `lecciones.md`, `CONTEXTO.md`, `progreso.log`, `metrics.jsonl`,
-`incidencias.jsonl`, `mapeo.txt`) y `dedalo://manual` (manual completo). Los
+`incidencias.jsonl`, `mapeo.txt`), `dedalo://manual` (manual completo) y `dedalo://guia` (la guía paso a paso). Los
 cuatro artefactos de ejecución están en `<proyecto>/.dedalo/estado/`.
 
 **Revisión manual:** `resolver_revision` escribe
@@ -1012,47 +1043,66 @@ tipos, así que no configures mypy esperando que haga algo.
 
 ```
 dedalo/
-├── app.py              # Ventana principal, orquestación, QProcess
-├── carga.py            # pantalla de carga; comprueba las sesiones de los agentes en paralelo
-├── cabina.py           # Cabina de ejecución (estado, avance, fases, línea de tiempo)
-├── estado_loop.py      # estado en vivo de la ejecución que lee la cabina (estado_loop.json)
-├── modelos.py          # CLI de agentes: instaladas, comprobación de sesión, catálogo de modelos
-├── selector_modelo.py  # selector de proveedor/modelo
-├── paneles.py          # 9 paneles laterales + panel de revisión y widgets comunes
-├── paneles_webhooks.py # Seguridad → Notificaciones
-├── temas.py            # Sistema de diseño: 9 temas, QSS, colores_tema()
-├── paneles_metricas.py # panel de pyqtgraph
-├── metricas.py         # lectura de progreso.log → series
-├── plan.py             # modelo de plan.md
-├── proyectos.py        # persistencia JSON (~/.config/dedalo/)
-├── notificaciones.py   # eventos, plantillas y configuración por proyecto de las notificaciones
-├── webhooks.py         # envío a Telegram / Discord / WhatsApp
-├── consentimiento.py   # consentimiento del gate la primera vez (hashes + confianza)
-├── rutas.py            # estructura de .dedalo/ y migración desde versiones antiguas
-├── i18n.py             # catálogo de traducción de la interfaz (en/es)
-├── loops_estado.py     # registro compartido de loops + flock (interfaz/MCP/motor)
-├── loop_launch.py      # preparación del lanzamiento (entorno + argv), común interfaz/MCP
-├── mcp_server.py       # servidor MCP por stdio (herramientas + recursos); extra `mcp`
-├── plantillas.py       # andamiaje de proyectos
-├── plantillas_data/    # scripts .sh de plantilla + memoria inicial
-│   ├── gate.sh         # gate bash (antiguo/Unix; el loop usa gate.py)
-│   ├── mapear.sh       # mapa del repo
-│   ├── plan.md         # memoria inicial (NO se sobrescribe)
-│   ├── lecciones.md
-│   ├── CONTEXTO.md     # contexto del proyecto (esqueleto; NO se sobrescribe)
-│   ├── .gitignore      # deja el framework fuera del repo del usuario
-│   └── gate_checks/    # 7 checks (.sh bash + versión portable .py) + _env.sh
-├── loop.py             # MOTOR del loop en Python (nativo, W2):
-│   │                   #   Config, señales, gate portable, agentes, revisión,
-│   │                   #   commit/merge/[B], integración, push
-│   ├── gate.py         # orquestador del gate portable (checks .py; .sh con bash)
-│   ├── gate_env.py     # entorno del gate (versión de gate_checks/_env.sh)
-│   ├── loop_agentes.py # lanzamiento/agentes/revisor + métricas
-│   ├── loop_git.py     # git en Python
-│   ├── loop_proceso.py # run_con_timeout/killpg (agente o gate)
-│   ├── loop_util.py    # utilidades comunes del loop (log/métricas)
-│   └── loop_args.py    # argumentos CLI (--hasta/--push/--padre/--trabajo)
-└── tests/              # plan, métricas, plantillas, webhooks, interfaz, log/revisión, agentes, red, sensor, procesos, config, portabilidad, temas/selector, loop python/e2e
+├── __main__.py          # `dedalo` abre la GUI; `dedalo run|estado|gate` funciona sin pantalla
+├── cli.py               # Dédalo without a screen (servers, CI)
+├── app.py               # Main window, orchestration, QProcess
+├── carga.py             # startup splash; probes agent sessions in parallel
+├── cabina.py            # Run cockpit (status, plan progress, pipeline, lanes)
+├── estado_loop.py       # live run state the cockpit reads (estado_loop.json)
+├── paneles.py           # sidebar panels, review panel and shared widgets
+├── paneles_webhooks.py  # Security → Notifications (and remote control)
+├── paneles_metricas.py  # pyqtgraph dashboard
+├── ajustes.py           # Settings: theme, language, expert mode, game mode
+├── panel_guia.py        # Guide section (dedalo/guia/GUIA*.md, read by ayuda.py)
+├── arbol.py             # Map → Task tree
+├── lista_tareas.py      # Run → task list (agent, weight, floor, lane)
+├── dialogo_cambios.py   # Plan → Δ Changes dialog
+├── modo_juego.py        # optional game mode: vocabulary and achievements
+├── pantalla_juego.py    # game mode home (XP, energy, coins, party)
+├── temas.py             # design system: 9 classic + 4 game themes (fuentes/)
+├── selector_modelo.py   # provider/model picker widget
+├── i18n.py              # GUI translation catalog (en/es)
+├── modelos.py           # agent CLIs: installed, session probe, model catalog
+├── codex_cli.py         # Codex adapter: flags, sandbox, writable package caches
+├── plan.py              # plan.md model and per-task keys
+├── grafo.py             # plan as a graph: ids, depende, levels, validation
+├── cambios.py           # changes by delta against ESPEC.md
+├── escenarios.py        # hidden test scenarios (.dedalo/escenarios/)
+├── metricas.py          # progreso.log / metrics.jsonl → series, cost per phase
+├── configuracion.py     # shared constants and default launch options
+├── proyectos.py         # JSON persistence (~/.config/dedalo/)
+├── secretos.py          # notification tokens in the system keyring
+├── notificaciones.py    # notification events, templates and per-project config
+├── webhooks.py          # Telegram / Discord / WhatsApp delivery
+├── remoto.py            # remote control from Telegram (closed list of orders)
+├── consentimiento.py    # first-run gate consent (hashes + trust store)
+├── rutas.py             # .dedalo/ layout, the loop's own copy, legacy migration
+├── loops_estado.py      # shared loop registry + flock, read by GUI/MCP/engine
+├── loop_launch.py       # launch preparation (env + argv), shared GUI/MCP/CLI
+├── mcp_server.py        # MCP server over stdio (37 tools + resources); extra `mcp`
+├── plantillas.py        # project scaffolding and gate templates
+├── plantillas_data/     # gate checks, templates, skills and initial memory
+├── aislamiento.py       # isolated mode: bwrap/podman/docker + network proxy
+├── carriles.py          # parallel mode pieces: lane copies, ready tasks, reports
+├── grupo.py             # group work: plan.md merge driver, task reservation
+├── modo_pr.py           # PR mode: push, gh pr create, wait for CI
+├── ejecutor.py          # typed executor interface (ResultadoTarea)
+├── versiones.py         # «new version available» notice
+├── loop.py              # Loop ENGINE: config, coordinator in a row, integration, push
+│   ├── loop_ejecutor.py # task executor: agent → gate → judge → reviewer
+│   ├── loop_carriles.py # coordinator of the parallel lanes
+│   ├── loop_plan_vivo.py# queued/proposed tasks, phase pauses, [PARAR]
+│   ├── loop_entorno.py  # working copy, isolation, PR mode, group work
+│   ├── gate.py          # portable gate orchestrator (+ hidden scenarios)
+│   ├── gate_env.py      # gate environment
+│   ├── mapeo.py         # project map (incremental for lanes)
+│   ├── loop_agentes.py  # launch/agents/reviewer + metrics
+│   ├── loop_git.py      # git in Python
+│   ├── loop_proceso.py  # run_con_timeout/killpg, leftover processes
+│   ├── loop_util.py     # shared loop helpers (log/metrics utilities)
+│   ├── net.py           # internet check
+│   └── loop_args.py     # CLI parsing (--hasta/--push/--padre/--trabajo)
+└── tests/               # one file per area; run with pytest (see Development)
 ```
 
 ---
