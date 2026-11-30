@@ -243,6 +243,16 @@ configurado). `98_criterio` es el juez.
   respaldo sigue al momento con el siguiente agente.
 - **Costes**: una estimación (intentos × coste por iteración) salvo que el CLI
   informe de tokens; pon un presupuesto antes de dejarlo solo.
+- **Escenarios de prueba ocultos** (Ejecutar → «🔒 Escenarios de prueba ocultos…», modo
+  experto): scripts de aceptación que escribes tú (`*.sh`/`*.py`, salida 0 = pasa) en
+  `.dedalo/escenarios/` de tu carpeta. Los agentes nunca los ven (no están en el repo, la
+  copia, el prompt ni el mapa; es una ruta protegida; no existen en el sandbox aislado) y el
+  gate solo les dice cuántos fallaron, así que no pueden ajustar el código a ellos.
+  `# tarea: login` en las primeras líneas lo ata a una tarea (su `id:` o palabras de su
+  título), `# fase: FASE 2` a una fase, y uno sin etiqueta es la aceptación del proyecto
+  entero y corre en el gate final. En el baseline no corre ninguno. La salida completa queda
+  en `.dedalo/estado/escenarios_ultimo.log`, para ti. Escríbelos tú: si los escribe un
+  agente, dejan de estar ocultos para los agentes.
 - **Sin pantalla** (servidores, CI): `dedalo run <proyecto|carpeta>` corre el loop en la
   terminal con los ajustes de lanzamiento del proyecto (`--agente`, `--revisor`,
   `--iteraciones`, `--hasta ""`, `--max-agentes` y `--confiar-gate` los cambian) y sale con

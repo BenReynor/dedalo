@@ -70,6 +70,9 @@ What matters:
 - You can run it by hand: `.dedalo/estado/gate` (or `--solo 03` for one check).
 - **If something must always hold, make it a check**: more reliable than
   asking the agent in words.
+- **Hidden scenarios**: your own tests the agent never sees (`.dedalo/escenarios/`,
+  with `# tarea:` or `# fase:`). It only learns how many failed, so it cannot
+  cheat by shaping the code to the tests: it has to really comply.
 
 ## 6. Launch and let it work
 

@@ -1345,11 +1345,17 @@ class PanelEjecucion(QWidget):
         g.addWidget(self.txt_grupo, 21, 1)
         self.chk_modo_pr = QCheckBox(t("PR mode: open a pull request per task and wait for its CI"))
         g.addWidget(self.chk_modo_pr, 22, 0, 1, 2)
+        self.b_escenarios = QPushButton(t("🔒 Hidden test scenarios…"))
+        self.b_escenarios.setToolTip(t(
+            "Acceptance scripts the agents never see; the gate only tells them how many "
+            "failed. They live in .dedalo/escenarios of your folder."))
+        self.b_escenarios.clicked.connect(self._abrir_escenarios)
+        g.addWidget(self.b_escenarios, 24, 0, 1, 2)
 
         # Expert mode (Settings): these rows stay hidden until it is on, or
         # until the project already uses one of them.
         self._filas_avanzadas = []
-        for fila in (14, 17, 18, 19, 20, 21, 22):
+        for fila in (14, 17, 18, 19, 20, 21, 22, 24):
             for col in (0, 1):
                 item = g.itemAtPosition(fila, col)
                 if item and item.widget() and item.widget() not in self._filas_avanzadas:
@@ -1542,6 +1548,7 @@ class PanelEjecucion(QWidget):
 
     def cargar_proyecto(self, ruta):
         """Called by the window when a project is loaded."""
+        self._proyecto_ruta = ruta or ""
         self._proyecto_actual = ruta
         self._cargar_gate_templates(ruta)
         self.lista_tareas.set_plan(rutas.proyecto_archivo(ruta, "plan.md") if ruta else "")
@@ -1618,6 +1625,16 @@ class PanelEjecucion(QWidget):
         self.blockSignals(previo)
 
         self._mostrar_avanzados(self._experto or usa_avanzadas)
+
+    def _abrir_escenarios(self):
+        """Opens (creating it with an example) the hidden scenarios folder."""
+        if not getattr(self, "_proyecto_ruta", ""):
+            return
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        from . import escenarios
+        QDesktopServices.openUrl(QUrl.fromLocalFile(escenarios.crear_ejemplo(self._proyecto_ruta)))
 
     def set_experto(self, activo):
         """Settings → Expert mode: show or hide the advanced launch options."""

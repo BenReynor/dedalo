@@ -396,6 +396,8 @@ _ES: dict[str, str] = {
     "🚀 Loop started": "🚀 Loop iniciado",
     "🚀 Started from MCP / CLI": "🚀 Iniciado por MCP / CLI",
     "🛡 Security": "🛡 Seguridad",
+    "Acceptance scripts the agents never see; the gate only tells them how many failed. They live in .dedalo/escenarios of your folder.": "Scripts de aceptación que los agentes nunca ven; el gate solo les dice cuántos fallaron. Viven en .dedalo/escenarios de tu carpeta.",
+    "🔒 Hidden test scenarios…": "🔒 Escenarios de prueba ocultos…",
     "Whole guide": "Guía completa",
     "📘 Guide": "📘 Guía",
     "More options (parallel agents, isolation, group work, PR mode…) in Settings → Expert mode.": "Más opciones (agentes en paralelo, aislamiento, trabajo en grupo, modo PR…) en Ajustes → Modo experto.",

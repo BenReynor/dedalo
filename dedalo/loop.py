@@ -35,6 +35,7 @@ import zoneinfo
 from . import (
     codex_cli,
     consentimiento,
+    escenarios,
     estado_loop,
     grafo,
     loop_agentes,
@@ -670,7 +671,7 @@ def _mapear(cfg):
         pass
 
 
-PROTEGIDOS_DEFECTO = (".github/workflows/", ".dedalo/scripts/")
+PROTEGIDOS_DEFECTO = (".github/workflows/", ".dedalo/scripts/", ".dedalo/escenarios/")
 
 
 def protegidos_tocados(cfg, rutas_cambiadas):
@@ -783,6 +784,17 @@ def _notificar(cfg, evento, **datos):
             logx(cfg.log, f"⚠ notificación {evento} falló: {e}")
 
 
+def fase_de_tarea(plan_md, titulo):
+    """Name of the phase («## …» header without its keys) holding a task."""
+    fase = ""
+    for linea in _leer(plan_md).splitlines():
+        if linea.startswith("## "):
+            fase = linea[3:].split("|")[0].strip()
+        elif linea[6:].strip() == titulo and linea.startswith("- ["):
+            return fase
+    return ""
+
+
 def _run_gate(cfg, criterio):
     """`python -m dedalo.gate 2>&1 | tee "$GATE_OUT"`.
 
@@ -797,6 +809,16 @@ def _run_gate(cfg, criterio):
     gate_out = cfg.tmp("gate")
     env = dict(cfg.environ)
     env["CRITERIO"] = _criterio_para_juez(cfg, criterio)
+    # Hidden scenarios: which task this gate is for (none on the baseline).
+    env.pop("DEDALO_TAREA_ACTUAL", None)
+    env.pop("DEDALO_FASE_ACTUAL", None)
+    env.pop("DEDALO_TAREA_ID", None)
+    if criterio is not None and criterio != "" and getattr(cfg, "tarea_actual", ""):
+        env["DEDALO_TAREA_ACTUAL"] = cfg.tarea_actual
+        env["DEDALO_FASE_ACTUAL"] = fase_de_tarea(cfg.plan_md, cfg.tarea_actual)
+        env["DEDALO_TAREA_ID"] = next((t["id"] for t in grafo.leer(_leer(cfg.plan_md))[0]
+                                       if t["titulo"] == cfg.tarea_actual), "")
+    env["DEDALO_GATE_FINAL"] = "1" if getattr(cfg, "gate_final", False) else "0"
     # «gate:» / «gate+:» of the current task or phase (never on the baseline).
     if criterio and getattr(cfg, "gate_sel", ""):
         env["DEDALO_GATE_SELECCION"] = cfg.gate_sel
@@ -827,7 +849,8 @@ def _run_gate(cfg, criterio):
     argv = argv_gate()
     if getattr(cfg, "aislamiento", None) is not None:
         argv, env = cfg.aislamiento.envolver(argv, env, cfg.proyecto,
-                                             escritura=[rutas.dir_estado(cfg.proyecto)])
+                                             escritura=[rutas.dir_estado(cfg.proyecto)],
+                                             lectura=[escenarios.carpeta(cfg.proyecto)])
     with open(gate_out, "wb") as ftee:
         rc, _salida, _t = run_con_timeout(
             argv, GATE_TIMEOUT, env=env, cwd=cfg.proyecto,
@@ -2033,12 +2056,22 @@ def _run(cfg):
             mensaje(cfg, "[dedalo] ℹ sin remote origin (repo no creado). "
                          "Trabajo queda local.")
 
-    if getattr(cfg, "gate_parcial", False):
-        # Tasks ran only part of the gate: the run ends with the whole of it.
+    aceptacion = escenarios.aplicables(cfg.proyecto, final=True) if iteracion else []
+    if getattr(cfg, "gate_parcial", False) or aceptacion:
+        # Tasks ran only part of the gate, or there are hidden acceptance
+        # scenarios of the whole project: the run ends with the whole gate.
         cfg.gate_sel = cfg.gate_extra = ""
+        cfg.gate_final = True  # untagged hidden scenarios run here
         rc_final, out_final = _run_gate(cfg, "")
+        cfg.gate_final = False
         logx(cfg.log, "GATE FINAL completo: " + ("OK" if rc_final == 0 else
                       "FALLÓ (" + ", ".join(checks_fallidos(_leer(out_final))) + ")"))
+        if aceptacion:
+            logx(cfg.log, "ESCENARIOS OCULTOS de aceptación: "
+                          + next((li.split("escenarios ocultos: ", 1)[1].split(" (")[0]
+                                  for li in _leer(out_final).splitlines()
+                                  if "escenarios ocultos: " in li), "sin resultado")
+                          + " (detalle en .dedalo/estado/escenarios_ultimo.log)")
         if rc_final != 0:
             _notificar(cfg, "error", detalle="el gate completo final falló")
 

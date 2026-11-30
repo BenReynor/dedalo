@@ -270,6 +270,25 @@ def correr(proyecto, bash=None, solo=""):
         rc = _correr_extra(proyecto, extra)
         if rc != 0:
             fallos.append(("custom", "gate+", rc))
+    if not solo and not del_agente:
+        # Hidden scenarios: only counts, never names or output (agents read this).
+        from . import escenarios
+        from .grafo import slug
+        tarea = os.environ.get("DEDALO_TAREA_ACTUAL", "")
+        tarea_id = os.environ.get("DEDALO_TAREA_ID") or (slug(tarea) if tarea else "")
+        elegidos = escenarios.aplicables(proyecto, tarea, tarea_id,
+                                         os.environ.get("DEDALO_FASE_ACTUAL", ""),
+                                         final=os.environ.get("DEDALO_GATE_FINAL") == "1")
+        pasados_esc, fallidos_esc = escenarios.correr(proyecto, escenarios=elegidos)
+        total = pasados_esc + fallidos_esc
+        if total:
+            if fallidos_esc:
+                print(f"[GATE] ✗ escenarios ocultos: {fallidos_esc} de {total} fallaron "
+                      "(son pruebas de aceptación que no puedes ver: revisa que la tarea "
+                      "cumple de verdad el criterio y el comportamiento esperado)")
+                fallos.append(("escenarios", "escenarios ocultos", 1))
+            else:
+                print(f"[GATE] ✓ escenarios ocultos: {total}/{total}")
     if fallos:
         print()
         for lenguaje, check, _rc in fallos:

@@ -420,7 +420,7 @@ def comando_bwrap(cmd, cwd, copia, home_aislado, dir_red, solo_lectura=(), escri
 
 
 def comando_contenedor(herramienta, imagen, cmd, cwd, copia, home_aislado, dir_red, env,
-                       escritura=()):
+                       escritura=(), lectura=()):
     """podman/docker argv: --network none, the copy and the isolated home
     mounted at the same paths; the agent CLIs must be in `imagen`."""
     argv = [herramienta, "run", "--rm", "-i", "--network", "none",
@@ -428,6 +428,8 @@ def comando_contenedor(herramienta, imagen, cmd, cwd, copia, home_aislado, dir_r
             "-v", f"{dir_red}:{dir_red}", "-w", cwd or copia]
     for ruta in escritura:
         argv += ["-v", f"{ruta}:{ruta}"]
+    for ruta in lectura:
+        argv += ["-v", f"{ruta}:{ruta}:ro"]
     if herramienta == "podman":
         argv += ["--userns=keep-id"]
     elif hasattr(os, "getuid"):
@@ -477,11 +479,14 @@ class Aislamiento:
         shutil.rmtree(self.dir_red, ignore_errors=True)
         return devolver_credenciales(self.home, self.agentes)
 
-    def envolver(self, cmd, env, cwd=None, escritura=()):
-        """(argv, env) to run `cmd` isolated."""
+    def envolver(self, cmd, env, cwd=None, escritura=(), lectura=()):
+        """(argv, env) to run `cmd` isolated. `lectura`: extra read-only dirs
+        for this command only (the gate's hidden scenarios, never the agent's)."""
         env2 = entorno_aislado(env, self.home, self.dir_red)
+        extra = [d for d in lectura if d and os.path.isdir(d)]
         if self.herramienta == "bwrap":
             return comando_bwrap(cmd, cwd, self.copia, self.home, self.dir_red,
-                                 self.solo_lectura, escritura), env2
+                                 [*self.solo_lectura, *extra], escritura), env2
         return comando_contenedor(self.herramienta, self.imagen, cmd, cwd, self.copia,
-                                  self.home, self.dir_red, env2, escritura), env2
+                                  self.home, self.dir_red, env2, escritura,
+                                  lectura=extra), env2
