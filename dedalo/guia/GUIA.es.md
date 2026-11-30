@@ -72,6 +72,9 @@ importante:
 - Puedes correrlo a mano: `.dedalo/estado/gate` (o `--solo 03` para un check).
 - **Si algo debe cumplirse siempre, conviértelo en un check**: es más fiable
   que pedírselo al agente con palabras.
+- **Escenarios ocultos**: pruebas tuyas que el agente no ve (`.dedalo/escenarios/`,
+  con `# tarea:` o `# fase:`). Como solo sabe cuántas fallaron, no puede hacer
+  trampa ajustando el código a los tests: tiene que cumplir de verdad.
 
 ## 6. Lanzar y dejarlo trabajar
 

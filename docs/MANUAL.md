@@ -237,6 +237,15 @@ csharp, cpp, dart, php, ruby, swift, shell, generic and the optional **e2e**
   fallback chain it goes on with the next agent at once.
 - **Costs**: an estimate (attempts × cost per iteration) unless the CLI
   reports tokens; set a budget before leaving it unattended.
+- **Hidden test scenarios** (Run → «🔒 Hidden test scenarios…», expert mode): acceptance
+  scripts you write (`*.sh`/`*.py`, exit 0 = passes) in `.dedalo/escenarios/` of your folder.
+  Agents never see them (not in the repo, the copy, the prompt or the map; protected path;
+  absent from the isolated sandbox) and the gate only tells them how many failed, so they
+  cannot shape the code to them. `# tarea: login` in the first lines ties one to a task (its
+  `id:` or words of its title), `# fase: FASE 2` to a phase, and an untagged one is
+  acceptance of the whole project, run on the final gate. None runs on the baseline. The
+  full output is in `.dedalo/estado/escenarios_ultimo.log`, for you. Write them yourself:
+  if an agent writes them they are no longer hidden from agents.
 - **Without a screen** (servers, CI): `dedalo run <project|folder>` runs the loop in the
   terminal with the project's launch settings (`--agente`, `--revisor`, `--iteraciones`,
   `--hasta ""`, `--max-agentes`, `--confiar-gate` override them) and exits with the
