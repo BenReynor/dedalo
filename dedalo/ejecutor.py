@@ -44,7 +44,7 @@ def resultado(st: Any, rc: int | None, motivo: dict[str, Any] | None = None) -> 
 def ejecutar(cfg: Any, st: Any, ejecutor: Ejecutor | None = None) -> ResultadoTarea:
     """Runs one task with `ejecutor` (default: the engine's) and returns its result."""
     if ejecutor is None:
-        from .loop import ejecutar_tarea
+        from .loop_ejecutor import ejecutar_tarea
         ejecutor = ejecutar_tarea
     rc = ejecutor(cfg, st)
     return resultado(st, rc, getattr(cfg, "ultimo_motivo", None))
