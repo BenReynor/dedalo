@@ -305,7 +305,9 @@ venv Python, e.g. for Claude Code:
 (opencode and Claude Desktop examples are in the README). Low-token flow: `resumen_proyecto`
 → `validar_plan` → `configurar_lanzamiento` → `iniciar_loop` →
 `esperar_evento` → `cola_log` only when needed. `instalar_skills` copies four
-short skills with this guidance. Every tool is listed in [MCP.md](MCP.md).
+short skills with this guidance. Ask the client to explain Dédalo and it reads
+the guide with `guia`; for an existing project it can propose changes by delta
+with `cambios`. Every tool is listed in [MCP.md](MCP.md).
 
 ## 9. Notifications
 

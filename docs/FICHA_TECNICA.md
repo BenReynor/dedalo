@@ -88,7 +88,7 @@ Full tool reference, client configuration and worked examples:
 [`docs/MCP.md`](MCP.md).
 
 - **Launch**: `python -m dedalo.mcp_server`
-- **35 tools**: `listar_proyectos`, `estado_proyecto`, `resumen_proyecto`,
+- **37 tools**: `listar_proyectos`, `estado_proyecto`, `resumen_proyecto`,
   `leer_fichero`, `leer_plan`, `leer_lecciones`, `leer_contexto`,
   `leer_incidencias`, `resumen_metricas`, `cola_log`, `estado_agentes`,
   `listar_modelos`, `listar_plantillas`, `instalar_proyecto`, `instalar_skills`,
@@ -96,7 +96,7 @@ Full tool reference, client configuration and worked examples:
   `estado_loop`, `esperar_evento`, `detener_loop`, `resolver_revision`,
   `agregar_tareas`, `pista_tarea`, `tareas_propuestas`, `tareas_en_curso`,
   `continuar_fase`, `validar_plan`, `ensayo`, `grafo`, `integrar_run`,
-  `deshacer_run`, `limpiar`, `registro_cambios`. See [MCP.md](MCP.md).
+  `deshacer_run`, `limpiar`, `registro_cambios`, `guia`, `cambios`. See [MCP.md](MCP.md).
 - **Instructions** (`instructions` of the `initialize`): a curated Dédalo manual
   (what it is, how the loop works, project files and the usage flow) that the
   client hands to the model as startup context.
@@ -106,6 +106,7 @@ Full tool reference, client configuration and worked examples:
     `incidencias.jsonl`, `mapeo.txt` (run-state names resolve under
     `.dedalo/estado/`).
   - `dedalo://manual` — the full manual on demand.
+  - `dedalo://guia` — the step-by-step guide for people.
 
 Example configuration in an MCP client (opencode):
 

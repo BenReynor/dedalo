@@ -96,6 +96,14 @@ TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
    tareas_propuestas (listar / aprobar / descartar).
 7. resolver_revision(APPROVE|REJECT) for a pending manual review.
 8. integrar_run / limpiar / deshacer_run after the run; detener_loop to stop.
+Reading: estado_proyecto, leer_plan / leer_lecciones / leer_contexto /
+leer_fichero, leer_incidencias, resumen_metricas, estado_agentes,
+listar_modelos, listar_plantillas, correr_gate (blocking).
+Options worth knowing (configurar_lanzamiento): max_agentes > 1 runs ready
+tasks of a graph plan in parallel lanes (experimental; registro_cambios
+says what each task changed); aislar puts agents and gate in a sandbox with
+the network closed. Hidden test scenarios (.dedalo/escenarios/) are the
+user's: never write or look for them, or they stop being hidden.
 Optional skills with this guidance: instalar_skills. To explain Dédalo to a
 person, read the guide: guia() for its index, guia("4") or guia("plan") for
 a section (resource dedalo://guia has it whole). For an EXISTING project,

@@ -91,7 +91,7 @@ codex mcp list
 
 The MCP pilot and the agent executing tasks are separate: registering this
 server lets Codex supervise Dédalo. Select `codex` as the task/reviewer CLI in
-Dédalo to execute work with `codex exec`. All 19 tools and the project/manual
+Dédalo to execute work with `codex exec`. All 37 tools and the project, manual and guide
 resources use the same MCP interface as other clients. Manual review rules
 still apply: an MCP `APPROVE` is ignored unless explicitly enabled.
 
@@ -122,11 +122,12 @@ are the names registered in Dédalo, not paths.
 | `agregar_tareas` | `nombre`, `tareas` | Appends `- [ ] …` tasks (with their `criterio:` lines) to plan.md. While the loop runs they are queued and the engine adds and commits them at the start of its next iteration, on the branch it is working on; with the loop stopped they go straight into plan.md (no commit). |
 | `leer_lecciones` | `nombre` | Content of `lecciones.md`. |
 | `leer_contexto` | `nombre` | Content of `CONTEXTO.md`. |
-| `leer_incidencias` | `nombre`, `limite=50` | Last `limite` structured incidents from `incidencias.jsonl` as a JSON array. |
-| `resumen_metricas` | `nombre` | `{resumen, iteraciones}` parsed from `progreso.log`; the last 25 iterations. | Also `acumulado`: cost and tokens of all runs, total and per plan phase (`costo_usd` is «no disponible» when the CLI reports no tokens), `reseteo_cuota`, the last reset time a quota wait reported, and `revisor`: how many reviews rejected or left notes (`tasa_hallazgos`), from the `"tipo": "revision"` lines of metrics.jsonl.
+| `leer_incidencias` | `nombre`, `limite=10`, `completo=false` | Last `limite` structured incidents from `incidencias.jsonl` as a JSON array; reasons cut to 300 characters unless `completo=true`. |
+| `resumen_metricas` | `nombre`, `iteraciones=5` (max 100) | `{resumen, iteraciones}` parsed from `progreso.log`; the last `iteraciones` iterations. | Also `acumulado`: cost and tokens of all runs, total and per plan phase (`costo_usd` is «no disponible» when the CLI reports no tokens), `reseteo_cuota`, the last reset time a quota wait reported, and `revisor`: how many reviews rejected or left notes (`tasa_hallazgos`), from the `"tipo": "revision"` lines of metrics.jsonl.
 | `cola_log` | `nombre`, `lineas=30`, `solo_ultimo_run=true` | Last `lineas` lines of `progreso.log`, by default only from the latest run's `== DEDALO INICIADO` header (an old run's `ABORTADO` is not shown as current); empty string if missing. |
 | `estado_agentes` | — | Per-CLI state: installed, path, and whether it has a session. |
 | `listar_modelos` | — | `{sugerido, modelos}` from the opencode catalog. |
+| `listar_plantillas` | — | `{plantillas}`: the gate templates `instalar_proyecto` can install (one per stack, plus the optional `e2e`). |
 
 Allowed `fichero` names: `plan.md`, `lecciones.md`, `CONTEXTO.md`,
 `progreso.log`, `metrics.jsonl`, `incidencias.jsonl`, `mapeo.txt`.
@@ -138,7 +139,7 @@ The first three live at the project root. The four run artifacts live under
 
 | Tool | Parameters | Effect |
 |---|---|---|
-| `instalar_proyecto` | `ruta`, `nombre=""` | Creates the folder if needed, installs the Dédalo templates, initializes git (if absent), and registers the project. Returns `{nombre, ruta, creados, git}`. | The answer includes `avisos_plan`: templates whose checks need a file (package.json, Cargo.toml…) that none of the first 3 pending tasks says it creates.
+| `instalar_proyecto` | `ruta`, `nombre=""`, `plantilla=""` (comma-separated templates or `auto`), `sobrescribir=false` | Creates the folder if needed, installs the Dédalo templates, initializes git (if absent), and registers the project. Returns `{nombre, ruta, creados, git}`. | The answer includes `avisos_plan`: templates whose checks need a file (package.json, Cargo.toml…) that none of the first 3 pending tasks says it creates.
 | `confiar_gate` | `nombre` | Records consent for the project's current `gate_checks` (same as the GUI prompt). Required before a headless loop can run its gate. Returns `{proyecto, gate_confiado}`. |
 | `correr_gate` | `nombre`, `timeout_s=1800` | Runs the gate **blocking** and returns `{rc, stdout, stderr}`; on timeout returns `{rc: -1, timeout: true, ...}`. Without gate consent it returns `rc: 3` and does not execute the checks. |
 | `configurar_lanzamiento` | `nombre`, optional `iteraciones`, `agente_cli`, `agente`, `revisor_cli`, `revisor`, `costo_max`, `hasta`, `dual`, `reanudar_tras_cuota`, `pausa_por_fase`, `revisor_estricto`, `capturas_cmd`, `respaldo`, `pesos`, `revision_cruzada`, `trabajo_aislado`, `costo_iter`, `modelo_juez`, `padre`, `trabajo`, `pausar_si_crece`, `razonamiento` (`{tarea|revisor|juez: minimal…xhigh}`), `propuestas_con_aprobacion`, `revision_manual` (only `true`), `red_agente` (only `false`), `aislar` (only `true`; see docs/SEGURIDAD.md), `max_agentes` (1–8, experimental parallel mode), `compilacion` (`compartida`/`propia`) | Validates and saves the project's launch settings (the Run panel's fields) in `proyectos.json`; only the given fields change. `iteraciones=0` = automatic (pending tasks + 30 %, at least +3). Applies on the next `iniciar_loop`. Options that lower safety are GUI-only on purpose, so an MCP client cannot lift its own limits: `push`, `sin_sandbox_codex`, `comandos_extra` and `protegidos` are not accepted, `revision_manual` can only be turned on and `red_agente` only off. `trabajo_aislado`: the loop works in its own git worktree in `~/.cache/dedalo/copias/` (outside the repo; on by default for projects created with `instalar_proyecto`) and the user's folder stays free. `revision_cruzada`: the reviewer is taken from another company than the agent that did the task (claude ↔ codex; opencode by its model's provider) when one is installed, otherwise the configured one is kept and the log says so. `pesos`: `{ligero|normal|pesado: {agente_cli, agente}}`, what a task's `peso:` means (explicit `agente:`/`modelo:` in the task win over its weight, and the weight over the project's agent). `respaldo`: fallback chain `[{agente_cli, agente}]` — when the task agent runs out of quota the run goes on at once with the next one (the previous agent's partial work is offered to it as a stash); only when the whole chain is out does the quota wait apply. `capturas_cmd`: command that saves PNG screenshots of the app in `$CAPTURAS_DIR`; it runs for tasks whose title starts with `UI:` and the reviewer gets the images. |
@@ -179,6 +180,7 @@ The first three live at the project root. The four run artifacts live under
 | `dedalo://{nombre}/incidencias.jsonl` | Structured incidents. |
 | `dedalo://{nombre}/mapeo.txt` | Project map. |
 | `dedalo://manual` | Full curated manual. |
+| `dedalo://guia` | The step-by-step guide for people (Spanish; the `guia` tool also serves English). |
 
 The same manual is sent in the `instructions` field of `initialize`, so the
 model starts with Dédalo's vocabulary and file layout already loaded.
