@@ -237,6 +237,14 @@ csharp, cpp, dart, php, ruby, swift, shell, generic and the optional **e2e**
   fallback chain it goes on with the next agent at once.
 - **Costs**: an estimate (attempts × cost per iteration) unless the CLI
   reports tokens; set a budget before leaving it unattended.
+- **Changes by delta** (Plan → «Δ Changes…», `python -m dedalo.cambios`, MCP `cambios`):
+  for a project that already exists. `ESPEC.md` holds the living specification, one
+  `### Requisito: <name>` per requirement. A change is `cambios/<id>/cambio.md` with why, what
+  it ADDS, MODIFIES (whole new text) and REMOVES, and its tasks; you never document the
+  whole app first. *Validate* checks the names against `ESPEC.md`; *Apply* adds its tasks as a
+  phase `## CAMBIO <id> — … | cambio: <id>` (its agents get the delta in their prompt); when
+  they are all done the run merges the delta into `ESPEC.md` and moves the change to
+  `cambios/archivo/`.
 - **Hidden test scenarios** (Run → «🔒 Hidden test scenarios…», expert mode): acceptance
   scripts you write (`*.sh`/`*.py`, exit 0 = passes) in `.dedalo/escenarios/` of your folder.
   Agents never see them (not in the repo, the copy, the prompt or the map; protected path;
