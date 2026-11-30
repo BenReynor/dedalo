@@ -243,7 +243,8 @@ def test_el_modo_paralelo_no_deja_variables_de_entorno(tmp_path, monkeypatch):
     def dentro(cfg, *a):
         vistos.update({k: os.environ.get(k) for k in ("DEDALO_CARRILES", "DEDALO_CARPETA_USUARIO")})
         return None
-    monkeypatch.setattr(loop, "_bucle_paralelo_dentro", dentro)
+    from dedalo import loop_carriles
+    monkeypatch.setattr(loop_carriles, "_bucle_paralelo_dentro", dentro)
     monkeypatch.setattr(loop.rutas, "carpeta_real", lambda p: str(tmp_path))
     loop._bucle_paralelo(SimpleNamespace(proyecto=str(tmp_path)), "dedalo/r", False, "")
     assert vistos["DEDALO_CARPETA_USUARIO"] == str(tmp_path) and vistos["DEDALO_CARRILES"]
