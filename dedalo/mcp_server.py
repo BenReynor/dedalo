@@ -98,7 +98,9 @@ TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
 8. integrar_run / limpiar / deshacer_run after the run; detener_loop to stop.
 Optional skills with this guidance: instalar_skills. To explain Dédalo to a
 person, read the guide: guia() for its index, guia("4") or guia("plan") for
-a section (resource dedalo://guia has it whole).
+a section (resource dedalo://guia has it whole). For an EXISTING project,
+propose changes by delta: cambios(accion="nuevo", texto=…) against ESPEC.md,
+then validar and aplicar.
 
 The full text of this manual is in the resource `dedalo://manual`.
 """
@@ -1060,6 +1062,51 @@ def registro_cambios(nombre: str, ultimos: int = 10) -> str:
     return json.dumps({"cambios": datos}, ensure_ascii=False, indent=2)
 
 
+def cambios(nombre: str, accion: str = "listar", id: str = "", texto: str = "") -> str:
+    """Changes by delta (cambios/<id>/cambio.md against ESPEC.md), for
+    existing projects. accion: listar | nuevo (with `texto`: the whole
+    cambio.md, or empty for the template) | ver | validar | aplicar (its tasks
+    go into plan.md as their own phase, queued if the loop runs) | archivar
+    (merge the delta into ESPEC.md once its tasks are done)."""
+    from . import cambios as _c
+    ruta = _ruta_de(nombre)
+    try:
+        if accion == "listar":
+            return json.dumps({"cambios": _c.listar(ruta)}, ensure_ascii=False, indent=2)
+        if accion == "nuevo":
+            destino = _c.nuevo(ruta, id)
+            if texto.strip():
+                with open(destino, "w", encoding="utf-8") as f:
+                    f.write(texto.rstrip("\n") + "\n")
+            return json.dumps({"creado": os.path.relpath(destino, ruta),
+                               "errores": _c.validar(ruta, id)}, ensure_ascii=False, indent=2)
+        if accion == "ver":
+            return _leer_texto(_c.ruta_cambio(ruta, id)) or json.dumps({"error": "no existe"})
+        if accion == "validar":
+            errores = _c.validar(ruta, id)
+            return json.dumps({"valido": not errores, "errores": errores}, ensure_ascii=False,
+                              indent=2)
+        if accion == "aplicar":
+            if _estado_loop(nombre)["corriendo"]:
+                errores = _c.validar(ruta, id)
+                if errores:
+                    return json.dumps({"aplicado": False, "errores": errores},
+                                      ensure_ascii=False, indent=2)
+                c = _c.leer(_leer_texto(_c.ruta_cambio(ruta, id)))
+                titulo = c["titulo"].split("—", 1)[-1].strip()
+                return agregar_tareas(nombre, _c.cabecera_fase(id, titulo) + "\n" + c["tareas"])
+            n = _c.aplicar(ruta, id)
+            return json.dumps({"aplicado": True, "tareas": n}, ensure_ascii=False, indent=2)
+        if accion == "archivar":
+            destino = _c.archivar(ruta, id)
+            return json.dumps({"archivado": os.path.relpath(destino, ruta)}, ensure_ascii=False,
+                              indent=2)
+    except ValueError as e:
+        return json.dumps({"error": str(e)}, ensure_ascii=False, indent=2)
+    return json.dumps({"error": "accion: listar | nuevo | ver | validar | aplicar | archivar"},
+                      ensure_ascii=False, indent=2)
+
+
 def guia_completa() -> str:
     from .ayuda import texto_guia
     return texto_guia("es")
@@ -1432,7 +1479,7 @@ def _registrar(server):
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                pista_tarea, deshacer_run, validar_plan, resumen_proyecto, grafo,
                tareas_en_curso, continuar_fase, ensayo, tareas_propuestas,
-               registro_cambios, guia,
+               registro_cambios, guia, cambios,
                instalar_skills,
                leer_lecciones, leer_contexto, leer_incidencias, resumen_metricas,
                cola_log, estado_agentes, listar_modelos, listar_plantillas,

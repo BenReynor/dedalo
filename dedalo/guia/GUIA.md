@@ -56,6 +56,11 @@ Rules that work:
   the tests folder).
 - **Split into phases** and add `| pausa` to those you want to test by hand.
 
+**Does the project already exist?** No need to document all of it: write in
+`ESPEC.md` only the requirements you will touch and ask for the change as a
+**delta** (Plan → «Δ Changes…»): what is added, modified and removed, with its
+tasks. When it is done, the delta is merged into `ESPEC.md` by itself.
+
 As the project grows, move bit by bit to the **advanced plan** (`id:`,
 `depende:`, `peso:`…). Check the plan with `python -m dedalo.plan check
 plan.md` and see the order in Map → Task tree.

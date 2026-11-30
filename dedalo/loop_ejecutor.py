@@ -17,6 +17,15 @@ class EstadoTarea:
         for nombre in CAMPOS_TAREA:
             setattr(self, nombre, campos.get(nombre))
 
+def _cambio_ctx(cfg, tarea):
+    """The delta of the change (cambios/<id>) this task belongs to, if any."""
+    from . import cambios
+    texto = cambios.contexto_para_prompt(
+        cfg.proyecto,
+        _m.cabecera_de_tarea(cfg.plan_md, tarea))
+    return texto + "\n\n" if texto else ""
+
+
 def ejecutar_tarea(cfg, st: EstadoTarea) -> int | None:
     """Task executor: the attempts of one task (agent → gate → judge →
     reviewer → manual review) on its task branch.
@@ -62,7 +71,7 @@ def ejecutar_tarea(cfg, st: EstadoTarea) -> int | None:
                   f"Lee plan.md y {rel_log} antes de tocar nada. Lee también "
                   f"{rel_mapa} (mapa módulos→tests): localiza el/los test del "
                   "código que vas a tocar y úsalos como contrato.\n"
-                  f"{contexto_block}{memoria_ctx}"
+                  f"{contexto_block}{memoria_ctx}{_cambio_ctx(cfg, st.tarea)}"
                   f"{_m._checks_del_gate(cfg, rel_scripts)}"
                   f"{_m._comandos_permitidos(cfg)}"
                   "Ejecuta ÚNICAMENTE esta tarea.\n"

@@ -784,6 +784,41 @@ def _notificar(cfg, evento, **datos):
             logx(cfg.log, f"⚠ notificación {evento} falló: {e}")
 
 
+def _archivar_cambios_terminados(cfg, rama_run):
+    """Changes (cambios/<id>) whose tasks are all done are merged into
+    ESPEC.md and archived, committed on the run branch before integrating."""
+    from . import cambios
+    listos = [c["id"] for c in cambios.listar(cfg.proyecto, os.path.relpath(cfg.plan_md,
+                                                                          cfg.proyecto))
+              if c["estado"] == "terminado"]
+    hechos = []
+    if not listos:
+        return hechos
+    checkout(cfg.proyecto, rama_run)
+    for cid in listos:
+        try:
+            cambios.archivar(cfg.proyecto, cid, os.path.relpath(cfg.plan_md, cfg.proyecto))
+            hechos.append(cid)
+        except (OSError, ValueError) as e:
+            logx(cfg.log, f"CAMBIO {cid}: no se pudo archivar ({e})")
+    if hechos:
+        run_git(cfg.proyecto, "add", "-A", "--", cambios.ESPEC, cambios.CARPETA)
+        run_git(cfg.proyecto, "commit", "-q", "-m",
+                f"dedalo: archivar cambios {', '.join(hechos)} en ESPEC.md")
+    return hechos
+
+
+def cabecera_de_tarea(plan_md, titulo):
+    """The «## …» header line (with its keys) of the phase holding a task."""
+    cabecera = ""
+    for linea in _leer(plan_md).splitlines():
+        if linea.startswith("## "):
+            cabecera = linea
+        elif linea.startswith("- [") and linea[6:].strip() == titulo:
+            return cabecera
+    return ""
+
+
 def fase_de_tarea(plan_md, titulo):
     """Name of the phase («## …» header without its keys) holding a task."""
     fase = ""
@@ -2012,6 +2047,10 @@ def _run(cfg):
                 pass
         if detener_por_plan:
             break
+
+    archivados = _archivar_cambios_terminados(cfg, rama_run)
+    if archivados:
+        logx(cfg.log, f"CAMBIOS archivados en ESPEC.md: {', '.join(archivados)}")
 
     # --- Integrate work into the destination branch (--trabajo different from run) ---
     if cfg.rama_trabajo and cfg.rama_trabajo != rama_run:

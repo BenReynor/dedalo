@@ -243,6 +243,14 @@ configurado). `98_criterio` es el juez.
   respaldo sigue al momento con el siguiente agente.
 - **Costes**: una estimación (intentos × coste por iteración) salvo que el CLI
   informe de tokens; pon un presupuesto antes de dejarlo solo.
+- **Cambios por delta** (Plan → «Δ Cambios…», `python -m dedalo.cambios`, MCP `cambios`):
+  para un proyecto que ya existe. `ESPEC.md` guarda la especificación viva, un
+  `### Requisito: <nombre>` por requisito. Un cambio es `cambios/<id>/cambio.md` con el por
+  qué, lo que AÑADE, MODIFICA (el texto nuevo entero) y ELIMINA, y sus tareas; nunca hay que
+  documentar la app entera primero. *Validar* comprueba los nombres contra `ESPEC.md`;
+  *Aplicar* añade sus tareas como una fase `## CAMBIO <id> — … | cambio: <id>` (sus agentes
+  reciben el delta en el prompt); cuando están todas hechas, el run fusiona el delta en
+  `ESPEC.md` y mueve el cambio a `cambios/archivo/`.
 - **Escenarios de prueba ocultos** (Ejecutar → «🔒 Escenarios de prueba ocultos…», modo
   experto): scripts de aceptación que escribes tú (`*.sh`/`*.py`, salida 0 = pasa) en
   `.dedalo/escenarios/` de tu carpeta. Los agentes nunca los ven (no están en el repo, la

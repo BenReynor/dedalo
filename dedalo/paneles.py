@@ -524,10 +524,22 @@ class PanelPlan(QWidget):
         b_recargar.clicked.connect(lambda: self.cargar())
         b_guardar = _BtnPrimary(t("Save plan.md"))
         b_guardar.clicked.connect(self.guardar)
+        b_cambios = _BtnGhost(t("Δ Changes…"))
+        b_cambios.setToolTip(t("Changes by delta against ESPEC.md, for projects that already "
+                               "exist"))
+        b_cambios.clicked.connect(self._abrir_cambios)
+        h.addWidget(b_cambios)
         h.addStretch()
         h.addWidget(b_recargar)
         h.addWidget(b_guardar)
         v.addLayout(h)
+
+    def _abrir_cambios(self):
+        if not self._plan:
+            return
+        from .dialogo_cambios import DialogoCambios
+        DialogoCambios(os.path.dirname(self._plan.ruta), self,
+                       al_cambiar_plan=lambda: self.cargar()).exec()
 
     def _en_editor_seleccionar(self, texto):
         """Scrolls the editor to the line of the task selected in Kanban."""

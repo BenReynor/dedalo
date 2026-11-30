@@ -58,6 +58,11 @@ Reglas que funcionan:
   Cargo.toml, la carpeta de tests).
 - **Divide en fases** y pon `| pausa` en las que quieras probar a mano.
 
+**¿El proyecto ya existe?** No hace falta documentarlo entero: escribe en
+`ESPEC.md` solo los requisitos que vas a tocar y pide el cambio como un
+**delta** (Plan → «Δ Cambios…»): qué se añade, qué se modifica y qué se
+elimina, con sus tareas. Al terminar, el delta se fusiona solo en `ESPEC.md`.
+
 Cuando el proyecto crece, pasa poco a poco al **plan avanzado** (`id:`,
 `depende:`, `peso:`…). Comprueba el plan con `python -m dedalo.plan check
 plan.md` y mira el orden en Mapa → Árbol de tareas.
