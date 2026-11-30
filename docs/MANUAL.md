@@ -237,6 +237,20 @@ csharp, cpp, dart, php, ruby, swift, shell, generic and the optional **e2e**
   fallback chain it goes on with the next agent at once.
 - **Costs**: an estimate (attempts × cost per iteration) unless the CLI
   reports tokens; set a budget before leaving it unattended.
+- **Without a screen** (servers, CI): `dedalo run <project|folder>` runs the loop in the
+  terminal with the project's launch settings (`--agente`, `--revisor`, `--iteraciones`,
+  `--hasta ""`, `--max-agentes`, `--confiar-gate` override them) and exits with the
+  engine's code; `dedalo estado` prints the task counts and the last log lines, and
+  `dedalo gate` runs the gate. The downloaded binary accepts the same commands. Example
+  GitHub Actions step (the agent CLI must be installed and logged in, e.g. with an API key
+  secret):
+
+  ```yaml
+  - run: pip install "dedalo @ git+https://github.com/BenReynor/dedalo@v3.0.0" && dedalo run . --agente claude --revisor codex --hasta "" --confiar-gate
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+  ```
 - **Group work on GitHub** (optional): only `plan.md`, `lecciones.md` and `CONTEXTO.md` travel in the repo; gates, state, logs and accounts stay in your local `.dedalo/`. Run `python -m dedalo.grupo preparar` once in your clone: lessons merge by adding both sides, and `plan.md` merges task by task (no task is lost, a `[x]` wins over an untouched task). **Who does what**: `responsable: ana` under a task gives it to a GitHub user; with your user in Run → «GitHub user», Dédalo skips other people's tasks and, before starting a free one, pulls, writes `responsable:` for you, commits and pushes to `main` (a rejected push means someone was first: it looks again). With `issue: 12` it also assigns that issue on GitHub (`gh`). A task starts only when its dependencies are done in `main`, whoever did them. This mode pushes reservations, so it is GUI-only. **PR mode** (Run, GUI only): when a task passes the gate here, its branch is pushed and a pull request is opened with `gh`; if the repo has CI, Dédalo waits for it before marking the task done. A red CI goes back to the agent as feedback for another attempt; a CI that never ends blocks the task and leaves the PR open.
 - **Parallel agents** (⚠ experimental; Run → «Agents at once», `max_agentes`): ready tasks of a graph plan run at once, each in its own copy. Logs colour each lane, the cockpit shows «N lanes active», the task list adds floor, depends-on and lane. `zona: src/api` keeps tasks of one zone apart and flags files outside it in the change log (`registro_cambios`).
 - **Isolated mode** (`aislar`, Run panel «Isolate agents and gate»): agents and gate run in a sandbox (bubblewrap on Linux, Podman/Docker with an image) that only sees the repo copy, with the network closed except the model provider and package registries. See [SEGURIDAD.md](SEGURIDAD.md).

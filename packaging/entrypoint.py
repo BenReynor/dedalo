@@ -13,6 +13,7 @@ Triple mode:
   · `--dedalo-gate [--proyecto DIR]`: runs the portable gate (dedalo.gate).
     The loop in the binary launches it this way; in the source it uses
     `python -m dedalo.gate`.
+  · `run|estado|gate <proyecto>`: Dédalo without a screen (dedalo.cli).
   · `--dedalo-mcp`: starts the MCP server over stdio (dedalo.mcp_server).
     Requires the `mcp` extra; in the source: `python -m dedalo.mcp_server`.
 """
@@ -27,6 +28,10 @@ def main(argv=None):
     if argv and argv[0] == "--dedalo-gate":
         from dedalo.gate import main as _gate_main
         return _gate_main(argv[1:]) or 0
+    if argv and argv[0] in ("run", "estado", "gate"):
+        # Without a screen (servers, CI): `dedalo run <proyecto>`.
+        from dedalo.cli import main as _cli
+        return _cli(argv) or 0
     if argv and argv[0] == "--dedalo-mcp":
         from dedalo.mcp_server import main as _mcp_main
         return _mcp_main() or 0

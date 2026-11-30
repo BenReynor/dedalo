@@ -18,6 +18,9 @@ dependencies = [
     "tzdata; sys_platform == 'win32'",
 ]
 
+[project.scripts]
+dedalo = "dedalo.__main__:principal"
+
 [project.optional-dependencies]
 # `mcp` (stdio MCP server) is optional for the user, but it also goes into
 # `dev` so CI has it and the tests in tests/test_mcp_server.py run (they

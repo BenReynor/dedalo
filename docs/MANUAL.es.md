@@ -243,6 +243,20 @@ configurado). `98_criterio` es el juez.
   respaldo sigue al momento con el siguiente agente.
 - **Costes**: una estimación (intentos × coste por iteración) salvo que el CLI
   informe de tokens; pon un presupuesto antes de dejarlo solo.
+- **Sin pantalla** (servidores, CI): `dedalo run <proyecto|carpeta>` corre el loop en la
+  terminal con los ajustes de lanzamiento del proyecto (`--agente`, `--revisor`,
+  `--iteraciones`, `--hasta ""`, `--max-agentes` y `--confiar-gate` los cambian) y sale con
+  el código del motor; `dedalo estado` muestra las tareas y las últimas líneas del log, y
+  `dedalo gate` corre el gate. El binario descargado acepta las mismas órdenes. Ejemplo de
+  paso de GitHub Actions (el CLI del agente debe estar instalado y con sesión, por ejemplo
+  con una clave de API en un secreto):
+
+  ```yaml
+  - run: pip install "dedalo @ git+https://github.com/BenReynor/dedalo@v3.0.0" && dedalo run . --agente claude --revisor codex --hasta "" --confiar-gate
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+  ```
 - **Trabajo en grupo sobre GitHub** (opcional): en el repo solo viajan `plan.md`, `lecciones.md` y `CONTEXTO.md`; los gates, el estado, los logs y las cuentas siguen en tu `.dedalo/` local. Ejecuta una vez `python -m dedalo.grupo preparar` en tu clon: las lecciones se fusionan sumando las dos partes y `plan.md` se fusiona tarea a tarea (no se pierde ninguna tarea y un `[x]` gana a una tarea sin tocar). **Quién hace qué**: `responsable: ana` bajo una tarea se la da a un usuario de GitHub; con tu usuario en Ejecutar → «Usuario de GitHub», Dédalo salta las tareas de otros y, antes de empezar una libre, hace pull, escribe `responsable:` contigo, hace commit y push a `main` (si el push se rechaza, otro llegó antes y vuelve a mirar). Con `issue: 12` también asigna esa issue en GitHub (`gh`). Una tarea solo empieza cuando sus dependencias están hechas en `main`, las haya hecho quien las haya hecho. Este modo hace push de las reservas, así que solo se activa desde la GUI. **Modo PR** (Ejecutar, solo GUI): cuando una tarea pasa el gate en tu PC, su rama se sube y se abre un pull request con `gh`; si el repo tiene CI, Dédalo lo espera antes de marcar la tarea hecha. Un CI en rojo vuelve al agente como feedback para otro intento; un CI que no termina bloquea la tarea y deja el PR abierto.
 - **Agentes en paralelo** (⚠ experimental; Ejecutar → «Agentes a la vez», `max_agentes`): las tareas listas de un plan con grafo corren a la vez, cada una en su copia. Logs da un color a cada carril, la cabina muestra «N carriles activos» y la lista de tareas añade piso, depende de y carril. `zona: src/api` no junta tareas de una misma zona y marca los archivos fuera de ella en el registro de cambios (`registro_cambios`).
 - **Modo aislado** (`aislar`, casilla «Aislar agentes y gate» en Ejecutar): agentes y gate corren en un sandbox (bubblewrap en Linux, Podman/Docker con una imagen) que solo ve la copia del repo, con la red cerrada salvo el proveedor del modelo y los registros de paquetes. Ver [SEGURIDAD.md](SEGURIDAD.md).
