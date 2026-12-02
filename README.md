@@ -716,6 +716,7 @@ GUI fills them in from the Run form). The most useful ones:
 | `AISLAR` | `1` = isolated mode (bwrap, or podman/docker with `AISLAR_IMAGEN`; `AISLAR_HERRAMIENTA` picks one, `AISLAR_RED` is the allowed hosts, `AISLAR_O_SEGUIR=1` runs without it if unavailable). |
 | `REANUDAR_TRAS_CUOTA` / `CADENA_RESPALDO` | Wait for the quota and go on / JSON fallback chain of agents when one runs out. |
 | `REVISION_CRUZADA` / `REVISOR_ESTRICTO` / `MODELO_JUEZ` | Reviewer from another company / strict reviewer / judge model. |
+| `MODELO_ESCALADO` | Model for the retries of a task whose first attempt failed (same agent CLI). |
 | `PESOS` | JSON `{ligero\|normal\|pesado: {agente_cli, agente}}`: what each task weight means. |
 | `PAUSA_POR_FASE` / `PAUSAR_SI_CRECE` | Stop after each phase / stop when the plan grows during a run. |
 | `PROPUESTAS_CON_APROBACION` | `1` = tasks agents add to plan.md wait in `tareas_propuestas`. |

@@ -254,6 +254,8 @@ class Config:
         except ValueError:
             self.max_agentes = 1
         self.compilacion = env.get("COMPILACION_CARRILES", "compartida")
+        # Model for the retries of a task that resisted (same agent CLI).
+        self.modelo_escalado = env.get("MODELO_ESCALADO", "").strip()
         # Group work on GitHub: this person's user; tasks are reserved in main.
         self.grupo_usuario = env.get("GRUPO_USUARIO", "").strip().lstrip("@")
         self.grupo_rama = env.get("GRUPO_RAMA", "main") or "main"

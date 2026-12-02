@@ -1098,3 +1098,35 @@ def test_modo_pr_con_gh_falso(tmp_path, monkeypatch, ci, hecha, intentos):
     ramas = subprocess.run(["git", "branch", "-r"], cwd=proyecto, capture_output=True,
                            text=True).stdout
     assert "origin/dedalo/tareas/" in ramas  # the task branch was pushed for its PR
+
+
+@pytest.mark.skipif(os.name == "nt", reason="bash fake agent")
+def test_escalado_de_modelo_en_el_reintento(tmp_path, monkeypatch):
+    """A task whose first attempt fails is retried with MODELO_ESCALADO, and
+    the next task starts again with the normal model."""
+    from unittest import mock
+
+    import dedalo.net
+    from dedalo import loop as _loop
+    p = _repo_paralelo(tmp_path, "# PLAN\n\n- [ ] t1: uno\n  criterio: x\n- [ ] t2: dos\n  criterio: x\n")
+    cuenta = tmp_path / "cuenta"
+    (p / ".dedalo" / "scripts" / "gate_checks" / "01_x.sh").write_text(
+        "#!/usr/bin/env bash\n"
+        f"n=$(cat '{cuenta}' 2>/dev/null || echo 0); n=$((n+1)); echo $n > '{cuenta}'\n"
+        "[ \"$n\" -ne 2 ]\n", encoding="utf-8")  # 1 = baseline OK, 2 = first attempt fails
+    bin_ = _agente_paralelo(tmp_path, 'echo "$*" >> "$ARGS"\nmkdir -p src\n'
+                                      'echo x > "src/f_$(date +%s%N).txt"\n')
+    for k, v in {**_entorno(bin_), "MAX_ITER": "2", "MODELO_TAREA": "prov/normal",
+                 "MODELO_ESCALADO": "prov/fuerte", "ARGS": str(tmp_path / "args")}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.chdir(p)
+    with mock.patch.object(dedalo.net, "hay_internet", lambda: True):
+        rc = _loop.main([str(p / "plan.md")])
+    log = (p / ".dedalo" / "estado" / "progreso.log").read_text(encoding="utf-8")
+    assert rc == 0, log[-2000:]
+    assert "ESCALADO: el intento 2 usa el modelo prov/fuerte" in log
+    llamadas = [li for li in (tmp_path / "args").read_text().splitlines()
+                if li.startswith("run ") and "--help" not in li]
+    modelos = [("fuerte" if "prov/fuerte" in li else "normal") for li in llamadas]
+    assert modelos[:3] == ["normal", "fuerte", "normal"], modelos
+    assert (p / "plan.md").read_text(encoding="utf-8").count("- [x]") == 2

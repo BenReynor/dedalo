@@ -1279,7 +1279,8 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                            red_agente: bool | None = None,
                            aislar: bool | None = None,
                            max_agentes: int | None = None,
-                           compilacion: str | None = None) -> str:
+                           compilacion: str | None = None,
+                           modelo_escalado: str | None = None) -> str:
     """Validates and saves the project's launch settings (what the GUI's Run
     panel shows), so nobody has to edit proyectos.json by hand.
 
@@ -1330,6 +1331,11 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
             errores.append("max_agentes: entero de 1 (en fila) a 8 (experimental)")
         else:
             cambios["max_agentes"] = max_agentes
+    if modelo_escalado is not None:
+        if len(modelo_escalado) > 120 or any(c.isspace() for c in modelo_escalado):
+            errores.append("modelo_escalado: modelo sin espacios o vacío")
+        else:
+            cambios["modelo_escalado"] = modelo_escalado
     if compilacion is not None:
         if compilacion not in ("compartida", "propia"):
             errores.append("compilacion: compartida | propia")

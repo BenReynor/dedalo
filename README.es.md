@@ -728,6 +728,7 @@ interfaz las rellena desde el formulario Ejecutar). Las más útiles:
 | `AISLAR` | `1` = modo aislado (bwrap, o podman/docker con `AISLAR_IMAGEN`; `AISLAR_HERRAMIENTA` elige, `AISLAR_RED` son los hosts permitidos y `AISLAR_O_SEGUIR=1` sigue sin aislar si no se puede). |
 | `REANUDAR_TRAS_CUOTA` / `CADENA_RESPALDO` | Esperar la cuota y seguir / cadena JSON de agentes de respaldo cuando uno se queda sin cuota. |
 | `REVISION_CRUZADA` / `REVISOR_ESTRICTO` / `MODELO_JUEZ` | Revisor de otra empresa / revisor estricto / modelo del juez. |
+| `MODELO_ESCALADO` | Modelo para los reintentos de una tarea cuyo primer intento falló (mismo CLI de agente). |
 | `PESOS` | JSON `{ligero\|normal\|pesado: {agente_cli, agente}}`: qué significa cada peso de tarea. |
 | `PAUSA_POR_FASE` / `PAUSAR_SI_CRECE` | Parar tras cada fase / parar si el plan crece durante el run. |
 | `PROPUESTAS_CON_APROBACION` | `1` = las tareas que añaden los agentes esperan en `tareas_propuestas`. |
