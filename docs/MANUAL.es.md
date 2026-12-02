@@ -184,6 +184,7 @@ piso; una tarea que espera a otra bloqueada queda anotada como en espera. Sin
 | `depende:` | Empieza solo cuando estas tareas (o fases) están `[x]`. | ninguna: orden del archivo | `depende: api, pantalla` |
 | `agente:` | CLI para esta tarea. | el agente del proyecto | `agente: codex` |
 | `modelo:` | Modelo para esta tarea. | el modelo del agente | `modelo: anthropic/sonnet` |
+| `modelo_escalado` (opción de lanzamiento) | Si el primer intento de una tarea falla, sus reintentos usan este modelo (mismo CLI de agente); la siguiente tarea vuelve al normal. | ninguno | `gpt-6.2-sol` |
 | `peso:` | Tamaño de la tarea; el proyecto asigna a cada peso un agente/modelo (`pesos`). | el agente del proyecto | `peso: pesado` |
 | `revisor:` / `modelo_revisor:` | Revisor para esta tarea. | el revisor del proyecto | `revisor: claude` |
 | `gate:` | Corre solo estos checks (el juez corre siempre). | todos los checks | `gate: rust, i18n` |

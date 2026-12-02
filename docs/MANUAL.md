@@ -180,6 +180,7 @@ level; a task waiting for a blocked one is logged as waiting. Without
 | `depende:` | Starts only when these tasks (or phases) are `[x]`. | none: file order | `depende: api, pantalla` |
 | `agente:` | CLI for this task. | the project's agent | `agente: codex` |
 | `modelo:` | Model for this task. | the agent's model | `modelo: anthropic/sonnet` |
+| `modelo_escalado` (launch option) | When a task's first attempt fails, its retries use this model (same agent CLI); the next task starts again with the normal one. | none | `gpt-6.2-sol` |
 | `peso:` | Size of the task; the project maps each weight to an agent/model (`pesos`). | the project's agent | `peso: pesado` |
 | `revisor:` / `modelo_revisor:` | Reviewer for this task. | the project's reviewer | `revisor: claude` |
 | `gate:` | Run only these checks (the judge always runs). | all checks | `gate: rust, i18n` |

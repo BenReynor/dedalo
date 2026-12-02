@@ -34,8 +34,15 @@ def ejecutar_tarea(cfg, st: EstadoTarea) -> int | None:
     coordinator (`_run`) needs afterwards: hecho, coste, motivo, gate output…
     Returns None to go on, or the engine exit code when the run must stop.
     """
+    modelo_inicial = cfg.modelo_tarea
     for intento in range(1, cfg.max_reintentos + 1):
         cfg.vivo.nuevo_intento(intento)
+        escalado = getattr(cfg, "modelo_escalado", "")
+        if intento > 1 and escalado and cfg.modelo_tarea != escalado:
+            # The task resisted: the retry goes to the stronger model.
+            cfg.modelo_tarea = escalado
+            _m.logx(cfg.log, f"ESCALADO: el intento {intento} usa el modelo {escalado} "
+                             f"(el {intento - 1} con {modelo_inicial or 'el de por defecto'} no pasó)")
         if intento > 1 and not st.pre:
             st.pre = ("El intento anterior no pasó la verificación: no repitas "
                    "tu cambio, corrígelo. ")

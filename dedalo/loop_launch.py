@@ -295,6 +295,8 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
         env["MAX_AGENTES"] = str(min(agentes, 8))
         if conf.get("compilacion") in ("compartida", "propia"):
             env["COMPILACION_CARRILES"] = conf["compilacion"]
+    if conf.get("modelo_escalado"):
+        env["MODELO_ESCALADO"] = str(conf["modelo_escalado"])
     if conf.get("modo_pr"):
         env["MODO_PR"] = "1"
         if conf.get("pr_base"):
