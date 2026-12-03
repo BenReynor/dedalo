@@ -306,10 +306,10 @@ cycles); the Map → **Task tree** draws it.
  The full key table, with defaults,
 is in the [manual](docs/MANUAL.md#4-writing-a-good-planmd).
 
-- **Fallback chain** (`respaldo`): when the task agent runs out of quota the
+- **Fallback chain** (`respaldo`, «If it runs out, go on with:» in Run): when the task agent runs out of quota the
   run goes on at once with the next agent of the chain, which gets the partial
   work.
-- **Quota wait** (`reanudar_tras_cuota`): when the whole chain is out, the loop
+- **Quota wait** (`reanudar_tras_cuota`, «Wait for the quota and go on alone» in Run): when the whole chain is out, the loop
   waits until the reported reset time and goes on; waits grow if it is still
   out. `estado_loop` says until when.
 - **Cross review** (`revision_cruzada`): the reviewer comes from a different

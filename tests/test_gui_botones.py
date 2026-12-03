@@ -654,3 +654,19 @@ def test_lista_de_tareas_escribe_agente_y_peso_en_el_plan(app, tmp_path):
     plan.write_text(plan.read_text(encoding="utf-8") + "- [ ] Nueva a mano\n", encoding="utf-8")
     lista.refrescar()
     assert lista.tabla.rowCount() == 3
+
+
+def test_ejecucion_guarda_la_espera_de_cuota_y_el_respaldo(app):
+    from dedalo.paneles import PanelEjecucion
+    p = PanelEjecucion()
+    cadena = [{"agente_cli": "claude", "agente": "anthropic/sonnet"},
+              {"agente_cli": "opencode", "agente": ""}]
+    p.aplicar_config({"reanudar_tras_cuota": True, "respaldo": cadena})
+    assert p.chk_reanudar.isChecked() and p.cmb_respaldo_cli.currentData() == "claude"
+    assert p.txt_respaldo_modelo.text() == "anthropic/sonnet"
+    conf = p.config()
+    assert conf["reanudar_tras_cuota"] is True and conf["respaldo"] == cadena  # rest kept
+    p.cmb_respaldo_cli.setCurrentIndex(0)  # «nobody»
+    p.chk_reanudar.setChecked(False)
+    conf = p.config()
+    assert conf["respaldo"] == [] and conf["reanudar_tras_cuota"] is False
