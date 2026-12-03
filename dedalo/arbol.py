@@ -133,7 +133,8 @@ def _conf_lanzamiento(ruta_proyecto):
     """The project's launch options (agent/model per role and per weight)."""
     try:
         from . import proyectos
-        for nombre, info in (proyectos.cargar().get("proyectos") or {}).items():
+        # cargar() is already {name: {ruta, …}}.
+        for nombre, info in (proyectos.cargar() or {}).items():
             if isinstance(info, dict) and os.path.normpath(info.get("ruta", "")) == \
                     os.path.normpath(ruta_proyecto):
                 conf = proyectos.leer_config_proyecto(nombre) or {}

@@ -100,3 +100,15 @@ def test_grafo_dice_que_modelo_usara_cada_tarea_y_que_corre_en_paralelo():
     nodos, _ = disposicion(plan.replace("- [ ] base", "- [x] base"), en_curso=("uno", "dos"))
     assert {n["id"]: n["estado"] for n in nodos} == {"base": "hecha", "uno": "en_curso",
                                                      "dos": "en_curso"}
+
+
+def test_el_grafo_lee_la_configuracion_del_proyecto_por_su_ruta(monkeypatch, tmp_path):
+    """The graph and the task editor said «auto» for every task: the project's
+    launch options were looked up under a key the registry does not have."""
+    from dedalo import arbol, proyectos
+    monkeypatch.setattr(proyectos, "cargar", lambda: {"Demo": {"ruta": str(tmp_path)}})
+    monkeypatch.setattr(proyectos, "leer_config_proyecto", lambda nombre: {
+        "lanzamiento": {"agente_cli": "codex", "agente": "openai/terra"}} if nombre == "Demo" else {})
+    conf = arbol._conf_lanzamiento(str(tmp_path))
+    assert arbol.agente_de({"peso": ""}, conf) == ("codex", "openai/terra")
+    assert arbol._conf_lanzamiento(str(tmp_path / "otro")) == {}
