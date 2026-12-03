@@ -785,6 +785,16 @@ class Ventana(QMainWindow):
         lanz = dict(cfg.LAUNCH_DEFECTO)
         lanz.update(local.get("lanzamiento") or {})
         self._lanzamiento = lanz
+        # The launch options are what the engine, the MCP and the CLI use: they
+        # win over the window's model selection, which otherwise fell back to
+        # the last selection of ANY project and was then saved into this
+        # project's launch (ARGUS ended up with an image model).
+        for rol, cli in (("tarea", "agente"), ("revisor", "revisor")):
+            if lanz.get(cli):
+                mod[rol] = lanz[cli]
+            if lanz.get(f"{cli}_cli"):
+                mod["agente_cli" if rol == "tarea" else "revisor_cli"] = lanz[f"{cli}_cli"]
+        self._sel_modelos = mod
         self.webhook.configurar(self.webhooks_config)
 
     def _guardar_config_proyecto(self):

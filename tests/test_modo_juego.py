@@ -191,3 +191,39 @@ def test_modo_experto_muestra_las_opciones_avanzadas(ventana, app):
     # A project that already uses an advanced option keeps it visible.
     pe.aplicar_config({"aislar": True})
     assert not pe.chk_aislar.isHidden()
+
+
+def test_el_lanzamiento_del_proyecto_gana_a_la_seleccion_global_de_modelos(app, tmp_path,
+                                                                           monkeypatch):
+    """ARGUS ended up with an image model: the window showed the last model
+    picked in ANY project (global selection) and saved it into this project's
+    launch options. The launch options set by the MCP/CLI must win."""
+    from dedalo import proyectos
+    monkeypatch.setenv("DEDALO_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setattr(configuracion, "CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setattr(configuracion, "REGISTRO", str(tmp_path / "cfg" / "proyectos.json"))
+    monkeypatch.setenv("DEDALO_SIN_AVISO_VERSION", "1")
+    monkeypatch.setenv("DEDALO_SIN_REMOTO", "1")
+    repo = tmp_path / "p"
+    repo.mkdir()
+    (repo / "plan.md").write_text("- [ ] a\n", encoding="utf-8")
+    proyectos.guardar({"P": {"ruta": str(repo)}}, modelos={"tarea": "openai/otro-proyecto",
+                                                          "revisor": "openai/otro-revisor"})
+    cfg = {"lanzamiento": {"agente_cli": "claude", "agente": "anthropic/sonnet",
+                           "revisor_cli": "claude", "revisor": "anthropic/haiku"}}
+    proyectos.guardar_config_proyecto(proyectos.cargar(), "P", cfg)
+    from dedalo import app as app_mod
+    for metodo in ("_cargar_modelos_en_fondo", "_sondear_sesiones_en_fondo", "_comprobar_net"):
+        monkeypatch.setattr(app_mod.Ventana, metodo, lambda self: None)
+    w = app_mod.Ventana()
+    try:
+        w.cmb.setCurrentText("P")
+        app.processEvents()
+        assert w._sel_modelos["tarea"] == "anthropic/sonnet"
+        assert w._sel_modelos["revisor"] == "anthropic/haiku"
+        w._guardar_config_proyecto()
+        lanz = proyectos.leer_config_proyecto("P")["lanzamiento"]
+        assert lanz["agente"] == "anthropic/sonnet" and lanz["revisor"] == "anthropic/haiku"
+    finally:
+        w.close()
+        w.deleteLater()

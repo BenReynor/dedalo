@@ -78,13 +78,13 @@ La barra lateral izquierda lista tus proyectos (➕ añade uno) y las secciones
 - **Ajustes** (⚙): tema, idioma y modo juego. El tema se aplica al momento.
   Los temas 🎮 de videojuego (Retro pixel, HUD cyberpunk, Anime, Fantasía RPG)
   cambian también la fuente (fuentes libres incluidas con Dédalo), la forma de
-  los bordes, los iconos de las secciones y los colores del árbol de tareas.
+  los bordes, los iconos de las secciones y los colores del grafo de tareas.
 - **Modo juego** (Ajustes, apagado por defecto): la pantalla habla como un
   juego (tarea → misión, gate → prueba, bloqueada → derrotada…) sin tocar
   plan.md, el motor ni el MCP, y cada proyecto gana logros guardados en local
   (primera misión, una fase sin fallos, fase y plan completados). Las
   secciones se ordenan como el menú de un juego y una pantalla nueva,
-  **🏰 Aventura**, muestra el árbol de tareas bajo una barra con experiencia
+  **🏰 Aventura**, muestra el grafo de tareas bajo una barra con experiencia
   (avance del plan), energía (cuota, si se conoce), monedas (coste) y quién
   trabaja ahora; tus agentes aparecen como un personaje o un grupo. Pulsa una
   tarea para *equiparla*: agente, modelo y peso se escriben bajo la tarea en
@@ -168,10 +168,10 @@ mezclar tareas simples y avanzadas. Un ejemplo grande con tres pisos:
 
 Pisos: `base` es el piso 0, `api` y `pantalla` el piso 1 (solo necesitan la
 FASE 1) y `sesion` el piso 2 (espera a las dos). `python -m dedalo.plan check
-plan.md`, el MCP `validar_plan`/`ensayo` y Mapa → Árbol de tareas los muestran
+plan.md`, el MCP `validar_plan`/`ensayo`/`grafo` y Mapa → Grafo de tareas los muestran
 antes de pulsar Iniciar.
 
-![Árbol de tareas](capturas/es/arbol.png)
+![Grafo de tareas](capturas/es/arbol.png)
 
 Con algún `depende` en el plan, el loop elige la primera tarea **lista** por
 piso; una tarea que espera a otra bloqueada queda anotada como en espera. Sin

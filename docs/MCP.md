@@ -91,7 +91,7 @@ codex mcp list
 
 The MCP pilot and the agent executing tasks are separate: registering this
 server lets Codex supervise Dédalo. Select `codex` as the task/reviewer CLI in
-Dédalo to execute work with `codex exec`. All 37 tools and the project, manual and guide
+Dédalo to execute work with `codex exec`. All 38 tools and the project, manual and guide
 resources use the same MCP interface as other clients. Manual review rules
 still apply: an MCP `APPROVE` is ignored unless explicitly enabled.
 
@@ -119,6 +119,7 @@ are the names registered in Dédalo, not paths.
 | `estado_proyecto` | `nombre` | Project path and existence, plan counts (`pendientes`, `hechas`, `bloqueadas`), size of `lecciones.md`/`CONTEXTO.md`, and the current loop state. |
 | `leer_fichero` | `nombre`, `fichero` | Raw content of an allowed file; empty string if it does not exist. Unknown names raise `ValueError`. |
 | `leer_plan` | `nombre`, `con_claves=false` | Content of `plan.md`; with `con_claves`, a JSON list of its tasks (line, state, text, per-task keys `agente`, `modelo`, `peso`, `revisor`, `modelo_revisor`) plus `errores` for invalid values. |
+| `editar_tarea` | `nombre`, `tarea`, `cambios` | Edits one task like the GUI's task editor. `tarea`: title, id or line. `cambios`: any of `titulo`, `estado` (pendiente / manual / bloqueada; never hecha, that only comes from the gate), `peso`, `agente`, `modelo`, `revisor`, `modelo_revisor`, `gate`, `gate+`, `depende` (list or comma text of ids), `zona`, `criterio`; `""` removes a key. Refused if it would create a cycle or if the loop is working on that task right now; only that task's lines change (no commit). |
 | `agregar_tareas` | `nombre`, `tareas` | Appends `- [ ] …` tasks (with their `criterio:` lines) to plan.md. While the loop runs they are queued and the engine adds and commits them at the start of its next iteration, on the branch it is working on; with the loop stopped they go straight into plan.md (no commit). |
 | `leer_lecciones` | `nombre` | Content of `lecciones.md`. |
 | `leer_contexto` | `nombre` | Content of `CONTEXTO.md`. |
@@ -157,7 +158,7 @@ The first three live at the project root. The four run artifacts live under
 | `deshacer_run` | `nombre`, `confirmar=false` | Takes the work/parent branch back to how it was before the last integrated run. Without `confirmar` it only previews the commits that would go; with it, it first saves them in `dedalo/deshecho/<run>` (recover with `git merge --ff-only` of that branch). Refuses while the loop runs or with uncommitted changes. Always preview and ask the user before confirming. |
 | `validar_plan` | `nombre` | Checks plan.md: repeated ids, `depende:` to tasks or phases that do not exist, cycles (with the full cycle) and invalid task keys; returns a dry run with the pending tasks by level, their agent/model and an estimate from this project's metrics («sin datos» if none). Same as `python -m dedalo.plan check <plan.md>`. |
 | `resumen_proyecto` | `nombre` | The project in four lines: loop state, current task, last failure and what it needs from the user. Start here instead of the log. |
-| `grafo` | `nombre` | Tasks with id, level, state, phase and what each needs; `modo` says whether the plan uses dependencies or runs in file order. |
+| `grafo` | `nombre` | Tasks with id, title, level, state, phase, what each needs and unlocks, its weight and `usara` (the agent and model that will run a pending task: its own keys, then `pesos`, then the project); `modo` says whether the plan uses dependencies or runs in file order. |
 | `instalar_skills` | `destino` (default `~/.claude/skills`) | Copies the four short skills (dedalo-piloto, dedalo-plan, dedalo-diagnostico, dedalo-reglas); never overwrites a skill of the user with the same name. The same guidance is in the server instructions. |
 | `iniciar_loop` | `nombre` | Starts the engine in the background. Returns `{nombre, pid, baseline, agente_tarea, agente_revisor, revision_manual}`; it waits up to 120 s for the baseline, so `baseline.estado` is `ok`, `tolerado`, `fallo` (with `checks` and the last lines of the gate output in `salida`) or `pendiente`. Refuses if the loop is already running, there is no internet, the gate is not trusted, or no agent has a session. |
 | `estado_loop` | `nombre` | `{nombre, corriendo, pid, origen, revision_pendiente, tarea_en_revision, baseline, cuota, pausa_fase, carriles, carriles_activos}`. `cuota`: `{esperando, reanuda}` while the run waits for quota. `pausa_fase`: `{fase, motivo, verificacion_manual, como_seguir}` when the latest run stopped at the end of a phase. `carriles`: the tasks being worked on (one lane until parallel agents arrive). Reflects loops started by the GUI too; `baseline` is the latest run's baseline state (see `iniciar_loop`). |
@@ -262,7 +263,8 @@ ensayo("app")                    → order by levels, agent and cost per task
 confiar_gate("app")              → only once, for a repo you trust
 iniciar_loop("app")              → pid and baseline; FASE 1 runs in 2 lanes
 esperar_evento("app")            → waits for the next commit / pause / end
-grafo("app")                     → state, level, agent and lane of each task
+grafo("app")                     → state, level, what it unlocks, the model that will run it and lane of each task
+editar_tarea("app", "api", {"peso": "pesado"})  → change one task (weight, model, gate, dependencies, criterion)
 estado_loop("app")               → pausa_fase: {fase: "FASE 1", verificacion_manual: […]}
 tareas_propuestas("app")         → tasks the agents proposed meanwhile
 tareas_propuestas("app", "aprobar", [1])

@@ -11,6 +11,10 @@ description: Pilot a running Dédalo loop spending few tokens. Use when you laun
   `estado_loop` or reading `cola_log` in a loop.
 - Read `cola_log` only after an event, with few lines (20–40).
 - On `bloqueo`: `leer_incidencias` for that task; fix or leave a `pista_tarea`.
-- On `cuota`: nothing to do; it resumes alone (or the fallback chain goes on).
+- On `cuota`: with `reanudar_tras_cuota` it waits and resumes alone, with
+  `respaldo` the next agent goes on; with neither the loop stops (relaunch, or
+  set them with `configurar_lanzamiento`).
+- To change one task (weight, model, gate, dependencies, criterion) use
+  `editar_tarea`; `grafo` tells which agent/model will run each task.
 - To add work while it runs use `agregar_tareas`, never edit plan.md by hand.
 - Tell the user only what needs a decision.
