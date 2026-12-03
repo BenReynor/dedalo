@@ -1032,7 +1032,8 @@ dedalo/
 ├── paneles_metricas.py  # pyqtgraph dashboard
 ├── ajustes.py           # Settings: theme, language, expert mode, game mode
 ├── panel_guia.py        # Guide section (dedalo/guia/GUIA*.md, read by ayuda.py)
-├── arbol.py             # Map → Task tree
+├── arbol.py             # Map → live task graph
+├── editor_tarea.py      # task editor (double click in the graph or on a plan card)
 ├── lista_tareas.py      # Run → task list (agent, weight, floor, lane)
 ├── dialogo_cambios.py   # Plan → Δ Changes dialog
 ├── modo_juego.py        # optional game mode: vocabulary and achievements
