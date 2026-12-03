@@ -622,6 +622,12 @@ def test_el_venv_del_proyecto_va_primero_en_el_path(tmp_path):
     assert env["VIRTUAL_ENV"] == str(tmp_path / ".venv")
     sin = {"PATH": "/usr/bin"}
     assert loop.con_venv_del_proyecto(sin, str(tmp_path / "otro")) is sin
+    # MultiVoice (2026-12-03): the launch put ~/.local/bin (with a system
+    # pytest) before a venv that was already in PATH; it must still move first.
+    venv = str(tmp_path / ".venv" / sub)
+    detras = {"PATH": os.pathsep.join(["/home/u/.local/bin", venv, "/usr/bin"])}
+    partes = loop.con_venv_del_proyecto(detras, str(tmp_path))["PATH"].split(os.pathsep)
+    assert partes == [venv, "/home/u/.local/bin", "/usr/bin"]
 
 
 def test_un_residuo_ignorado_no_da_un_gate_verde(tmp_path):

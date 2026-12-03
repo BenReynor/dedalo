@@ -94,9 +94,11 @@ def con_venv_del_proyecto(environ, proyecto):
         carpeta = os.path.join(proyecto, nombre, sub)
         if os.path.isdir(carpeta):
             env = dict(environ)
-            ruta = env.get("PATH", "")
-            if carpeta not in ruta.split(os.pathsep):
-                env["PATH"] = carpeta + (os.pathsep + ruta if ruta else "")
+            # Always first: the launch prepends the agents' folders (e.g.
+            # ~/.local/bin, which may hold a system pytest), so a venv already
+            # in PATH but behind them must still be moved to the front.
+            resto = [d for d in env.get("PATH", "").split(os.pathsep) if d and d != carpeta]
+            env["PATH"] = os.pathsep.join([carpeta] + resto)
             env["VIRTUAL_ENV"] = os.path.dirname(carpeta)
             return env
     return environ
