@@ -1402,6 +1402,37 @@ class PanelEjecucion(QWidget):
         self.chk_dual.setChecked(cfg.LAUNCH_DEFECTO["dual"])
         g.addWidget(self.chk_dual, 11, 0, 1, 2)
 
+        # Out of quota: wait for the provider's reset, and/or go on with the
+        # next agent of a fallback chain (empty = none).
+        cuota = QWidget()
+        hc = QHBoxLayout(cuota)
+        hc.setContentsMargins(0, 0, 0, 0)
+        hc.setSpacing(10)
+        self.chk_reanudar = QCheckBox(t("Wait for the quota and go on alone"))
+        self.chk_reanudar.setToolTip(t(
+            "When the quota runs out, the loop sleeps until the reset time the provider "
+            "gives and goes on; if it is still out, the waits grow."))
+        hc.addWidget(self.chk_reanudar)
+        hc.addSpacing(18)
+        hc.addWidget(QLabel(t("If it runs out, go on with:")))
+        self.cmb_respaldo_cli = QComboBox()
+        self.cmb_respaldo_cli.addItem(t("nobody (stop or wait)"), "")
+        for agente in ("claude", "codex", "opencode"):
+            self.cmb_respaldo_cli.addItem(agente, agente)
+        self.cmb_respaldo_cli.setToolTip(t(
+            "Fallback agent: when the task agent is out of quota the run goes on at once "
+            "with this one, which gets the half-done work."))
+        hc.addWidget(self.cmb_respaldo_cli)
+        self.txt_respaldo_modelo = QLineEdit()
+        self.txt_respaldo_modelo.setPlaceholderText(t("model (empty = the agent's)"))
+        self.txt_respaldo_modelo.setMaximumWidth(260)
+        hc.addWidget(self.txt_respaldo_modelo)
+        hc.addStretch()
+        self.cmb_respaldo_cli.currentIndexChanged.connect(
+            lambda _i: self.txt_respaldo_modelo.setEnabled(bool(self.cmb_respaldo_cli.currentData())))
+        self.txt_respaldo_modelo.setEnabled(False)
+        g.addWidget(cuota, 12, 0, 1, 2)
+
         add_field(13, t("Max budget (USD, 0 = no limit):"),
                   self._crear_lineedit(str(cfg.LAUNCH_DEFECTO["costo_max"])))
         self.txt_costo_max = g.itemAtPosition(13, 1).widget()
@@ -1694,6 +1725,13 @@ class PanelEjecucion(QWidget):
             "revisor_cli": self.cmb_revisor_cli.currentData() or "auto",
             "revisor": self.cmb_revisor.currentText(),
             "dual": self.chk_dual.isChecked(),
+            "reanudar_tras_cuota": self.chk_reanudar.isChecked(),
+            # The window edits the first agent of the chain; the rest (set from
+            # the MCP or the file) is kept as it was.
+            "respaldo": ([{"agente_cli": self.cmb_respaldo_cli.currentData(),
+                           "agente": self.txt_respaldo_modelo.text().strip()}]
+                         + list(getattr(self, "_respaldo_resto", []))
+                         if self.cmb_respaldo_cli.currentData() else []),
             "revision_manual": self.chk_revision_manual.isChecked(),
             "aislar": self.chk_aislar.isChecked(),
             "max_agentes": self.spin_agentes.value(),
@@ -1727,6 +1765,16 @@ class PanelEjecucion(QWidget):
             c.get("revisor_cli") or cfg.AGENTE_DEFECTO)
         self.cmb_revisor.setCurrentText(c.get("revisor") or "")
         self.chk_dual.setChecked(bool(c.get("dual")))
+        self.chk_reanudar.setChecked(bool(c.get("reanudar_tras_cuota")))
+        respaldo = c.get("respaldo") or []
+        primero = respaldo[0] if isinstance(respaldo, list) and respaldo and \
+            isinstance(respaldo[0], dict) else {}
+        self.cmb_respaldo_cli.setCurrentIndex(
+            max(0, self.cmb_respaldo_cli.findData(primero.get("agente_cli", ""))))
+        self.txt_respaldo_modelo.setText(str(primero.get("agente") or ""))
+        self._respaldo_resto = [e for e in respaldo[1:] if isinstance(e, dict)] \
+            if isinstance(respaldo, list) else []
+        self.txt_respaldo_modelo.setEnabled(bool(primero.get("agente_cli")))
         self.chk_push.setChecked(bool(c.get("push")))
         self.chk_revision_manual.setChecked(bool(c.get("revision_manual")))
         self.chk_aislar.setChecked(bool(c.get("aislar")))

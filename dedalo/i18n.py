@@ -88,6 +88,12 @@ _ES: dict[str, str] = {
     "Adds Dédalo's block to the project's .gitignore and stops tracking the framework files (they stay on disk)":
         "Añade el bloque de Dédalo al .gitignore del proyecto y deja de rastrear los ficheros del framework (siguen en disco)",
     "Add…": "Añadir…",
+    "Wait for the quota and go on alone": "Esperar la cuota y seguir solo",
+    "When the quota runs out, the loop sleeps until the reset time the provider gives and goes on; if it is still out, the waits grow.": "Si se acaba la cuota, el loop duerme hasta la hora de reinicio que da el proveedor y sigue; si sigue agotada, las esperas crecen.",
+    "If it runs out, go on with:": "Si se acaba, seguir con:",
+    "nobody (stop or wait)": "nadie (parar o esperar)",
+    "Fallback agent: when the task agent is out of quota the run goes on at once with this one, which gets the half-done work.": "Agente de respaldo: si el agente de la tarea se queda sin cuota, el run sigue al momento con este, que recibe el trabajo a medias.",
+    "model (empty = the agent's)": "modelo (vacío = el del agente)",
     "Pending (the loop does it)": "Pendiente (la hace el loop)",
     "Save": "Guardar",
     "Cancel": "Cancelar",

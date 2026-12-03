@@ -309,10 +309,10 @@ existen, ciclos); Mapa → **Árbol de tareas** lo dibuja.
  La tabla completa de
 claves, con sus valores por defecto, está en el [manual](docs/MANUAL.es.md#4-cómo-escribir-un-buen-planmd).
 
-- **Cadena de respaldo** (`respaldo`): cuando el agente de la tarea se queda sin
+- **Cadena de respaldo** (`respaldo`, «Si se acaba, seguir con:» en Ejecutar): cuando el agente de la tarea se queda sin
   cuota, el run sigue al momento con el siguiente agente de la cadena, que
   recibe el trabajo a medias.
-- **Espera de cuota** (`reanudar_tras_cuota`): cuando toda la cadena está sin
+- **Espera de cuota** (`reanudar_tras_cuota`, casilla «Esperar la cuota y seguir solo» en Ejecutar): cuando toda la cadena está sin
   cuota, el loop espera hasta la hora de reinicio que indica el proveedor y
   sigue; si sigue agotada, las esperas crecen. `estado_loop` dice hasta cuándo.
 - **Revisión cruzada** (`revision_cruzada`): el revisor es de otra empresa que
