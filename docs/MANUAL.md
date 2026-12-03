@@ -75,7 +75,7 @@ The left sidebar lists your projects (➕ adds one) and the sections
 - **Settings** (⚙): theme, language and game mode. The theme applies at once.
   The 🎮 game themes (Retro pixel, HUD cyberpunk, Anime, Fantasy RPG) also
   change the font (free fonts bundled with Dédalo), the shape of borders, the
-  section icons and the task tree's colours.
+  section icons and the task graph's colours.
 - **Game mode** (Settings, off by default): the screen speaks like a game
   (task → quest, gate → trial, blocked → defeated…) without touching plan.md,
   the engine or the MCP, and each project earns local achievements (first
@@ -164,10 +164,10 @@ advanced tasks. A big example with three levels:
 
 Levels (floors): `base` is level 0, `api` and `pantalla` level 1 (they only
 need FASE 1), `sesion` level 2 (it waits for both). `python -m dedalo.plan
-check plan.md`, the MCP `validar_plan`/`ensayo` and the Map → Task tree show
+check plan.md`, the MCP `validar_plan`/`ensayo`/`grafo` and the Map → Task graph show
 them before you press Start.
 
-![Task tree](capturas/en/arbol.png)
+![Task graph](capturas/en/arbol.png)
 
 With any `depende` in the plan the loop picks the first **ready** task by
 level; a task waiting for a blocked one is logged as waiting. Without

@@ -142,15 +142,15 @@ python -m dedalo
 
 | Function | Description |
 |---------|-------------|
-| **Plan** | Kanban + Markdown editor for `plan.md` (tasks `- [ ]`, done `- [x]`, blocked `- [B]`). **Δ Changes…** proposes changes by delta against `ESPEC.md` for projects that already exist. |
+| **Plan** | Kanban + Markdown editor for `plan.md` (tasks `- [ ]`, done `- [x]`, blocked `- [B]`); each card shows weight and criterion and a **double click** opens the task editor. **Δ Changes…** proposes changes by delta against `ESPEC.md` for projects that already exist. |
 | **Lessons** | Editor for `lecciones.md` (project memory): injected into the agent before each task, and an entry is added when a task gets blocked. |
 | **Progress** | Every completed task is committed together with its updated `plan.md` and `lecciones.md` — the branch tells the whole story, not just the code. |
-| **Incidents** | Table for `incidencias.jsonl` (time, iteration, task, type, reason): failures, aborts, and blocks with their actual cause. |
+| **Incidents** | Table for `incidencias.jsonl` (newest first): failures, aborts and blocks with their real reason summarised, a filter by kind, search, and the full reason below. |
 | **Run** | Launches the loop: agent → gate → reviewer → commit. Parameters: deadline, iterations, base branch, max cost, dual/manual review. A **cockpit** at the top shows the run at a glance: status and clock, plan progress per `## FASE`, the current task and attempt, the phase pipeline (Plan → Agent → Gate → Reviewer → Commit; click a phase to see what it produced) and a timeline with an estimate of what is left. Loops started from MCP show up the same way. |
 | **Logs** | Live output of `progreso.log` (loop) and `gate.sh`. Collapsible (⛶) with a permanently visible header. Auto-scroll. |
-| **Map** | Viewer for `mapeo.txt`: modules, tests (with their test names), HTTP routes (Django, Flask, FastAPI, Express, actix/axum, Go) and CLI commands (argparse, click/typer). Generated in Python for any stack; **Regenerate** rebuilds it. A `mapear.sh` you customized still takes precedence. The **Task tree** tab draws the plan by levels with each task's state. |
-| **Metrics** | Real-time dashboard: tasks completed per iteration, cumulative estimated cost (amber), gate OK/FAIL, reviewer PASS/FAIL. Exports CSV. |
-| **Git** | Project commit history, quick revert. |
+| **Map** | Live **task graph** (dependencies as arrows, progress, hover for phase, needs, unlocks and the model that will run each task; double-click to edit) and the viewer for `mapeo.txt`: modules, tests (with their test names), HTTP routes (Django, Flask, FastAPI, Express, actix/axum, Go) and CLI commands (argparse, click/typer). Generated in Python for any stack; **Regenerate** rebuilds it. A `mapear.sh` you customized still takes precedence. The **Task tree** tab draws the plan by levels with each task's state. |
+| **Metrics** | Real-time dashboard: tasks completed per iteration, cumulative cost (the real one when token metrics exist), gate OK/FAIL, reviewer PASS/FAIL. Exports CSV. |
+| **Git** | Project commit history; «Revert selected commit…» and right click (copy SHA, revert). |
 | **Security** | Push notifications (Telegram, Discord, WhatsApp; tokens in the system keyring) and remote control from Telegram. |
 | **Settings** | Theme (9 classic + 4 game themes), language, expert mode (shows parallel agents, isolation, group work, PR mode) and the optional game mode. |
 | **Guide** | Step-by-step guide to go from an idea to a finished project; the MCP serves it too (`guia`). |
@@ -300,9 +300,9 @@ work exactly as before.
 
 `base` is level 0, `api` and `pantalla` level 1, `sesion` level 2. Check a plan
 with `python -m dedalo.plan check plan.md` (repeated ids, missing tasks,
-cycles); the Map → **Task tree** draws it.
+cycles); the Map → **Task graph** draws it live (hover: phase, needs, unlocks and which agent and model will run it; double-click to edit it).
 
-![Task tree](docs/capturas/en/arbol.png)
+![Task graph](docs/capturas/en/arbol.png)
  The full key table, with defaults,
 is in the [manual](docs/MANUAL.md#4-writing-a-good-planmd).
 
@@ -389,7 +389,7 @@ Use it as a guardrail, and check your provider dashboard for the real numbers.
 
 Live switching (no restart) from the "Theme" selector in **Settings (⚙)**. Game
 themes also change the font (free fonts bundled, SIL OFL), border shapes,
-section icons and the task tree's colours. Optional **game mode** (Settings,
+section icons and the task graph's colours. Optional **game mode** (Settings,
 off by default): game words on screen, local achievements and an Adventure
 home with experience, energy and coins; plan.md, the engine and the MCP stay
 the same.
@@ -856,8 +856,9 @@ fresh, so engine fixes apply without restarting the client.
   `leer_incidencias`, `resumen_metricas`, `cola_log`, `estado_agentes`, `listar_modelos`,
   `listar_plantillas`, `tareas_en_curso`, `registro_cambios`, `guia` (the step-by-step guide,
   to explain Dédalo to someone).
-- **Plan (7):** `validar_plan`, `ensayo` (dry run with cost), `grafo` (levels, agent and lane
-  of each task), `agregar_tareas` (queued while a loop runs), `pista_tarea`,
+- **Plan (8):** `validar_plan`, `ensayo` (dry run with cost), `grafo` (levels, what it unlocks,
+  the agent and model that will run it and lane of each task), `agregar_tareas` (queued while
+  a loop runs), `editar_tarea` (weight, model, gate, dependencies, criterion or state of one task), `pista_tarea`,
   `tareas_propuestas` (approve or discard tasks agents proposed), `cambios` (changes by delta
   against `ESPEC.md`).
 - **Run (14):** `instalar_proyecto`, `instalar_skills`, `confiar_gate`, `correr_gate`,
@@ -1058,7 +1059,7 @@ dedalo/
 ├── rutas.py             # .dedalo/ layout, the loop's own copy, legacy migration
 ├── loops_estado.py      # shared loop registry + flock, read by GUI/MCP/engine
 ├── loop_launch.py       # launch preparation (env + argv), shared GUI/MCP/CLI
-├── mcp_server.py        # MCP server over stdio (37 tools + resources); extra `mcp`
+├── mcp_server.py        # MCP server over stdio (38 tools + resources); extra `mcp`
 ├── plantillas.py        # project scaffolding and gate templates
 ├── plantillas_data/     # gate checks, templates, skills and initial memory
 ├── aislamiento.py       # isolated mode: bwrap/podman/docker + network proxy

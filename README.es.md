@@ -144,15 +144,15 @@ python -m dedalo
 
 | Función | Descripción |
 |---------|-------------|
-| **Plan** | Kanban + editor Markdown de `plan.md` (tareas `- [ ]`, hechas `- [x]`, bloqueadas `- [B]`). **Δ Cambios…** propone cambios por delta contra `ESPEC.md` en proyectos que ya existen. |
+| **Plan** | Kanban + editor Markdown de `plan.md` (tareas `- [ ]`, hechas `- [x]`, bloqueadas `- [B]`); cada tarjeta muestra peso y criterio y con **doble clic** abre el editor de la tarea. **Δ Cambios…** propone cambios por delta contra `ESPEC.md` en proyectos que ya existen. |
 | **Lecciones** | Editor de `lecciones.md` (memoria del proyecto): se inyecta al agente antes de cada tarea y se añade una entrada cuando una tarea se bloquea. |
 | **Progreso** | Cada tarea terminada se commitea junto con su `plan.md` y `lecciones.md` actualizados: la rama cuenta la historia completa, no solo el código. |
-| **Incidencias** | Tabla de `incidencias.jsonl` (hora, iteración, tarea, tipo, motivo): fallos, abortos y bloqueos con su causa real. |
+| **Incidencias** | Tabla de `incidencias.jsonl` (lo más nuevo arriba): fallos, abortos y bloqueos con su causa real resumida, filtro por tipo, buscador y el motivo completo debajo. |
 | **Ejecutar** | Lanza el loop: agente → gate → revisor → commit. Parámetros: hora límite, iteraciones, rama base, coste máximo, revisión dual/manual. Una **cabina** arriba muestra la ejecución de un vistazo: estado y reloj, avance del plan por `## FASE`, la tarea e intento actuales, el recorrido de fases (Plan → Agente → Gate → Revisor → Commit; haz clic en una fase para ver lo que produjo) y una línea de tiempo con una estimación de lo que falta. Los loops lanzados desde MCP se ven igual. |
 | **Logs** | Salida en vivo de `progreso.log` (loop) y `gate.sh`. Plegable (⛶) con la cabecera siempre visible. Desplazamiento automático. |
-| **Mapa** | Visor de `mapeo.txt`: módulos, tests (con sus nombres), rutas HTTP (Django, Flask, FastAPI, Express, actix/axum, Go) y comandos CLI (argparse, click/typer). Se genera en Python para cualquier stack; **Regenerar** lo reconstruye. Un `mapear.sh` que hayas personalizado sigue teniendo prioridad. La pestaña **Árbol de tareas** dibuja el plan por pisos con el estado de cada tarea. |
-| **Métricas** | Panel en tiempo real: tareas hechas por iteración, coste estimado acumulado (ámbar), gate OK/FAIL, revisor PASS/FAIL. Exporta CSV. |
-| **Git** | Historial de commits del proyecto, revertir rápido. |
+| **Mapa** | **Grafo de tareas** en vivo (dependencias como flechas, avance, al pasar el cursor fase, qué necesita, qué desbloquea y el modelo que la hará; doble clic para editarla) y visor de `mapeo.txt`: módulos, tests (con sus nombres), rutas HTTP (Django, Flask, FastAPI, Express, actix/axum, Go) y comandos CLI (argparse, click/typer). Se genera en Python para cualquier stack; **Regenerar** lo reconstruye. Un `mapear.sh` que hayas personalizado sigue teniendo prioridad. La pestaña **Árbol de tareas** dibuja el plan por pisos con el estado de cada tarea. |
+| **Métricas** | Panel en tiempo real: tareas hechas por iteración, coste acumulado (el real si hay métricas de tokens), gate OK/FAIL, revisor PASS/FAIL. Exporta CSV. |
+| **Git** | Historial de commits del proyecto; «Revertir el commit seleccionado…» y clic derecho (copiar SHA, revertir). |
 | **Seguridad** | Notificaciones al móvil (Telegram, Discord, WhatsApp; tokens en el llavero del sistema) y control remoto desde Telegram. |
 | **Ajustes** | Tema (9 clásicos + 4 de juego), idioma, modo experto (muestra agentes en paralelo, aislamiento, trabajo en grupo, modo PR) y el modo juego opcional. |
 | **Guía** | Guía paso a paso para pasar de una idea a un proyecto terminado; el MCP también la sirve (`guia`). |
@@ -303,9 +303,9 @@ claves funcionan exactamente igual que antes.
 
 `base` es el piso 0, `api` y `pantalla` el piso 1 y `sesion` el piso 2. Revisa
 un plan con `python -m dedalo.plan check plan.md` (ids repetidos, tareas que no
-existen, ciclos); Mapa → **Árbol de tareas** lo dibuja.
+existen, ciclos); Mapa → **Grafo de tareas** lo dibuja en vivo (al pasar el cursor: fase, qué necesita, qué desbloquea y qué agente y modelo la hará; doble clic para editarla).
 
-![Árbol de tareas](docs/capturas/es/arbol.png)
+![Grafo de tareas](docs/capturas/es/arbol.png)
  La tabla completa de
 claves, con sus valores por defecto, está en el [manual](docs/MANUAL.es.md#4-cómo-escribir-un-buen-planmd).
 
@@ -392,7 +392,7 @@ como salvaguarda y mira el panel de tu proveedor para las cifras reales.
 Se cambia en vivo (sin reiniciar) desde el selector de tema de **Ajustes (⚙)**.
 Los temas de juego cambian también la fuente (fuentes libres incluidas, SIL
 OFL), la forma de los bordes, los iconos de las secciones y los colores del
-árbol de tareas. **Modo juego** opcional (Ajustes, apagado por defecto):
+grafo de tareas. **Modo juego** opcional (Ajustes, apagado por defecto):
 palabras de juego en pantalla, logros guardados en local y una pantalla
 Aventura con experiencia, energía y monedas; plan.md, el motor y el MCP siguen
 igual.
@@ -877,8 +877,9 @@ reiniciar el cliente.
   `leer_incidencias`, `resumen_metricas`, `cola_log`, `estado_agentes`, `listar_modelos`,
   `listar_plantillas`, `tareas_en_curso`, `registro_cambios`, `guia` (la guía paso a paso,
   para explicarle Dédalo a alguien).
-- **Plan (7):** `validar_plan`, `ensayo` (ensayo con coste), `grafo` (pisos, agente y carril
-  de cada tarea), `agregar_tareas` (en cola si el loop corre), `pista_tarea`,
+- **Plan (8):** `validar_plan`, `ensayo` (ensayo con coste), `grafo` (pisos, qué desbloquea,
+  agente y modelo que la hará y carril de cada tarea), `agregar_tareas` (en cola si el loop
+  corre), `editar_tarea` (peso, modelo, gate, dependencias, criterio o estado de una tarea), `pista_tarea`,
   `tareas_propuestas` (aprobar o descartar tareas que propusieron los agentes), `cambios`
   (cambios por delta contra `ESPEC.md`).
 - **Ejecución (14):** `instalar_proyecto`, `instalar_skills`, `confiar_gate`, `correr_gate`,
@@ -1081,7 +1082,7 @@ dedalo/
 ├── rutas.py             # .dedalo/ layout, the loop's own copy, legacy migration
 ├── loops_estado.py      # shared loop registry + flock, read by GUI/MCP/engine
 ├── loop_launch.py       # launch preparation (env + argv), shared GUI/MCP/CLI
-├── mcp_server.py        # MCP server over stdio (37 tools + resources); extra `mcp`
+├── mcp_server.py        # MCP server over stdio (38 tools + resources); extra `mcp`
 ├── plantillas.py        # project scaffolding and gate templates
 ├── plantillas_data/     # gate checks, templates, skills and initial memory
 ├── aislamiento.py       # isolated mode: bwrap/podman/docker + network proxy

@@ -83,12 +83,15 @@ CONCEPTS
 
 TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
 1. resumen_proyecto: state in a few lines (start here, not with the log).
-2. validar_plan / grafo: is the plan valid, what runs in which order.
+2. validar_plan / grafo: is the plan valid, what runs in which order, what
+   each task unlocks and which agent/model will run it (`usara`).
 3. instalar_proyecto + confiar_gate for a new project (the gate needs consent).
 4. configurar_lanzamiento, then iniciar_loop (returns pid and baseline).
 5. esperar_evento: one long call per event instead of polling; then
    cola_log with few lines only if you need detail.
-6. agregar_tareas while it runs; pista_tarea before retrying a blocked task;
+6. agregar_tareas while it runs; editar_tarea to change one task (weight,
+   agent/model, gate, dependencies, criterion, state; never «done»);
+   pista_tarea before retrying a blocked task;
    tareas_en_curso for what is being done now. estado_loop also says if the
    run waits for quota (cuota) or stopped at the end of a phase (pausa_fase):
    do its manual checks, then continuar_fase. ensayo = dry run with cost.
@@ -99,10 +102,14 @@ TYPICAL FLOW WITH THESE TOOLS (spend few tokens)
 Reading: estado_proyecto, leer_plan / leer_lecciones / leer_contexto /
 leer_fichero, leer_incidencias, resumen_metricas, estado_agentes,
 listar_modelos, listar_plantillas, correr_gate (blocking).
-Options worth knowing (configurar_lanzamiento): max_agentes > 1 runs ready
-tasks of a graph plan in parallel lanes (experimental; registro_cambios
-says what each task changed); aislar puts agents and gate in a sandbox with
-the network closed. Hidden test scenarios (.dedalo/escenarios/) are the
+Options worth knowing (configurar_lanzamiento): reanudar_tras_cuota makes the
+loop wait for the provider's reset when the quota runs out (off: it stops);
+respaldo goes on at once with the next agent of a chain; pesos maps
+ligero/normal/pesado to an agent and model; modelo_escalado gives the retries
+of a task that resists a stronger model; max_agentes > 1 runs ready tasks of
+a graph plan (`depende:`) in parallel lanes (experimental; registro_cambios
+says what each task changed; without `depende:` tasks go one after another);
+aislar puts agents and gate in a sandbox with the network closed. Hidden test scenarios (.dedalo/escenarios/) are the
 user's: never write or look for them, or they stop being hidden.
 Optional skills with this guidance: instalar_skills. To explain Dédalo to a
 person, read the guide: guia() for its index, guia("4") or guia("plan") for
@@ -938,12 +945,26 @@ def grafo(nombre: str) -> str:
     v = _grafo.validar(texto)
     corriendo = _estado_loop(nombre)["corriendo"]
     carril_de = {c["tarea"]: c["carril"] for c in _en_curso(ruta, corriendo)}
+    from .arbol import _conf_lanzamiento, agente_de
+    conf = _conf_lanzamiento(ruta)
+    abre = {}
+    for t in v["tareas"]:
+        for d in t["depende"]:
+            abre.setdefault(d, []).append(t["id"])
     tareas = []
     for t in v["tareas"]:
         claves = claves_tarea(plan, t["titulo"]) if t["estado"] == "pendiente" else {}
-        tareas.append({"id": t["id"], "piso": v["pisos"].get(t["id"]), "estado": t["estado"],
-                       "fase": t["fase"], "necesita": sorted(v["necesita"].get(t["id"], ())),
+        cli, modelo = agente_de({"peso": claves.get("peso", ""), "agente": claves.get("agente", ""),
+                                 "modelo": claves.get("modelo", "")}, conf)
+        tareas.append({"id": t["id"], "titulo": t["titulo"], "piso": v["pisos"].get(t["id"]),
+                       "estado": t["estado"], "fase": t["fase"],
+                       "necesita": sorted(v["necesita"].get(t["id"], ())),
+                       "desbloquea": sorted(abre.get(t["id"], [])),
+                       "peso": claves.get("peso", ""),
                        "agente": claves.get("agente") or claves.get("peso") or "",
+                       # What will run it: its own keys, then «pesos», then the project.
+                       "usara": ({"agente_cli": cli, "modelo": modelo}
+                                 if t["estado"] == "pendiente" else None),
                        "carril": carril_de.get(t["titulo"])})
     return json.dumps({"errores": v["errores"],
                        "modo": "dependencias" if _grafo.con_dependencias(texto) else "en fila",
@@ -1425,6 +1446,67 @@ def configurar_lanzamiento(nombre: str, iteraciones: int | None = None,
                       ensure_ascii=False, indent=2)
 
 
+_CAMBIOS_TAREA = ("titulo", "estado", "peso", "agente", "modelo", "revisor", "modelo_revisor",
+                  "gate", "gate+", "depende", "zona", "criterio")
+
+
+def editar_tarea(nombre: str, tarea: str, cambios: dict) -> str:
+    """Edits one task of plan.md, like the task editor of the GUI.
+
+    `tarea`: its title, id or line number. `cambios`: any of titulo, estado
+    (pendiente | manual | bloqueada; «hecha» only through the gate), peso
+    (ligero|normal|pesado), agente, modelo, revisor, modelo_revisor, gate,
+    gate+, depende (list or comma text of ids), zona, criterio; "" removes a
+    key. Refused if it would create a cycle or touches the task the loop is
+    working on now. Only that task's lines change.
+    """
+    from . import editor_tarea as ed
+    from . import grafo as _grafo
+    ruta = _ruta_de(nombre)
+    plan = rutas.proyecto_archivo(ruta, "plan.md")
+    texto = _leer_texto(plan)
+    v = _grafo.validar(texto)
+    elegida = next((x for x in v["tareas"] if str(tarea).strip() in
+                    (x["titulo"], x["id"], str(x["linea"]))), None)
+    if elegida is None:
+        return json.dumps({"editada": False, "motivo": f"no hay una tarea «{tarea}» en plan.md"},
+                          ensure_ascii=False, indent=2)
+    cambios = dict(cambios or {})
+    desconocidas = sorted(set(cambios) - set(_CAMBIOS_TAREA))
+    if desconocidas:
+        return json.dumps({"editada": False, "motivo": "claves no admitidas: "
+                           + ", ".join(desconocidas), "admitidas": list(_CAMBIOS_TAREA)},
+                          ensure_ascii=False, indent=2)
+    marcas = {"pendiente": " ", "manual": "M", "bloqueada": "B"}
+    if "estado" in cambios:
+        if cambios["estado"] not in marcas:
+            return json.dumps({"editada": False, "motivo": "estado: pendiente, manual o "
+                               "bloqueada (una tarea solo pasa a hecha con el gate)"},
+                              ensure_ascii=False, indent=2)
+        cambios["marca"] = marcas[cambios.pop("estado")]
+    if cambios.get("peso") and cambios["peso"] not in ("ligero", "normal", "pesado"):
+        return json.dumps({"editada": False, "motivo": "peso: ligero, normal o pesado"},
+                          ensure_ascii=False, indent=2)
+    if isinstance(cambios.get("depende"), list):
+        cambios["depende"] = ", ".join(str(d).strip() for d in cambios["depende"] if str(d).strip())
+    if any(c["tarea"] == elegida["titulo"]
+           for c in _en_curso(ruta, _estado_loop(nombre)["corriendo"])):
+        return json.dumps({"editada": False, "motivo": "el loop está haciendo esta tarea ahora; "
+                           "usa pista_tarea o espera a que termine"}, ensure_ascii=False, indent=2)
+    usados = {d for x in v["tareas"] for d in x["depende"]}
+    nuevo = ed.aplicar(texto, elegida["linea"], cambios, ids_anteriores=usados)
+    errores = _grafo.validar(nuevo)["errores"]
+    if errores:
+        return json.dumps({"editada": False, "motivo": "; ".join(errores[:3])},
+                          ensure_ascii=False, indent=2)
+    with open(plan, "w", encoding="utf-8") as f:
+        f.write(nuevo)
+    return json.dumps({"editada": True, "tarea": elegida["titulo"], "linea": elegida["linea"],
+                       "cambios": sorted(cambios), "nota": "plan.md cambiado (sin commit); un "
+                       "loop en marcha lo usa desde su siguiente tarea"},
+                      ensure_ascii=False, indent=2)
+
+
 def agregar_tareas(nombre: str, tareas: str) -> str:
     """Adds tasks (`- [ ] …` lines with their `criterio:`) to the end of plan.md.
 
@@ -1490,6 +1572,7 @@ def manual() -> str:
 
 def _registrar(server):
     for fn in (listar_proyectos, estado_proyecto, leer_fichero, leer_plan, agregar_tareas,
+               editar_tarea,
                configurar_lanzamiento, integrar_run, esperar_evento, limpiar,
                pista_tarea, deshacer_run, validar_plan, resumen_proyecto, grafo,
                tareas_en_curso, continuar_fase, ensayo, tareas_propuestas,

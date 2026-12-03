@@ -595,3 +595,32 @@ def test_nombres_de_herramientas_ascii():
     nombres = asyncio.run(_listar())
     assert "agregar_tareas" in nombres
     assert all(re.fullmatch(r"[A-Za-z0-9_.-]+", n) for n in nombres), nombres
+
+
+def test_editar_tarea_por_mcp_y_grafo_dice_que_modelo_usara(tmp_path, monkeypatch):
+    import json as _json
+
+    from dedalo import arbol
+    from dedalo import mcp_server as m
+    ruta = tmp_path / "app"
+    ruta.mkdir()
+    (ruta / "plan.md").write_text(
+        "## F\n- [ ] base\n  criterio: x\n- [ ] api\n  depende: base\n  criterio: y\n",
+        encoding="utf-8")
+    monkeypatch.setattr(m, "_ruta_de", lambda nombre: str(ruta))
+    monkeypatch.setattr(m, "_estado_loop", lambda nombre: {"corriendo": False})
+    monkeypatch.setattr(arbol, "_conf_lanzamiento", lambda r: {
+        "agente_cli": "codex", "agente": "openai/terra",
+        "pesos": {"pesado": {"agente_cli": "codex", "agente": "openai/sol"}}})
+    r = _json.loads(m.editar_tarea("app", "api", {"peso": "pesado", "gate": "pytest"}))
+    assert r["editada"] is True
+    texto = (ruta / "plan.md").read_text(encoding="utf-8")
+    assert "  peso: pesado" in texto and "  gate: pytest" in texto
+    g = {x["id"]: x for x in _json.loads(m.grafo("app"))["tareas"]}
+    assert g["api"]["usara"] == {"agente_cli": "codex", "modelo": "openai/sol"}
+    assert g["base"]["usara"]["modelo"] == "openai/terra" and g["base"]["desbloquea"] == ["api"]
+    # never «done», no cycles, no unknown keys
+    assert _json.loads(m.editar_tarea("app", "api", {"estado": "hecha"}))["editada"] is False
+    assert _json.loads(m.editar_tarea("app", "base", {"depende": ["api"]}))["editada"] is False
+    assert _json.loads(m.editar_tarea("app", "api", {"color": "x"}))["editada"] is False
+    assert (ruta / "plan.md").read_text(encoding="utf-8") == texto
