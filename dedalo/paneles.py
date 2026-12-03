@@ -319,6 +319,28 @@ class LoopPill(QLabel):
             self.setText(t("Loop stopped"))
 
 
+def _criterio_de(lineas, linea):
+    """The `criterio:` text under the task at 1-based `linea` ("" if none)."""
+    for siguiente in lineas[linea:linea + 6]:
+        limpio = siguiente.strip()
+        if limpio.startswith("- ["):
+            break
+        if limpio.lower().startswith("criterio:"):
+            return limpio.split(":", 1)[1].strip()
+    return ""
+
+
+def _detalle_tarjeta(criterio, peso, largo=110):
+    """Second line of a kanban card: weight and the start of the criterion."""
+    trozos = []
+    if peso:
+        trozos.append(f"⚖ {peso}")
+    if criterio:
+        corto = criterio if len(criterio) <= largo else criterio[:largo].rsplit(" ", 1)[0] + "…"
+        trozos.append(corto)
+    return " · ".join(trozos)
+
+
 class KanbanWidget(QWidget):
     """Kanban view of tasks: 3 columns (Pending, Done, Blocked)."""
 
@@ -409,7 +431,11 @@ class KanbanWidget(QWidget):
                 background: palette(alternate-base);
             }}
         """)
-        lista.itemClicked.connect(lambda item: self.tarea_seleccionada.emit(item.text()))
+        # The card shows more than the title: emit the task text kept in its data.
+        lista.itemClicked.connect(lambda item: self.tarea_seleccionada.emit(
+            item.data(Qt.UserRole) or item.text()))
+        lista.setWordWrap(True)
+        lista.setSpacing(1)
         v.addWidget(lista, 1)
 
         frame.lista = lista
@@ -434,9 +460,17 @@ class KanbanWidget(QWidget):
         if not self._plan:
             return
         pend = hecha = bloq = 0
+        lineas = (getattr(self._plan, "texto", "") or "").splitlines()
         for tarea in self._plan.tareas:
             item = QListWidgetItem(tarea["texto"])
-            item.setToolTip(t("Line {linea}", linea=tarea["linea"]))
+            item.setData(Qt.UserRole, tarea["texto"])
+            criterio = _criterio_de(lineas, tarea["linea"])
+            item.setToolTip(t("Line {linea}", linea=tarea["linea"])
+                            + (f"\n\n{criterio}" if criterio else ""))
+            if tarea["estado"] in ("pendiente", "bloqueada"):
+                detalle = _detalle_tarjeta(criterio, (tarea.get("claves") or {}).get("peso", ""))
+                if detalle:
+                    item.setText(f"{tarea['texto']}\n{detalle}")
             # Visual states
             if tarea["estado"] == "pendiente":
                 if getattr(self, "_en_curso", None) == tarea["texto"].strip():
@@ -460,11 +494,9 @@ class KanbanWidget(QWidget):
                 self.col_hecha.lista.addItem(item)
                 hecha += 1
             elif tarea["estado"] == "bloqueada":
-                # Red + bold
-                font = item.font()
-                font.setBold(True)
-                item.setFont(font)
-                item.setForeground(Qt.red)
+                # Red, same weight as the other columns (the column already says it).
+                from .temas import DATOS_ERROR
+                item.setForeground(QColor(DATOS_ERROR))
                 self.col_bloq.lista.addItem(item)
                 bloq += 1
             elif tarea["estado"] == "manual":
@@ -515,7 +547,8 @@ class PanelPlan(QWidget):
         _fuente_monospace(self.editor)
         self.editor.textChanged.connect(self._actualizar_conteo)
         self.splitter.addWidget(self.editor)
-        self.splitter.setSizes([200, 400])
+        # The board is what you look at; the raw file is for editing.
+        self.splitter.setSizes([560, 240])
         v.addWidget(self.splitter, 1)
 
         h = QHBoxLayout()
@@ -1247,7 +1280,7 @@ class PanelEjecucion(QWidget):
             return w, cmb_cli
 
         add_field(0, t("Until (HH:MM, empty = no limit):"),
-                  self._crear_lineedit(cfg.LAUNCH_DEFECTO["hasta"], "22:00"))
+                  self._crear_lineedit(cfg.LAUNCH_DEFECTO["hasta"], t("e.g. 22:00")))
         self.txt_hasta = g.itemAtPosition(0, 1).widget()
 
         add_field(1, t("Max iterations (0 = automatic):"),
@@ -1290,7 +1323,7 @@ class PanelEjecucion(QWidget):
 
         b_modelos = _BtnGhost(t("↻ Refresh models"))
         b_modelos.clicked.connect(self.refrescar_modelos)
-        g.addWidget(b_modelos, 8, 0, 1, 2)
+        g.addWidget(b_modelos, 8, 0, 1, 2, Qt.AlignLeft)
 
         self.lbl_net = _LabelStatus("", "info")
         g.addWidget(self.lbl_net, 9, 0, 1, 2)
@@ -1363,6 +1396,20 @@ class PanelEjecucion(QWidget):
             "failed. They live in .dedalo/escenarios of your folder."))
         self.b_escenarios.clicked.connect(self._abrir_escenarios)
         g.addWidget(self.b_escenarios, 24, 0, 1, 2)
+
+        # Fields as wide as what they hold, not the whole window: a time, a
+        # count or a price in a 1400 px box was hard to scan.
+        for campo, ancho in ((self.txt_hasta, 130), (self.txt_iter, 130),
+                             (self.txt_costo_max, 150), (self.txt_costo_iter, 150),
+                             (self.cmb_padre, 360), (self.cmb_trabajo, 360),
+                             (self.spin_agentes, 130), (self.cmb_compilacion, 260),
+                             (self.txt_grupo, 360), (self.txt_red_permitida, 560),
+                             (w_agente, 900), (w_revisor, 900)):
+            campo.setMaximumWidth(ancho)
+            g.setAlignment(campo, Qt.AlignLeft | Qt.AlignVCenter)
+        # Labels take what they need; the field column takes the rest.
+        g.setColumnStretch(0, 0)
+        g.setColumnStretch(1, 1)
 
         # Expert mode (Settings): these rows stay hidden until it is on, or
         # until the project already uses one of them.

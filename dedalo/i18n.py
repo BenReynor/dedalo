@@ -88,6 +88,13 @@ _ES: dict[str, str] = {
     "Adds Dédalo's block to the project's .gitignore and stops tracking the framework files (they stay on disk)":
         "Añade el bloque de Dédalo al .gitignore del proyecto y deja de rastrear los ficheros del framework (siguen en disco)",
     "Add…": "Añadir…",
+    "e.g. 22:00": "p. ej. 22:00",
+    "More project actions": "Más acciones del proyecto",
+    "Remove this project from the list…": "Quitar este proyecto de la lista…",
+    "Work": "Trabajo",
+    "Memory": "Memoria",
+    "Analysis": "Análisis",
+    "System": "Sistema",
     "Agent + Model (reviewer):": "Agente + Modelo (revisor):",
     "Agent + Model (task):": "Agente + Modelo (tarea):",
     "Applying framework cleanup in git...": "Aplicando limpieza del framework en git...",

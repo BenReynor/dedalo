@@ -23,6 +23,23 @@ from .metricas import parsear_log
 from .paneles import _BtnGhost, _fuente_monospace, _fuente_ui, _LabelMuted
 from .temas import ACCENTO_CABINA, DATOS_ERROR, DATOS_EXITO
 
+_COLUMNAS_NUMERO = (0, 2, 3, 4, 5, 6, 7)
+
+
+def _duracion(segundos):
+    """«9 min 42 s» instead of «582281ms»: what a person reads at a glance."""
+    try:
+        s = int(round(float(segundos or 0)))
+    except (TypeError, ValueError):
+        return "—"
+    if s < 60:
+        return f"{s} s"
+    m, s = divmod(s, 60)
+    if m < 60:
+        return f"{m} min {s:02d} s"
+    h, m = divmod(m, 60)
+    return f"{h} h {m:02d} min"
+
 
 class PanelMetricas(QWidget):
     """Real-time metrics dashboard (reads progreso.log every 5s)."""
@@ -229,12 +246,12 @@ class PanelMetricas(QWidget):
             vals = [
                 str(it["iter"]),
                 it["tarea"][:60],
-                f"{it.get('duracion_s', 0):.1f}s",
+                _duracion(it.get('duracion_s', 0)),
                 f"{it.get('coste_usd', 0):.4f}",
                 f"{it.get('costo_real_usd', it.get('costo_usd_real', 0)):.4f}",
-                str(it.get("tokens_in", 0)),
-                str(it.get("tokens_out", 0)),
-                f"{it.get('duracion_ms', it.get('duracion_s', 0)*1000):.0f}ms",
+                f"{int(it.get('tokens_in', 0) or 0):,}".replace(",", " "),
+                f"{int(it.get('tokens_out', 0) or 0):,}".replace(",", " "),
+                _duracion(it.get('duracion_ms', it.get('duracion_s', 0) * 1000) / 1000),
                 it.get("modelos", ""),
                 it.get("gate", "—"),
                 it.get("revisor", "—"),
@@ -242,7 +259,14 @@ class PanelMetricas(QWidget):
             ]
             for col, val in enumerate(vals):
                 item = QTableWidgetItem(val)
-                item.setTextAlignment(Qt.AlignCenter)
+                # Numbers right-aligned (they compare by column), text left,
+                # short states centred.
+                if col in _COLUMNAS_NUMERO:
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                elif col in (1, 8):
+                    item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                else:
+                    item.setTextAlignment(Qt.AlignCenter)
                 if col == 11:
                     if val == "hecha":
                         item.setBackground(pg.mkColor("#22c55e"))
