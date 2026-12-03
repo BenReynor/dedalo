@@ -199,9 +199,10 @@ def test_git_revert_devuelve_estado_anterior(app, proyecto_git):
     shas = []
     p.revertir_commit.connect(shas.append)
     # Press the first item's button
-    btn = p.tree.itemWidget(p.tree.topLevelItem(0), 4)
-    assert btn is not None and "Revert" in btn.text()
-    btn.click()
+    assert not p.b_revertir.isEnabled()  # nothing selected yet
+    p.tree.setCurrentItem(p.tree.topLevelItem(0))
+    assert p.b_revertir.isEnabled() and "Revert" in p.b_revertir.text()
+    p.b_revertir.click()
     assert shas, "el botón Revertir no emitió la señal"
 
     # Actually revert (same code as app.Ventana._git_revert)
@@ -670,3 +671,32 @@ def test_ejecucion_guarda_la_espera_de_cuota_y_el_respaldo(app):
     p.chk_reanudar.setChecked(False)
     conf = p.config()
     assert conf["respaldo"] == [] and conf["reanudar_tras_cuota"] is False
+
+
+def test_incidencias_filtran_resumen_y_detalle(app, tmp_path):
+    import json as _json
+
+    from dedalo.paneles import PanelIncidencias
+    ruta = tmp_path / "incidencias.jsonl"
+    filas = [
+        {"ts": "2026-12-03T10:00:00Z", "iteracion": 1, "tarea": "Piper", "tipo": "gate_fail",
+         "motivo": "[GATE] ✗ juez: criterio NO cumplido (falta la descarga) [GATE] ⏱ 01_ruff: 0.1 s"},
+        {"ts": "2026-12-03T11:00:00Z", "iteracion": 2, "tarea": "Piper", "tipo": "bloqueada",
+         "motivo": "gate_fail en la iteración 2"},
+        {"ts": "2026-12-03T12:00:00Z", "iteracion": 3, "tarea": "Voice lab", "tipo": "aborto_tokens",
+         "motivo": "tokens/cuota agotados"},
+    ]
+    ruta.write_text("\n".join(_json.dumps(f) for f in filas), encoding="utf-8")
+    p = PanelIncidencias()
+    p.cargar(str(ruta))
+    assert p.tree.topLevelItemCount() == 3
+    assert p.tree.topLevelItem(0).text(2) == "Voice lab"  # newest first
+    gate = p.tree.topLevelItem(2)
+    assert "falta la descarga" in gate.text(4) and "⏱" not in gate.text(4)
+    p.tree.setCurrentItem(gate)
+    assert "falta la descarga" in p.detalle.toPlainText() and "⏱" not in p.detalle.toPlainText()
+    p.cmb_tipo.setCurrentIndex(p.cmb_tipo.findData("parada"))
+    assert p.tree.topLevelItemCount() == 1
+    p.cmb_tipo.setCurrentIndex(0)
+    p.txt_buscar.setText("piper")
+    assert p.tree.topLevelItemCount() == 2

@@ -927,6 +927,35 @@ class PanelLecciones(QWidget):
         self.guardado.emit(self._ruta)
 
 
+_TIPOS_INCIDENCIA = (("gate", "Gate / judge rejected"), ("revisor", "Reviewer"),
+                     ("bloqueada", "Blocked tasks"), ("parada", "Stops (quota, baseline…)"),
+                     ("otra", "Other"))
+_COLOR_INCIDENCIA = {"gate": "#f59e0b", "revisor": "#3b82f6", "bloqueada": "#ef4444",
+                     "parada": "#a855f7"}
+
+
+def _grupo_incidencia(tipo):
+    """Family of an incident type, for the filter and its colour."""
+    if tipo.startswith("gate"):
+        return "gate"
+    if tipo.startswith("revisor"):
+        return "revisor"
+    if tipo in ("bloqueada", "protegidos_alterados"):
+        return "bloqueada"
+    if tipo.startswith("aborto") or tipo in ("baseline", "detenido"):
+        return "parada"
+    return "otra"
+
+
+def _motivo_corto(motivo):
+    """The reason without the gate's timing lines, on one line."""
+    m = re.search(r"juez: criterio NO cumplido \((.*?)\)\s*(\[GATE\]|$)", motivo)
+    if m:
+        return t("judge: {razon}", razon=m.group(1))
+    limpio = re.sub(r"\s*\[GATE\] ⏱ [^\[]*", "", motivo)
+    return " ".join(limpio.split())[:300]
+
+
 class PanelIncidencias(QWidget):
     """Loop incidents (incidencias.jsonl): failures and blocks, in a table.
 
@@ -956,18 +985,45 @@ class PanelIncidencias(QWidget):
         h.addWidget(self.lbl_apunte)
         v.addLayout(h)
 
+        # Filter by kind and text: a long run has dozens of incidents.
+        f = QHBoxLayout()
+        f.setSpacing(8)
+        self.cmb_tipo = QComboBox()
+        self.cmb_tipo.addItem(t("All kinds"), "")
+        for clave, nombre in _TIPOS_INCIDENCIA:
+            self.cmb_tipo.addItem(t(nombre), clave)
+        self.cmb_tipo.currentIndexChanged.connect(lambda _i: self.cargar())
+        self.txt_buscar = QLineEdit()
+        self.txt_buscar.setPlaceholderText(t("Search task or reason…"))
+        self.txt_buscar.setMaximumWidth(360)
+        self.txt_buscar.textChanged.connect(lambda _t: self.cargar())
+        f.addWidget(QLabel(t("Show:")))
+        f.addWidget(self.cmb_tipo)
+        f.addWidget(self.txt_buscar)
+        f.addStretch()
+        v.addLayout(f)
+
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(
             [t("Time"), t("Iteration"), t("Task"), t("Type"), t("Reason")])
         self.tree.setColumnWidth(0, 130)
         self.tree.setColumnWidth(1, 70)
-        self.tree.setColumnWidth(2, 220)
+        self.tree.setColumnWidth(2, 260)
         self.tree.setColumnWidth(3, 150)
-        self.tree.setColumnWidth(4, 420)
-        _fuente_monospace(self.tree)
+        self.tree.setColumnWidth(4, 700)
+        self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setSelectionBehavior(QTreeWidget.SelectRows)
-        v.addWidget(self.tree, 1)
+        self.tree.currentItemChanged.connect(self._ver_detalle)
+        # The full reason of the selected incident, wrapped, under the table.
+        self.detalle = QPlainTextEdit()
+        self.detalle.setReadOnly(True)
+        self.detalle.setPlaceholderText(t("Select an incident to read its full reason."))
+        division = QSplitter(Qt.Vertical)
+        division.addWidget(self.tree)
+        division.addWidget(self.detalle)
+        division.setSizes([520, 160])
+        v.addWidget(division, 1)
 
         h = QHBoxLayout()
         h.setSpacing(8)
@@ -999,13 +1055,28 @@ class PanelIncidencias(QWidget):
                 d = json.loads(li)
             except ValueError:
                 continue
-            self.tree.addTopLevelItem(QTreeWidgetItem([
-                str(d.get("ts", "")),
+            tipo = str(d.get("tipo", ""))
+            motivo = str(d.get("motivo", ""))
+            tarea = str(d.get("tarea", "") or "—")
+            filtro = self.cmb_tipo.currentData()
+            if filtro and _grupo_incidencia(tipo) != filtro:
+                continue
+            buscar = self.txt_buscar.text().strip().lower()
+            if buscar and buscar not in (tarea + " " + motivo).lower():
+                continue
+            item = QTreeWidgetItem([
+                str(d.get("ts", "")).replace("T", " ").rstrip("Z")[:16],
                 str(d.get("iteracion", "")),
-                str(d.get("tarea", "") or "—"),
-                str(d.get("tipo", "")),
-                str(d.get("motivo", "")),
-            ]))
+                tarea,
+                tipo,
+                _motivo_corto(motivo),
+            ])
+            item.setData(0, Qt.UserRole, motivo)
+            item.setToolTip(4, motivo[:600])
+            color = _COLOR_INCIDENCIA.get(_grupo_incidencia(tipo))
+            if color:
+                item.setForeground(3, QColor(color))
+            self.tree.insertTopLevelItem(0, item)  # newest first
             n += 1
         self._huella_guardada = self._huella()
         self.lbl_estado.setText(
@@ -1018,6 +1089,16 @@ class PanelIncidencias(QWidget):
             return (os.path.getmtime(self._ruta), os.path.getsize(self._ruta))
         except OSError:
             return None
+
+    def _ver_detalle(self, actual, _previo=None):
+        if actual is None:
+            self.detalle.clear()
+            return
+        texto = actual.data(0, Qt.UserRole) or ""
+        # «[GATE] ⏱ …» timings are noise when reading why it failed.
+        texto = re.sub(r"\s*\[GATE\] ⏱ [^\[]*", "", texto)
+        self.detalle.setPlainText(
+            f"{actual.text(2)} · {actual.text(3)} · {actual.text(0)}\n\n{texto.strip()}")
 
     def _recargar_si_cambio(self):
         """Reloads if incidencias.jsonl changed on disk (read-only)."""
@@ -1921,21 +2002,31 @@ class PanelGit(QWidget):
             "tracking the framework files (they stay on disk)"))
         b_ref = _BtnGhost(t("Refresh"))
         b_ref.clicked.connect(lambda: self.cargar())
+        # One revert action for the selected commit (also on right click),
+        # instead of a «Revert» button repeated on every row.
+        self.b_revertir = _BtnGhost(t("↩ Revert selected commit…"))
+        self.b_revertir.setToolTip(t("Undoes the change (creates a new commit)"))
+        self.b_revertir.setEnabled(False)
+        self.b_revertir.clicked.connect(self._revertir_seleccionado)
         h.addWidget(self.lbl_rama)
         h.addStretch()
+        h.addWidget(self.b_revertir)
         h.addWidget(b_limpiar)
         h.addWidget(b_ref)
         v.addLayout(h)
 
         # TreeWidget for commits with a Revert button
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(
-            [t("SHA"), t("Message"), t("Author"), t("Date"), t("Action")])
-        self.tree.setColumnWidth(0, 80)
-        self.tree.setColumnWidth(1, 350)
-        self.tree.setColumnWidth(2, 120)
-        self.tree.setColumnWidth(3, 130)
-        self.tree.setColumnWidth(4, 80)
+        self.tree.setHeaderLabels([t("SHA"), t("Message"), t("Author"), t("Date")])
+        self.tree.setColumnWidth(0, 90)
+        self.tree.setColumnWidth(1, 640)
+        self.tree.setColumnWidth(2, 160)
+        self.tree.setColumnWidth(3, 120)
+        self.tree.setRootIsDecorated(False)
+        self.tree.itemSelectionChanged.connect(
+            lambda: self.b_revertir.setEnabled(bool(self.tree.selectedItems())))
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._menu_commit)
         _fuente_monospace(self.tree)
         self.tree.setAlternatingRowColors(True)
         self.tree.setSelectionBehavior(QTreeWidget.SelectRows)
@@ -1986,20 +2077,36 @@ class PanelGit(QWidget):
                 if len(parts) < 4:
                     continue
                 sha, msg, autor, fecha = parts
-                item = QTreeWidgetItem([sha[:8], msg, autor, fecha, ""])
+                item = QTreeWidgetItem([sha[:8], msg, autor, fecha])
                 item.setData(0, Qt.UserRole, sha)  # full SHA in role
+                item.setToolTip(1, msg)
                 self.tree.addTopLevelItem(item)
-
-                # Revert button (compact, follows the active theme)
-                btn = _BtnSmallGhost(t("↩ Revert"))
-                btn.setProperty("sha", sha)
-                btn.clicked.connect(lambda _, s=sha: self.revertir_commit.emit(s))
-                btn.setToolTip(t("Undoes the change (creates a new commit)"))
-                self.tree.setItemWidget(item, 4, btn)
 
         # Status in the tooltip of the first item or the label
         if status:
             self.tree.setToolTip(f"Status:\n{status}")
+
+    def _revertir_seleccionado(self):
+        items = self.tree.selectedItems()
+        if items:
+            self.revertir_commit.emit(items[0].data(0, Qt.UserRole))
+
+    def _menu_commit(self, punto):
+        item = self.tree.itemAt(punto)
+        if not item:
+            return
+        from PySide6.QtWidgets import QApplication, QMenu
+        self.tree.setCurrentItem(item)
+        menu = QMenu(self.tree)
+        sha = item.data(0, Qt.UserRole)
+        copiar = menu.addAction(t("Copy SHA"))
+        menu.addSeparator()
+        revertir = menu.addAction(t("↩ Revert this commit…"))
+        elegido = menu.exec(self.tree.viewport().mapToGlobal(punto))
+        if elegido is revertir:
+            self.revertir_commit.emit(sha)
+        elif elegido is copiar:
+            QApplication.clipboard().setText(sha)
 
     def cargar(self, ruta=None):
         if ruta is not None:
@@ -2030,6 +2137,8 @@ class PanelSeguridad(QWidget):
 
         # Notifications (the thermal shutdown was removed in Dédalo 3)
         self.tabs = QTabWidget()
+        # A single tab only adds a header: the bar shows when there are more.
+        self.tabs.tabBar().setVisible(False)
         v.addWidget(self.tabs, 1)
 
         # --- Notifications tab (Webhooks) ---

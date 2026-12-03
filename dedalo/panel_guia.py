@@ -17,9 +17,21 @@ class PanelGuia(QWidget):
         super().__init__(parent)
         raiz = QHBoxLayout(self)
         self.indice = QListWidget()
-        self.indice.setFixedWidth(240)
+        self.indice.setFixedWidth(260)
+        # Same look as the main sidebar (theme accent, not Qt's blue).
+        self.indice.setObjectName("sidebar")
+        self.indice.setWordWrap(True)
         self.texto = QTextBrowser()
         self.texto.setOpenExternalLinks(True)
+        # The theme gives text boxes the code font (logs); a guide is prose.
+        self.texto.setObjectName("guia")
+        self.texto.setStyleSheet(
+            f'QTextBrowser#guia {{ font-family: "{self.font().family()}"; font-size: 14px; '
+            "padding: 18px 28px; }")
+        self.texto.document().setDefaultStyleSheet(
+            "h1 { font-size: 22px; margin-bottom: 6px; } h2 { font-size: 17px; margin-top: 18px; }"
+            " code { font-family: monospace; } pre { font-family: monospace; }"
+            " td, th { padding: 4px 10px; }")
         raiz.addWidget(self.indice)
         derecha = QVBoxLayout()
         derecha.addWidget(self.texto)
