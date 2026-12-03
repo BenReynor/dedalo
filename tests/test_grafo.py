@@ -80,3 +80,23 @@ def test_disposicion_del_arbol_estados_y_aristas():
     nodos, aristas = disposicion("## A\n- [ ] x\n- [ ] y\n## B\n- [ ] z\n")
     assert [(n["col"], n["fila"]) for n in nodos] == [(0, 0), (0, 1), (1, 0)] and aristas == []
     assert [n["estado"] for n in nodos] == ["disponible", "disponible", "disponible"]
+
+
+def test_grafo_dice_que_modelo_usara_cada_tarea_y_que_corre_en_paralelo():
+    from dedalo.arbol import agente_de, disposicion
+    plan = ("## A\n- [ ] base\n  id: base\n  peso: ligero\n  criterio: existe\n"
+            "- [ ] uno\n  id: uno\n  depende: base\n  modelo: openai/x\n"
+            "- [ ] dos\n  id: dos\n  depende: base\n  peso: pesado\n")
+    conf = {"agente_cli": "codex", "agente": "openai/terra",
+            "pesos": {"ligero": {"agente_cli": "codex", "agente": "openai/luna"},
+                      "pesado": {"agente_cli": "codex", "agente": "openai/sol"}}}
+    nodos, aristas = disposicion(plan)
+    por = {n["id"]: n for n in nodos}
+    assert por["base"]["criterio"] == "existe" and por["dos"]["peso"] == "pesado"
+    assert agente_de(por["base"], conf) == ("codex", "openai/luna")    # by weight
+    assert agente_de(por["uno"], conf) == ("codex", "openai/x")        # its own model
+    assert agente_de({"peso": ""}, conf) == ("codex", "openai/terra")  # project default
+    assert set(aristas) == {("base", "uno"), ("base", "dos")}
+    nodos, _ = disposicion(plan.replace("- [ ] base", "- [x] base"), en_curso=("uno", "dos"))
+    assert {n["id"]: n["estado"] for n in nodos} == {"base": "hecha", "uno": "en_curso",
+                                                     "dos": "en_curso"}

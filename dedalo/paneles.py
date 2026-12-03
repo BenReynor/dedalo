@@ -1017,7 +1017,34 @@ class PanelMapa(QWidget):
         from .arbol import ArbolTareas
         self.pestanas = QTabWidget()
         self.arbol = ArbolTareas()
-        self.pestanas.addTab(self.arbol, t("🌳 Task tree"))
+        grafo_w = QWidget()
+        gv = QVBoxLayout(grafo_w)
+        gv.setContentsMargins(0, 6, 0, 0)
+        gv.setSpacing(6)
+        barra = QHBoxLayout()
+        from .arbol import COLORES, ETIQUETAS, _nombres_estado
+        nombres = _nombres_estado()
+        leyenda = "   ".join(
+            f"<span style='color:{COLORES[k]}'>■</span> {ETIQUETAS[k]} {nombres[k]}"
+            for k in ("disponible", "en_curso", "hecha", "esperando", "bloqueada", "manual"))
+        self.lbl_leyenda = QLabel(leyenda)
+        self.lbl_leyenda.setTextFormat(Qt.RichText)
+        self.lbl_leyenda.setToolTip(t("Hover a task to see its phase, what it needs, what it "
+                                      "unlocks and which agent and model will run it. Click it "
+                                      "to highlight its chain."))
+        barra.addWidget(self.lbl_leyenda)
+        barra.addStretch()
+        for texto_b, ayuda, accion in (("−", t("Zoom out"), lambda: self.arbol.acercar(1 / 1.2)),
+                                       ("+", t("Zoom in"), lambda: self.arbol.acercar(1.2)),
+                                       (t("Fit"), t("Fit the whole graph"), self.arbol.ajustar)):
+            b = _BtnGhost(texto_b)
+            b.setToolTip(ayuda)
+            b.setAccessibleName(ayuda)
+            b.clicked.connect(accion)
+            barra.addWidget(b)
+        gv.addLayout(barra)
+        gv.addWidget(self.arbol, 1)
+        self.pestanas.addTab(grafo_w, t("🕸 Task graph"))
         self.editor = QPlainTextEdit()
         self.editor.setReadOnly(True)
         _fuente_monospace(self.editor)
