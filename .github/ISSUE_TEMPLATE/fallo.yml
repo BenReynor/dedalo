@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: "Dédalo version and OS / Versión de Dédalo y sistema"
-      placeholder: "3.0.0, Ubuntu 26.04"
+      placeholder: "3.1.0, Ubuntu 26.04"
     validations:
       required: true
   - type: dropdown

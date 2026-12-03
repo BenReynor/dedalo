@@ -1,3 +1,3 @@
 """Visual panel to control Dédalo (multi-project)."""
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"

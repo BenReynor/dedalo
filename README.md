@@ -668,7 +668,7 @@ opencode) is documented step by step, per OS, in
 
 #### 🏷️ Tags and Release Status
 
-The latest release is `v3.0.0` ([notes](docs/NOTAS-3.0.0.md)); the previous tags are `v2.2.1`, `v2.2.0` (no release: its Linux build failed), `v2.1.0`, `v2.0.0`, `v2.0.1`
+The latest release is `v3.1.0` ([notes](docs/NOTAS-3.1.0.md)); the previous tags are `v3.0.0` ([notes](docs/NOTAS-3.0.0.md)), `v2.2.1`, `v2.2.0` (no release: its Linux build failed), `v2.1.0`, `v2.0.0`, `v2.0.1`
 (pre-rename) and `v2.0.2` (already as Dédalo). Every `v*` tag triggers
 `.github/workflows/release.yml`, which builds and publishes a Release with the
 binaries for all three OSes. Worth knowing:
