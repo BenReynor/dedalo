@@ -3,7 +3,7 @@
 It is integrated into the Security or Execution tab.
 """
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QGridLayout,
@@ -92,7 +92,7 @@ class PanelWebhooks(QWidget):
 
         b_tg_test = _BtnGhost(t("🧪 Test Telegram"))
         b_tg_test.clicked.connect(lambda: self._probar("telegram"))
-        gtg.addWidget(b_tg_test, 2, 0, 1, 2)
+        gtg.addWidget(b_tg_test, 2, 1, Qt.AlignLeft)
 
         self.tg_activo = QCheckBox(t("Enable Telegram notifications"))
         self.tg_activo.setChecked(bool(self.config.get("telegram_token")))
@@ -124,7 +124,7 @@ class PanelWebhooks(QWidget):
 
         b_dc_test = _BtnGhost(t("🧪 Test Discord"))
         b_dc_test.clicked.connect(lambda: self._probar("discord"))
-        gdc.addWidget(b_dc_test, 1, 0, 1, 2)
+        gdc.addWidget(b_dc_test, 1, 1, Qt.AlignLeft)
 
         self.dc_activo = QCheckBox(t("Enable Discord notifications"))
         self.dc_activo.setChecked(bool(self.config.get("discord_webhook_url")))
@@ -156,7 +156,7 @@ class PanelWebhooks(QWidget):
 
         b_wa_test = _BtnGhost(t("🧪 Test WhatsApp"))
         b_wa_test.clicked.connect(lambda: self._probar("whatsapp"))
-        gwa.addWidget(b_wa_test, 4, 0, 1, 2)
+        gwa.addWidget(b_wa_test, 4, 1, Qt.AlignLeft)
 
         self.wa_activo = QCheckBox(t("Enable WhatsApp notifications"))
         self.wa_activo.setChecked(bool(self.config.get("whatsapp_token")))

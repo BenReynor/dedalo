@@ -63,9 +63,21 @@ Reglas que funcionan:
 **delta** (Plan → «Δ Cambios…»): qué se añade, qué se modifica y qué se
 elimina, con sus tareas. Al terminar, el delta se fusiona solo en `ESPEC.md`.
 
-Cuando el proyecto crece, pasa poco a poco al **plan avanzado** (`id:`,
-`depende:`, `peso:`…). Comprueba el plan con `python -m dedalo.plan check
-plan.md` y mira el orden en Mapa → Árbol de tareas.
+Cuando el proyecto crece, pasa poco a poco al **plan avanzado**:
+
+- `depende: a, b`: la tarea espera a esas otras. **Sin `depende:` todo va en
+  orden, una tarea detrás de otra**; con él, las tareas que no dependen entre
+  sí pueden ir **a la vez** (varios agentes) y las ramas se juntan donde una
+  tarea necesita dos.
+- `peso: ligero | normal | pesado`: su dificultad. En el lanzamiento, `pesos`
+  dice qué agente y modelo hace cada peso (por ejemplo ligero → un modelo
+  barato, pesado → el más fuerte): las fáciles gastan menos y las difíciles
+  empiezan con el modelo bueno.
+- `agente:`, `modelo:`, `revisor:`, `gate:`, `zona:`: para una tarea concreta.
+
+No hace falta escribirlo a mano: **doble clic en una tarea** (en el grafo del
+Mapa o en una tarjeta del Plan) abre su editor. Mira el resultado en
+**Mapa → Grafo de tareas** y compruébalo con `python -m dedalo.plan check plan.md`.
 
 ## 5. El gate: lo que decide si algo está hecho
 
@@ -90,11 +102,25 @@ importante:
    de dónde parte.
 
 Mientras corre puedes seguir usando tu carpeta: el loop trabaja en su propia
-copia. Si se acaba la cuota, espera y sigue solo.
+copia.
+
+**Si se acaba la cuota**, en Ejecutar eliges qué pasa:
+
+- **«Esperar la cuota y seguir solo»**: duerme hasta la hora de reinicio del
+  proveedor y continúa.
+- **«Si se acaba, seguir con: [agente]»**: sigue al momento con otro agente
+  (por ejemplo, de Codex a Claude), que recibe el trabajo a medias.
+- Sin ninguna de las dos, se para y lo relanzas tú.
+
+Si una tarea se resiste, `modelo_escalado` hace que sus reintentos usen un
+modelo más fuerte.
 
 ## 7. Revisar lo que hizo
 
 - **Ejecutar** muestra la tarea actual y el resultado de cada paso.
+- **Mapa → Grafo de tareas** enseña el avance en vivo: la tarea en curso late,
+  las flechas recorridas se ponen en verde y, al pasar el cursor, ves su fase,
+  qué necesita, qué desbloquea y qué agente y modelo la hará.
 - **Logs** tiene el detalle; **Incidencias**, por qué falló algo.
 - Cada tarea es **un commit en su rama**: revísalo como revisarías el trabajo
   de un compañero.
@@ -106,7 +132,8 @@ copia. Si se acaba la cuota, espera y sigue solo.
 |---|---|
 | Tarea `[B]` bloqueada | Lee su lección en `lecciones.md`; divide la tarea o aclara el criterio, deja una pista (`pista_tarea`) y vuelve a ponerla en `- [ ]`. |
 | «baseline falló» | Un check ya estaba en rojo antes de empezar: arréglalo o córrelo con `--solo` para ver por qué. |
-| El revisor rechaza detalles | Añade «Lo no especificado NO es motivo de rechazo» o concreta el criterio. |
+| El revisor rechaza detalles | Añade «Lo no especificado NO es motivo de rechazo» (el editor de tarea tiene un botón) o concreta el criterio. |
+| Una tarea difícil falla con el modelo normal | Ponle `peso: pesado` o un `modelo:` más fuerte, o activa `modelo_escalado`. |
 | Se repiten errores | Conviértelo en un check del gate; las lecciones ayudan, los checks obligan. |
 
 ## 9. Hábitos que dan buenos proyectos

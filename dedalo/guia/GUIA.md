@@ -61,9 +61,20 @@ Rules that work:
 **delta** (Plan → «Δ Changes…»): what is added, modified and removed, with its
 tasks. When it is done, the delta is merged into `ESPEC.md` by itself.
 
-As the project grows, move bit by bit to the **advanced plan** (`id:`,
-`depende:`, `peso:`…). Check the plan with `python -m dedalo.plan check
-plan.md` and see the order in Map → Task tree.
+As the project grows, move bit by bit to the **advanced plan**:
+
+- `depende: a, b`: the task waits for those. **Without `depende:` everything
+  runs in order, one task after another**; with it, tasks that do not depend on
+  each other can run **at the same time** (several agents) and branches meet
+  where a task needs two.
+- `peso: ligero | normal | pesado`: how hard it is. In the launch, `pesos` says
+  which agent and model does each weight (e.g. light → a cheap model, heavy →
+  the strongest): easy tasks cost less and hard ones start with the good model.
+- `agente:`, `modelo:`, `revisor:`, `gate:`, `zona:`: for one task.
+
+No need to type it by hand: **double-click a task** (in the Map graph or on a
+Plan card) to open its editor. See the result in **Map → Task graph** and check
+it with `python -m dedalo.plan check plan.md`.
 
 ## 5. The gate: what decides whether something is done
 
@@ -88,11 +99,23 @@ What matters:
    starting point.
 
 While it runs you can keep using your folder: the loop works in its own copy.
-If the quota runs out, it waits and goes on by itself.
+
+**If the quota runs out**, you choose in Run what happens:
+
+- **«Wait for the quota and go on alone»**: it sleeps until the provider's
+  reset time and goes on.
+- **«If it runs out, go on with: [agent]»**: it goes on at once with another
+  agent (e.g. from Codex to Claude), which gets the half-done work.
+- With neither, it stops and you relaunch it.
+
+If a task resists, `modelo_escalado` makes its retries use a stronger model.
 
 ## 7. Review what it did
 
 - **Run** shows the current task and the result of each step.
+- **Map → Task graph** shows progress live: the task in progress pulses, the
+  arrows already walked turn green and, on hover, you see its phase, what it
+  needs, what it unlocks and which agent and model will run it.
 - **Logs** has the details; **Incidents**, why something failed.
 - Each task is **a commit on its own branch**: review it as you would a
   colleague's work.
@@ -104,7 +127,8 @@ If the quota runs out, it waits and goes on by itself.
 |---|---|
 | A blocked `[B]` task | Read its lesson in `lecciones.md`; split the task or sharpen the criterion, leave a hint (`pista_tarea`) and set it back to `- [ ]`. |
 | «baseline failed» | A check was already red before starting: fix it, or run it with `--solo` to see why. |
-| The reviewer rejects details | Add «Lo no especificado NO es motivo de rechazo» or make the criterion concrete. |
+| The reviewer rejects details | Add «Lo no especificado NO es motivo de rechazo» (the task editor has a button) or make the criterion concrete. |
+| A hard task fails with the normal model | Give it `peso: pesado` or a stronger `modelo:`, or turn on `modelo_escalado`. |
 | The same errors repeat | Turn it into a gate check; lessons help, checks enforce. |
 
 ## 9. Habits that make good projects
