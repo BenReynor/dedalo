@@ -37,6 +37,7 @@ class PanelAjustes(QWidget):
         apariencia = QGroupBox(t("Appearance"))
         form = QFormLayout(apariencia)
         self.cmb_tema = QComboBox()
+        self.cmb_tema.setMaximumWidth(380)  # a name, not the whole window
         for nombre in NOMBRES:
             if nombre in TEMAS_JUEGO and self.cmb_tema.findText(nombre) < 0 and \
                     not any(self.cmb_tema.itemText(i) in TEMAS_JUEGO
@@ -52,6 +53,7 @@ class PanelAjustes(QWidget):
         form.addRow("", ayuda)
 
         self.cmb_idioma = QComboBox()
+        self.cmb_idioma.setMaximumWidth(380)  # a name, not the whole window
         for cod in IDIOMAS:
             self.cmb_idioma.addItem(NOMBRES_IDIOMA[cod], cod)
         self.cmb_idioma.setCurrentIndex(IDIOMAS.index(idioma()))
