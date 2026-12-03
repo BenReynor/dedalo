@@ -88,6 +88,9 @@ _ES: dict[str, str] = {
     "Adds Dédalo's block to the project's .gitignore and stops tracking the framework files (they stay on disk)":
         "Añade el bloque de Dédalo al .gitignore del proyecto y deja de rastrear los ficheros del framework (siguen en disco)",
     "Add…": "Añadir…",
+    "No pending tasks": "No hay tareas pendientes",
+    "Nothing done yet": "Aún no hay tareas hechas",
+    "No blocked tasks": "No hay tareas bloqueadas",
     "All kinds": "Todos los tipos",
     "Gate / judge rejected": "Rechazos del gate o del juez",
     "Blocked tasks": "Tareas bloqueadas",

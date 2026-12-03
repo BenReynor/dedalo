@@ -509,6 +509,15 @@ class KanbanWidget(QWidget):
                 item.setText(t("👤 For a person · {tarea}", tarea=tarea["texto"]))
                 item.setForeground(Qt.gray)
                 self.col_pend.lista.addItem(item)
+        # An empty column says so instead of showing a blank box.
+        for col, texto in ((self.col_pend, t("No pending tasks")),
+                           (self.col_hecha, t("Nothing done yet")),
+                           (self.col_bloq, t("No blocked tasks"))):
+            if col.lista.count() == 0:
+                vacio = QListWidgetItem(texto)
+                vacio.setFlags(Qt.NoItemFlags)
+                vacio.setForeground(Qt.gray)
+                col.lista.addItem(vacio)
         # Update badges
         self.col_pend.badge.setText(str(pend))
         self.col_hecha.badge.setText(str(hecha))
