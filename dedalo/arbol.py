@@ -182,6 +182,7 @@ class ArbolTareas(QGraphicsView):
     `tarea_pulsada(id)` fires on a click (not a drag) on a task."""
 
     tarea_pulsada = Signal(str)
+    tarea_editar = Signal(int)  # plan.md line of the task double-clicked
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -232,6 +233,11 @@ class ArbolTareas(QGraphicsView):
         self._seleccion = ""
         self.refrescar()
 
+    def set_proyecto_actual(self):
+        """Redraws now (after an edit) keeping the project and selection."""
+        self._firma = None
+        self.refrescar()
+
     def refrescar(self):
         plan = rutas.proyecto_archivo(self.proyecto, "plan.md") if self.proyecto else ""
         try:
@@ -269,6 +275,16 @@ class ArbolTareas(QGraphicsView):
         if self._seleccion:  # a click on empty space clears the highlight
             self._seleccion = ""
             self.dibujar(*self._ultimo)
+
+    def mouseDoubleClickEvent(self, evento):  # noqa: N802 - Qt API
+        punto = evento.position().toPoint()
+        lineas = {n["id"]: n.get("linea", 0) for n in self._ultimo[0]}
+        for item in self.items(punto):
+            tid = item.data(0)
+            if tid and lineas.get(str(tid)):
+                self.tarea_editar.emit(int(lineas[str(tid)]))
+                return
+        super().mouseDoubleClickEvent(evento)
 
     def wheelEvent(self, evento):  # noqa: N802 - Qt API
         factor = 1.15 if evento.angleDelta().y() > 0 else 1 / 1.15
@@ -342,7 +358,7 @@ class ArbolTareas(QGraphicsView):
             crit = n["criterio"] if len(n["criterio"]) <= 320 else n["criterio"][:320] + "…"
             filas.append(f"<i>{html.escape(crit)}</i>")
         filas.append(f"<span style='color:gray'>{html.escape(n['id'])} · "
-                     f"{t('line')} {n.get('linea', 0)}</span>")
+                     f"{t('line')} {n.get('linea', 0)} · {t('double click to edit')}</span>")
         return "<div style='max-width:420px'>" + "<br>".join(filas) + "</div>"
 
     def dibujar(self, nodos, aristas):

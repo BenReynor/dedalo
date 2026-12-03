@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -345,6 +346,7 @@ class KanbanWidget(QWidget):
     """Kanban view of tasks: 3 columns (Pending, Done, Blocked)."""
 
     tarea_seleccionada = Signal(str)
+    tarea_editar = Signal(int)  # plan.md line of the card double-clicked
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -434,6 +436,8 @@ class KanbanWidget(QWidget):
         # The card shows more than the title: emit the task text kept in its data.
         lista.itemClicked.connect(lambda item: self.tarea_seleccionada.emit(
             item.data(Qt.UserRole) or item.text()))
+        lista.itemDoubleClicked.connect(
+            lambda item: self.tarea_editar.emit(int(item.data(Qt.UserRole + 1) or 0)))
         lista.setWordWrap(True)
         lista.setSpacing(1)
         v.addWidget(lista, 1)
@@ -464,6 +468,7 @@ class KanbanWidget(QWidget):
         for tarea in self._plan.tareas:
             item = QListWidgetItem(tarea["texto"])
             item.setData(Qt.UserRole, tarea["texto"])
+            item.setData(Qt.UserRole + 1, tarea["linea"])
             criterio = _criterio_de(lineas, tarea["linea"])
             item.setToolTip(t("Line {linea}", linea=tarea["linea"])
                             + (f"\n\n{criterio}" if criterio else ""))
@@ -515,6 +520,21 @@ class KanbanWidget(QWidget):
             col.badge.setText("0")
 
 
+def abrir_editor_tarea(padre, ruta_plan, linea, al_guardar=None):
+    """Opens the task editor for the task on `linea` of `ruta_plan`."""
+    from .arbol import _conf_lanzamiento
+    from .editor_tarea import DialogoTarea
+    proyecto = os.path.dirname(os.path.abspath(ruta_plan))
+    try:
+        dialogo = DialogoTarea(ruta_plan, linea, proyecto, _conf_lanzamiento(proyecto), padre)
+    except (OSError, ValueError) as e:
+        QMessageBox.warning(padre, t("Edit task"), str(e))
+        return
+    if al_guardar:
+        dialogo.guardado.connect(lambda _texto: al_guardar())
+    dialogo.exec()
+
+
 class PanelPlan(QWidget):
     """plan.md editor with task counter and Kanban view."""
 
@@ -541,6 +561,7 @@ class PanelPlan(QWidget):
         self.kanban = KanbanWidget()
         self.marcar_en_curso = self.kanban.marcar_en_curso
         self.kanban.tarea_seleccionada.connect(self._en_editor_seleccionar)
+        self.kanban.tarea_editar.connect(self._editar_tarea)
         self.splitter.addWidget(self.kanban)
 
         self.editor = QPlainTextEdit()
@@ -566,6 +587,16 @@ class PanelPlan(QWidget):
         h.addWidget(b_recargar)
         h.addWidget(b_guardar)
         v.addLayout(h)
+
+    def _editar_tarea(self, linea):
+        """Task editor for the card on `linea`; the board reloads after it."""
+        if not self._plan or not linea:
+            return
+        if self._modificado:
+            QMessageBox.information(self, t("Edit task"),
+                                    t("Save or reload plan.md first: it has unsaved changes."))
+            return
+        abrir_editor_tarea(self, self._plan.ruta, linea, lambda: self.cargar())
 
     def _abrir_cambios(self):
         if not self._plan:
@@ -1017,6 +1048,7 @@ class PanelMapa(QWidget):
         from .arbol import ArbolTareas
         self.pestanas = QTabWidget()
         self.arbol = ArbolTareas()
+        self.arbol.tarea_editar.connect(self._editar_tarea)
         grafo_w = QWidget()
         gv = QVBoxLayout(grafo_w)
         gv.setContentsMargins(0, 6, 0, 0)
@@ -1078,6 +1110,13 @@ class PanelMapa(QWidget):
         with open(self._ruta, encoding="utf-8", errors="replace") as f:
             self.editor.setPlainText(f.read())
         self.lbl_estado.setText(self._ruta)
+
+    def _editar_tarea(self, linea):
+        if not self._proyecto:
+            return
+        from . import rutas as _rutas
+        plan = _rutas.proyecto_archivo(self._proyecto, "plan.md")
+        abrir_editor_tarea(self, plan, linea, self.arbol.set_proyecto_actual)
 
     def _regenerar(self):
         if not self._ruta:
