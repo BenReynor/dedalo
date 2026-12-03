@@ -295,3 +295,57 @@ def test_gate_de_tarea_selecciona_checks_mas_juez_y_extra(tmp_path, capsys, monk
     assert "checks de esta tarea: 03_test_rust, 98_criterio" in salida
     assert "RUST" in salida and "JUEZ" in salida and "✗ gate+: false" in salida
     assert gate.nombres_sin_check(str(proyecto), "rust, i18n") == ["i18n"]
+
+
+def _modulo_juez():
+    import importlib.util
+    ruta = os.path.join(os.path.dirname(__file__), "..", "dedalo", "plantillas_data",
+                        "gate_checks", "98_criterio.py")
+    spec = importlib.util.spec_from_file_location("criterio98b", ruta)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_juez_ignora_el_ejemplo_del_prompt_que_codex_repite():
+    """codex exec echoes the prompt after its answer: the prompt's sample
+    {"met": false, "reason": "<qué falta…>"} must not become the verdict."""
+    mod = _modulo_juez()
+    prompt = ('Responde con JSON:\n{"met": true, "reason": "<por qué se cumple, máx 120 caracteres>"}   o\n'
+              '{"met": false, "reason": "<qué falta, máx 120 caracteres>"}')
+    respuesta = '{"met": true, "reason": "el comando /antirol tiene persona y motivo"}'
+    salida = respuesta + "\nuser\n" + prompt.replace("\n", "\n ") + "\n"  # echo, not verbatim
+    assert mod._veredicto(salida, prompt) == ("true", "el comando /antirol tiene persona y motivo")
+    # Only the echoed example, no answer: no verdict (it is retried, never a rejection).
+    assert mod._veredicto("user\n" + prompt.replace("\n", "\n "), prompt)[0] == ""
+
+
+def test_juez_sin_veredicto_real_se_repite_una_vez(tmp_path, monkeypatch, capsys):
+    mod = _modulo_juez()
+    llamadas = []
+
+    def invocar(agente, cli, prompt, modelo, timeout, proyecto):
+        llamadas.append(1)
+        if len(llamadas) == 1:  # first call: only the echoed example
+            return 'user\n {"met": false, "reason": "<qué falta, máx 120 caracteres>"}', 0
+        return '{"met": true, "reason": "cumple"}', 0
+
+    monkeypatch.setenv("CRITERIO", "algo")
+    monkeypatch.setattr(mod, "_invocar", invocar)
+    monkeypatch.setattr(mod, "_elegir_agente", lambda: "codex")
+    monkeypatch.setattr(mod.shutil, "which", lambda c: "/bin/" + c)
+
+    class Env:
+        proyecto = str(tmp_path)
+        fallos = []
+
+        def fail(self, m):
+            self.fallos.append(m)
+
+        def aviso(self, m):
+            pass
+
+    monkeypatch.setattr(mod, "_prompt", lambda env, c: "PROMPT")
+    env = Env()
+    assert mod.run(env) == 0 and len(llamadas) == 2 and not env.fallos
+    assert "criterio cumplido — cumple" in capsys.readouterr().out

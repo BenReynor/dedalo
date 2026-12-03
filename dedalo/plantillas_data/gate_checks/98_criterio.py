@@ -152,6 +152,35 @@ def _invocar(agente, cli, prompt, modelo, timeout, proyecto):
         return "", 127
 
 
+def _es_plantilla(razon):
+    """The prompt's own example reason («<qué falta, …>»), not a judgement."""
+    r = (razon or "").strip()
+    return r.startswith("<") and r.endswith(">")
+
+
+def _veredicto(salida, prompt=""):
+    """(verdict, reason) from the judge's output, ignoring the prompt's example.
+
+    Some CLIs (codex exec) echo the prompt in their transcript, so its sample
+    `{"met": false, "reason": "<qué falta…>"}` can be the last JSON in the
+    output; taken as the verdict it rejected a task nobody had judged.
+    """
+    if prompt:
+        salida = salida.replace(prompt, "")
+    pares = [(met, razon) for met, razon in re.findall(
+        r'"met"\s*:\s*(true|false)\s*,\s*"reason"\s*:\s*"([^"]*)"', salida)
+        if not _es_plantilla(razon)]
+    if pares:
+        return pares[-1]
+    lineas = [li for li in salida.splitlines()
+              if not any(_es_plantilla(x) for x in re.findall(r'"reason"\s*:\s*"([^"]*)"', li))]
+    limpia = "\n".join(lineas)
+    m = re.findall(r'"met"\s*:\s*(true|false)', limpia) or \
+        re.findall(r"VERDICT\s*:\s*(PASS|FAIL)", limpia)
+    r = [x for x in re.findall(r'"reason"\s*:\s*"([^"]*)"', limpia) if not _es_plantilla(x)]
+    return (m[-1] if m else ""), (r[-1] if r else "")
+
+
 def run(env):
     criterio = os.environ.get("CRITERIO", "")
     if not criterio:
@@ -170,7 +199,8 @@ def run(env):
     if agente != "opencode":
         print(f"[GATE] juez: agente={agente} (MODELO_JUEZ no aplica a {agente})")
 
-    salida, rc = _invocar(agente, cli, _prompt(env, criterio), modelo, timeout,
+    prompt = _prompt(env, criterio)
+    salida, rc = _invocar(agente, cli, prompt, modelo, timeout,
                           getattr(env, "proyecto", "") or "")
     if rc == 124:
         env.aviso(f"juez agotó el timeout ({timeout}s); se omite (no bloqueante)")
@@ -181,12 +211,14 @@ def run(env):
                   "se omite (no bloqueante)")
         return 0
 
-    m = re.findall(r'"met"\s*:\s*(true|false)', salida)
-    if not m:
-        m = re.findall(r"VERDICT\s*:\s*(PASS|FAIL)", salida)
-    veredicto = m[-1] if m else ""
-    r = re.findall(r'"reason"\s*:\s*"([^"]*)"', salida)
-    razon = r[-1] if r else ""
+    veredicto, razon = _veredicto(salida, prompt)
+    if not veredicto:
+        # No real verdict (e.g. the CLI only echoed the prompt with its example
+        # JSON): ask once more before giving up.
+        salida, rc = _invocar(agente, cli, prompt, modelo, timeout,
+                              getattr(env, "proyecto", "") or "")
+        if rc == 0:
+            veredicto, razon = _veredicto(salida, prompt)
 
     if "true" in veredicto or "PASS" in veredicto:
         print("[GATE] \u2713 juez: criterio cumplido" + (f" — {razon}" if razon else ""))
