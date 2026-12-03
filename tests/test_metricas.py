@@ -361,3 +361,24 @@ def test_sin_revisor_activo_no_se_inventa_un_pass(tmp_path):
     its = parsear_log(str(log))["iteraciones"]
     assert its[0]["revisor"] == "n/a"
     assert its[1]["revisor"] == "pass"
+
+
+def test_coste_acumulado_no_cae_y_cuadra_con_el_total(tmp_path):
+    """Two runs both start at iteration 1, and the last one is cut by quota
+    with no cost logged: the curve must keep climbing and end at the total."""
+    from dedalo import metricas
+    log = tmp_path / "progreso.log"
+    log.write_text(
+        "[2026-12-03 10:00:00] == Iteración 1: a (rama dedalo/tareas/2026-12-03_10-00-00/t1) ==\n"
+        "[2026-12-03 10:01:00] ✔ commit: a1\n"
+        "[2026-12-03 10:01:00] Costo iteración 1: 1.00 USD\n"
+        "[2026-12-03 11:00:00] == Iteración 1: b (rama dedalo/tareas/2026-12-03_11-00-00/t1) ==\n"
+        "[2026-12-03 11:01:00] ✔ commit: b1\n"
+        "[2026-12-03 11:01:00] Costo iteración 1: 2.00 USD\n"
+        "[2026-12-03 11:02:00] == Iteración 2: c (rama dedalo/tareas/2026-12-03_11-00-00/t2) ==\n"
+        "[2026-12-03 11:03:00] ABORTADO: tokens/cuota agotados\n",
+        encoding="utf-8")
+    r = metricas.parsear_log(str(log))
+    serie = [v for _, v in r["series"]["coste_acum"]]
+    assert serie == sorted(serie) and serie[-1] == 3.0, serie
+    assert r["resumen"]["coste_total"] == 3.0

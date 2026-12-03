@@ -213,6 +213,13 @@ def _parsear_log(ruta_log: str) -> dict[str, Any]:
             coste_por_iter[num] = costo
             if iter_actual and iter_actual["iter"] == num:
                 iter_actual["coste_usd"] = costo
+                # Kept on the iteration itself: every run restarts at iter 1,
+                # so a dict keyed by number mixes the costs of different runs.
+                iter_actual["coste_iter"] = costo
+            elif ultima_completada and ultima_completada["iter"] == num:
+                # The cost line comes after the commit closed the iteration.
+                ultima_completada["coste_usd"] = costo
+                ultima_completada["coste_iter"] = costo
             continue
 
         # Accumulated cost - assign to the last completed one (legacy format only,
@@ -253,34 +260,6 @@ def _parsear_log(ruta_log: str) -> dict[str, Any]:
     if iter_actual:
         iteraciones.append(iter_actual)
 
-    # Build time series
-    tareas_hora = []
-    coste_series = []
-    gate_series = []
-    rev_series = []
-
-    hechas_acum = 0
-    coste_acumulado = 0.0
-    coste_por_iter_total = 0.0
-    for it in iteraciones:
-        ts = it["timestamp"]
-        if it["estado"] == "hecha":
-            hechas_acum += 1
-        tareas_hora.append((ts, hechas_acum))
-        # If there is an exact per-iteration cost, accumulate it into the series; if not, use the
-        # assigned value (legacy format already accumulated).
-        if it["iter"] in coste_por_iter:
-            coste_acumulado += coste_por_iter[it["iter"]]
-            coste_por_iter_total = coste_acumulado
-            serie_coste = round(coste_acumulado, 2)
-        else:
-            serie_coste = it.get("coste_usd", 0.0)
-        coste_series.append((ts, serie_coste))
-        gate_val = 1 if it.get("gate") == "ok" else (0 if it.get("gate") == "fail" else None)
-        rev_val = 1 if it.get("revisor") == "pass" else (0 if it.get("revisor") == "fail" else None)
-        gate_series.append((ts, gate_val))
-        rev_series.append((ts, rev_val))
-
     hechas = sum(1 for it in iteraciones if it["estado"] == "hecha")
     bloqueadas = sum(1 for it in iteraciones if it["estado"] == "bloqueada")
     total = len(iteraciones)
@@ -288,9 +267,32 @@ def _parsear_log(ruta_log: str) -> dict[str, Any]:
     # Enrich with real metrics (tokens, latency, real cost, model) from metrics.jsonl
     iteraciones = _enriquecer_con_metricas_reales(iteraciones, os.path.dirname(ruta_log))
 
-    # Recalculate coste_total using the real cost if available
-    coste_total_real = sum(it.get("costo_real_usd", 0.0) for it in iteraciones)
-    coste_total = coste_total_real if coste_total_real > 0 else (coste_por_iter_total if coste_por_iter else coste_acum)
+    # Time series. The cost curve uses the same basis as the total: the real
+    # cost of each iteration when metrics.jsonl has it, else its logged cost;
+    # an iteration without any cost (aborted) keeps the running total instead
+    # of dropping the curve to 0.
+    tareas_hora, coste_series, gate_series, rev_series = [], [], [], []
+    hechas_acum = 0
+    coste_acumulado = 0.0
+    hay_real = any(it.get("costo_real_usd", 0.0) > 0 for it in iteraciones)
+    for it in iteraciones:
+        ts = it["timestamp"]
+        if it["estado"] == "hecha":
+            hechas_acum += 1
+        tareas_hora.append((ts, hechas_acum))
+        if hay_real:
+            coste_acumulado += it.get("costo_real_usd", 0.0)
+        elif coste_por_iter:
+            coste_acumulado += it.get("coste_iter", 0.0)
+        else:  # legacy log: the value logged is already accumulated
+            coste_acumulado = max(coste_acumulado, it.get("coste_usd", 0.0))
+        coste_series.append((ts, round(coste_acumulado, 2)))
+        gate_val = 1 if it.get("gate") == "ok" else (0 if it.get("gate") == "fail" else None)
+        rev_val = 1 if it.get("revisor") == "pass" else (0 if it.get("revisor") == "fail" else None)
+        gate_series.append((ts, gate_val))
+        rev_series.append((ts, rev_val))
+
+    coste_total = round(coste_acumulado, 2) if iteraciones else (coste_acum or 0.0)
 
     return {
         "iteraciones": iteraciones,
