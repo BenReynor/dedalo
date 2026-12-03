@@ -190,6 +190,9 @@ if [ "$RC" -ne 0 ]; then
     exit 0
 fi
 
+# Drop the prompt's own example lines («"reason": "<qué falta…>"»): some CLIs
+# (codex exec) echo the prompt, and that sample is not a verdict.
+SALIDA="$(printf '%s\n' "$SALIDA" | grep -vE '"reason"[[:space:]]*:[[:space:]]*"<[^"]*>"')"
 # Parse verdict: {"met": true|false} o VERDICT: PASS|FAIL
 VEREDICTO="$(printf '%s\n' "$SALIDA" | grep -oE '"met"[[:space:]]*:[[:space:]]*(true|false)' | tail -1)"
 if [ -z "$VEREDICTO" ]; then
