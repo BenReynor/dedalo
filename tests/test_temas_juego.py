@@ -95,7 +95,7 @@ def test_selector_de_tema_vive_en_ajustes_y_aplica_sin_reiniciar(ventana, app):
     # Back to a classic theme: the labels are the usual ones again.
     ventana.cmb_tema.setCurrentText("Zinc/Amber Oscuro")
     app.processEvents()
-    assert ventana.sidebar.item(0).text() == ventana._secciones[0][0]
+    assert ventana.sidebar.item(0).text() == "🗂 " + ventana._secciones[0][0]
 
 
 @pytest.mark.parametrize("nombre", list(temas.TEMAS_JUEGO))

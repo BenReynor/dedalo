@@ -22,10 +22,13 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPushButton,
     QStackedWidget,
     QStatusBar,
+    QStyledItemDelegate,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -63,7 +66,6 @@ from .paneles import (
     PanelMapa,
     PanelPlan,
     PanelSeguridad,
-    _BtnDanger,
     fase_actual,
 )
 from .paneles_metricas import PanelMetricas
@@ -128,6 +130,44 @@ def ruta_manual(idioma=None):
     local = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          "docs", nombre)
     return local if os.path.isfile(local) else MANUAL_WEB + nombre
+
+class _DelegadoGrupos(QStyledItemDelegate):
+    """Paints a small group caption above the first section of each group."""
+
+    ALTO_TITULO = 22
+
+    def __init__(self, ventana):
+        super().__init__(ventana.sidebar)
+        self._ventana = ventana
+
+    def sizeHint(self, opcion, indice):
+        tam = super().sizeHint(opcion, indice)
+        if self._ventana.grupo_de_fila(indice.row()):
+            tam.setHeight(tam.height() + self.ALTO_TITULO)
+        return tam
+
+    def paint(self, pintor, opcion, indice):
+        titulo = self._ventana.grupo_de_fila(indice.row())
+        if not titulo:
+            return super().paint(pintor, opcion, indice)
+        from PySide6.QtCore import QRect, Qt
+        from PySide6.QtWidgets import QStyleOptionViewItem
+        caja = QRect(opcion.rect)
+        cab = QRect(caja.left() + 10, caja.top() + 4, caja.width() - 14, self.ALTO_TITULO - 6)
+        pintor.save()
+        fuente = pintor.font()
+        fuente.setPointSizeF(max(7.0, fuente.pointSizeF() * 0.8))
+        fuente.setBold(True)
+        pintor.setFont(fuente)
+        color = opcion.palette.color(opcion.palette.ColorRole.PlaceholderText)
+        pintor.setPen(color)
+        pintor.drawText(cab, int(Qt.AlignLeft | Qt.AlignVCenter), titulo.upper())
+        pintor.restore()
+        resto = QStyleOptionViewItem(opcion)
+        resto.rect = QRect(caja.left(), caja.top() + self.ALTO_TITULO, caja.width(),
+                           caja.height() - self.ALTO_TITULO)
+        super().paint(pintor, resto, indice)
+
 
 class Ventana(QMainWindow):
     def __init__(self):
@@ -425,13 +465,27 @@ class Ventana(QMainWindow):
         if prev and prev in self.proyectos:
             self.cmb.setCurrentText(prev)
         self.cmb.currentTextChanged.connect(self._cambiar_proyecto)
-        barra.addWidget(self.cmb, 1)
+        # A project name is short: a fixed, readable width instead of the whole bar.
+        self.cmb.setMinimumWidth(260)
+        self.cmb.setMaximumWidth(420)
+        barra.addWidget(self.cmb)
         b_agregar = QPushButton(t("Add…"))
         b_agregar.clicked.connect(self._agregar_proyecto)
-        b_quitar = _BtnDanger(t("Remove"))
-        b_quitar.clicked.connect(self._quitar_proyecto)
         barra.addWidget(b_agregar)
-        barra.addWidget(b_quitar)
+        # Removing a project is rare and destructive: a secondary «⋯» menu,
+        # not a red button next to the main action.
+        self.btn_mas = QToolButton()
+        self.btn_mas.setText("⋯")
+        self.btn_mas.setToolTip(t("More project actions"))
+        self.btn_mas.setAccessibleName(t("More project actions"))
+        self.btn_mas.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(self.btn_mas)
+        self.accion_quitar = menu.addAction(t("Remove this project from the list…"))
+        self.accion_quitar.triggered.connect(self._quitar_proyecto)
+        self.btn_mas.setMenu(menu)
+        self.btn_mas.setMinimumSize(b_agregar.sizeHint().height(), b_agregar.sizeHint().height())
+        self.btn_mas.setStyleSheet("QToolButton::menu-indicator { image: none; }")
+        barra.addWidget(self.btn_mas)
         barra.addStretch()
         # Theme and language live in the Settings section (Dédalo 3).
         self.pan_ajustes = PanelAjustes(self.tema, self._settings.value("modo_juego", False,
@@ -521,7 +575,8 @@ class Ventana(QMainWindow):
         self._paneles = [*self._secciones, (t("🏰 Adventure"), self.pan_juego)]
         self._claves_seccion.append("juego")
         # sidebar row -> stack index (game mode lists them like a game menu)
-        self._orden = list(range(len(self._secciones)))
+        self._orden = self._orden_normal()
+        self.sidebar.setItemDelegate(_DelegadoGrupos(self))
         self._rellenar_sidebar()
         self.sidebar.setCurrentRow(0)
         self.sidebar.currentRowChanged.connect(self._fila_pulsada)
@@ -541,6 +596,25 @@ class Ventana(QMainWindow):
             lambda: self._cambiar_seccion(self._indice_ejecucion()))
         self.barra_estado.addPermanentWidget(self.pill_loop)
         self.setStatusBar(self.barra_estado)
+
+    # Normal sidebar: sections grouped by what you do with them. The first key
+    # of each group gets its caption painted above it (rows keep their index,
+    # Ctrl+N stays tied to each section).
+    ORDEN_NORMAL = ("plan", "ejecucion", "logs", "lecciones", "contexto", "incidencias",
+                    "mapa", "git", "metricas", "seguridad", "ajustes", "guia")
+    ICONOS_BASE = {"plan": "🗂", "ejecucion": "▶", "logs": "📜", "git": "🌿"}
+    GRUPOS_SIDEBAR = {"plan": "Work", "lecciones": "Memory", "mapa": "Analysis",
+                      "seguridad": "System"}
+
+    def _orden_normal(self):
+        return [self._claves_seccion.index(c) for c in self.ORDEN_NORMAL]
+
+    def grupo_de_fila(self, fila):
+        """Caption of the group that starts at `fila` (normal mode only)."""
+        if getattr(self, "_orden", None) != self._orden_normal() or not 0 <= fila < len(self._orden):
+            return ""
+        clave = self._claves_seccion[self._orden[fila]]
+        return t(self.GRUPOS_SIDEBAR[clave]) if clave in self.GRUPOS_SIDEBAR else ""
 
     ORDEN_JUEGO = ("juego", "ejecucion", "plan", "mapa", "lecciones", "contexto",
                    "incidencias", "logs", "metricas", "git", "seguridad", "ajustes", "guia")
@@ -620,7 +694,7 @@ class Ventana(QMainWindow):
         if juego:
             self._orden = [self._claves_seccion.index(c) for c in self.ORDEN_JUEGO]
         else:
-            self._orden = list(range(len(self._secciones)))
+            self._orden = self._orden_normal()
         actual = self.stack.currentIndex()
         self._rellenar_sidebar()
         if actual in self._orden:
@@ -667,7 +741,11 @@ class Ventana(QMainWindow):
             if item is None:
                 continue
             nombre = self._paneles[indice][0]
-            icono = iconos.get(self._claves_seccion[indice])
+            clave = self._claves_seccion[indice]
+            icono = iconos.get(clave)
+            if not icono and self._orden == self._orden_normal() and not re.match(r"^[^\w(]", nombre):
+                # Classic themes: every section gets an icon, not only some.
+                icono = self.ICONOS_BASE.get(clave)
             base = re.sub(r"^[^\w(]+\s*", "", nombre)
             item.setText(f"{icono} {base}" if icono else nombre)
 
