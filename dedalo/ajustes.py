@@ -4,7 +4,7 @@ The theme selector used to live in the top bar; here it sits with the other
 interface preferences. Changing the theme applies at once (no restart).
 """
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -36,6 +36,8 @@ class PanelAjustes(QWidget):
 
         apariencia = QGroupBox(t("Appearance"))
         form = QFormLayout(apariencia)
+        # Labels centred on their field, not stuck to its top edge.
+        form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.cmb_tema = QComboBox()
         self.cmb_tema.setMaximumWidth(380)  # a name, not the whole window
         for nombre in NOMBRES:
