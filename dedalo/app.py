@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QStatusBar,
     QStyledItemDelegate,
@@ -465,10 +466,11 @@ class Ventana(QMainWindow):
         if prev and prev in self.proyectos:
             self.cmb.setCurrentText(prev)
         self.cmb.currentTextChanged.connect(self._cambiar_proyecto)
-        # A project name is short: a fixed, readable width instead of the whole bar.
+        # The project selector spans the bar (as in 3.0): a short fixed width
+        # left a gap and looked misaligned with the panels below.
         self.cmb.setMinimumWidth(260)
-        self.cmb.setMaximumWidth(420)
-        barra.addWidget(self.cmb)
+        self.cmb.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        barra.addWidget(self.cmb, 1)
         b_agregar = QPushButton(t("Add…"))
         b_agregar.clicked.connect(self._agregar_proyecto)
         barra.addWidget(b_agregar)
@@ -483,10 +485,12 @@ class Ventana(QMainWindow):
         self.accion_quitar = menu.addAction(t("Remove this project from the list…"))
         self.accion_quitar.triggered.connect(self._quitar_proyecto)
         self.btn_mas.setMenu(menu)
-        self.btn_mas.setMinimumSize(b_agregar.sizeHint().height(), b_agregar.sizeHint().height())
+        # Same height as «Add…» (sizeHint is read before the theme applies, so
+        # it came out smaller): stretch vertically with the row.
+        self.btn_mas.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+        self.btn_mas.setMinimumWidth(40)
         self.btn_mas.setStyleSheet("QToolButton::menu-indicator { image: none; }")
         barra.addWidget(self.btn_mas)
-        barra.addStretch()
         # Theme and language live in the Settings section (Dédalo 3).
         self.pan_ajustes = PanelAjustes(self.tema, self._settings.value("modo_juego", False,
                                                                          type=bool),
