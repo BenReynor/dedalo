@@ -616,6 +616,10 @@ def correr_gate(nombre: str, timeout_s: int = 1800) -> str:
     argv = argv_gate(getattr(sys, "frozen", False))
     env = loop_launch.filtrar_entorno(os.environ)
     loop_launch.entorno_python(env, getattr(sys, "frozen", False))
+    # Same as the loop: the project's .venv first, or pytest/ruff/python
+    # called by name in the checks miss its dependencies.
+    from .loop import con_venv_del_proyecto
+    env = dict(con_venv_del_proyecto(env, ruta))
     if not consentimiento.concedido(ruta, env):
         return json.dumps({
             "rc": 3, "timeout": False, "stdout": "",

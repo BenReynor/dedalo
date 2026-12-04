@@ -624,3 +624,29 @@ def test_editar_tarea_por_mcp_y_grafo_dice_que_modelo_usara(tmp_path, monkeypatc
     assert _json.loads(m.editar_tarea("app", "base", {"depende": ["api"]}))["editada"] is False
     assert _json.loads(m.editar_tarea("app", "api", {"color": "x"}))["editada"] is False
     assert (ruta / "plan.md").read_text(encoding="utf-8") == texto
+
+
+def test_correr_gate_usa_el_venv_del_proyecto(monkeypatch, tmp_path):
+    """correr_gate puts the project's .venv first in PATH, like the loop."""
+    venv = tmp_path / ".venv" / ("Scripts" if os.name == "nt" else "bin")
+    venv.mkdir(parents=True)
+    monkeypatch.setattr(m, "_ruta_de", lambda nombre: str(tmp_path))
+    monkeypatch.setattr(m.consentimiento, "concedido", lambda *a: True)
+    monkeypatch.setattr(m.loop_launch, "juez_del_proyecto", lambda *a: None)
+    monkeypatch.setattr(m.loop_launch, "config_de_proyecto", lambda n: ({}, None))
+    vistos = {}
+
+    class Resultado:
+        returncode = 0
+        pid = 1
+
+        def communicate(self, timeout=None):
+            return "", ""
+
+    def popen_falso(cmd, **kwargs):
+        vistos["env"] = kwargs["env"]
+        return Resultado()
+
+    monkeypatch.setattr(m.subprocess, "Popen", popen_falso)
+    json.loads(m.correr_gate("p1", timeout_s=5))
+    assert vistos["env"]["PATH"].split(os.pathsep)[0] == str(venv)

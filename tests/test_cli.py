@@ -95,3 +95,21 @@ def test_dedalo_run_completo_con_agente_falso(tmp_path, monkeypatch):
                    "--hasta", "", "--iteraciones", "3", "--confiar-gate"])
     assert rc == 0
     assert "- [x] Modulo B" in (p / "plan.md").read_text(encoding="utf-8")
+
+
+def test_gate_usa_el_venv_del_proyecto(tmp_path, monkeypatch):
+    """`dedalo gate` by hand puts the project's .venv first, like the loop."""
+    p = _proyecto(tmp_path)
+    venv = p / ".venv" / ("Scripts" if os.name == "nt" else "bin")
+    venv.mkdir(parents=True)
+    monkeypatch.setenv("PATH", os.pathsep.join(["/usr/bin", str(venv)]))
+    vistos = {}
+
+    def run_falso(argv, cwd=None, env=None):
+        vistos["env"] = env
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(cli.subprocess, "run", run_falso)
+    assert cli.main(["gate", str(p), "--confiar-gate"]) == 0
+    assert vistos["env"]["PATH"].split(os.pathsep)[0] == str(venv)
+    assert vistos["env"]["VIRTUAL_ENV"] == str(venv.parent)
