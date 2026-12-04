@@ -91,10 +91,13 @@ def estado(args):
 
 def gate(args):
     from .gate import argv_gate
+    from .loop import con_venv_del_proyecto
     _nombre, ruta, _conf = resolver(args.proyecto)
     if not _consentimiento(ruta, args.confiar_gate):
         return 2
-    env = dict(os.environ)
+    # Same as the loop: the checks call pytest/ruff/python by name, so the
+    # project's .venv must come first or they miss its dependencies.
+    env = dict(con_venv_del_proyecto(os.environ, ruta))
     env.setdefault("PYTHONPATH", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     return subprocess.run(argv_gate(), cwd=ruta, env=env).returncode
 
