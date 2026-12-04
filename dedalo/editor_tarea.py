@@ -161,6 +161,8 @@ class DialogoTarea(QDialog):
         v = QVBoxLayout(self)
         claves = self._tarea["claves"]
         forma = QFormLayout()
+        # Labels centred on their field, not stuck to its top edge.
+        forma.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         forma.setFieldGrowthPolicy(QFormLayout.ExpandingFieldsGrow)
         self.txt_titulo = QLineEdit(self._tarea["titulo"])
         forma.addRow(t("Title:"), self.txt_titulo)
@@ -240,6 +242,10 @@ class DialogoTarea(QDialog):
         v.addWidget(caja_dep)
 
         forma2 = QFormLayout()
+
+        # Labels centred on their field, not stuck to its top edge.
+
+        forma2.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.txt_zona = QLineEdit(claves.get("zona", ""))
         self.txt_zona.setPlaceholderText(t("part of the repo, e.g. src/api (parallel mode)"))
         forma2.addRow(t("Zone:"), self.txt_zona)

@@ -88,6 +88,8 @@ class DialogoEquipar(QDialog):
         super().__init__(parent)
         self.setWindowTitle(t("Equip: {tarea}", tarea=titulo[:60]))
         form = QFormLayout(self)
+        # Labels centred on their field, not stuck to its top edge.
+        form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.cmb_agente = QComboBox()
         self.cmb_agente.addItems([f"{PERSONAJE.get(a, '•')} {a}" for a in AGENTES])
         actual = claves.get("agente", "auto")

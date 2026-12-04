@@ -591,19 +591,23 @@ QLabel[heading="true"] {{
 }}
 
 /* ─── GRUPOS ─── */
+/* The title sits above the box, with its own air, instead of on top of the
+   border line (where it cut the line and looked glued to the contents). */
 QGroupBox {{
     border: 1px solid {border_default};
     border-radius: {RADIUS_LG};
-    margin-top: {SPACE_6};
-    padding-top: {SPACE_3};
+    margin-top: 22px;  /* title line + a small gap to its own box */
+    padding-top: {SPACE_4};
     background: {bg_panel};
     font-weight: 500;
     color: {text_primary};
 }}
 QGroupBox::title {{
     subcontrol-origin: margin;
-    left: {SPACE_4};
-    padding: 0 {SPACE_3};
+    subcontrol-position: top left;
+    left: {SPACE_1};
+    padding: 0;
+    background: transparent;
     color: {action_primary};
     font-weight: 600;
     font-size: {TEXT_MD};
@@ -1002,6 +1006,7 @@ def _qss(c: dict, forma: dict | None = None) -> str:
         SPACE_3=SPACE_3,
         SPACE_4=SPACE_4,
         SPACE_6=SPACE_6,
+        SPACE_16=SPACE_16,
         RADIUS_SM=RADIUS_SM,
         RADIUS_MD=RADIUS_MD,
         RADIUS_LG=RADIUS_LG,
