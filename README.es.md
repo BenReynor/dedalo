@@ -1079,6 +1079,7 @@ dedalo/
 ├── webhooks.py          # Telegram / Discord / WhatsApp delivery
 ├── remoto.py            # remote control from Telegram (closed list of orders)
 ├── consentimiento.py    # first-run gate consent (hashes + trust store)
+├── despierto.py        # mantiene el equipo despierto durante el loop; espacio en disco
 ├── rutas.py             # .dedalo/ layout, the loop's own copy, legacy migration
 ├── loops_estado.py      # shared loop registry + flock, read by GUI/MCP/engine
 ├── loop_launch.py       # launch preparation (env + argv), shared GUI/MCP/CLI

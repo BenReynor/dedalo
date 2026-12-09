@@ -22,7 +22,9 @@ from .loop_proceso import run_con_timeout
 # (same list as the grep -vE of snapshot() in the script).
 _CACHES = re.compile(
     r"(^|/)(__pycache__|\.pytest_cache|\.mypy_cache|node_modules|\.venv|venv)/"
-    r"|\.pyc$|\.pyo$")
+    r"|\.pyc$|\.pyo$"
+    # Temporary files Vite/Vitest leave next to their config when a build is cut short.
+    r"|(^|/)vite(st)?\.config\.[cm]?[jt]s\.timestamp-[^/]+\.mjs$")
 
 # Control files of the framework itself: loop traceability, not the
 # agent's. Comes from the script's CONTROL variable. When used it is anchored
