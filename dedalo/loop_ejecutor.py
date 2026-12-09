@@ -89,8 +89,9 @@ def ejecutar_tarea(cfg, st: EstadoTarea) -> int | None:
                   "NO hagas commits, NO crees, cambies ni borres ramas: el "
                   "script gestiona git.\n"
                   f"NO edites {rel_scripts}/*, plan.md, {rel_log}, "
-                  "lecciones.md, CONTEXTO.md, "
-                  f"{_m.archivos_protegidos(st.tarea, st.criterio)}.\n"
+                  "lecciones.md, "
+                  + ("" if _m.pide_contexto(st.tarea, st.criterio) else "CONTEXTO.md, ")
+                  + f"{_m.archivos_protegidos(st.tarea, st.criterio)}.\n"
                   "Al terminar, responde con un resumen conciso de qué "
                   "cambiaste y qué tests corriste.")
 

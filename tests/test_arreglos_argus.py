@@ -189,3 +189,11 @@ def test_murio_por_memoria_con_unidad_exacta():
     journal = "dedalo-p-1-2.scope: Failed with result 'oom-kill'.\n"
     assert loop.murio_por_memoria("p", leer_journal=lambda: journal, unidad="dedalo-p-1-2")
     assert not loop.murio_por_memoria("p", leer_journal=lambda: journal, unidad="dedalo-p-9-9")
+
+
+def test_el_prompt_permite_contexto_solo_si_la_tarea_lo_pide():
+    import inspect
+
+    from dedalo import loop_ejecutor
+    fuente = inspect.getsource(loop_ejecutor)
+    assert '_m.pide_contexto(st.tarea, st.criterio) else "CONTEXTO.md, "' in fuente

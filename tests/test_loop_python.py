@@ -485,3 +485,33 @@ def test_lecciones_acotadas_en_el_prompt_y_archivado(tmp_path):
     assert "regla de cabecera" in nuevo and nuevo.count("\n## ") == 5
     assert "25 lecciones antiguas archivadas" in nuevo
     assert len(list((tmp_path / ".dedalo" / "estado" / "archivo").glob("lecciones-*.md"))) == 1
+
+
+def test_commit_memoria_incluye_contexto_si_la_tarea_lo_pide(tmp_path):
+    """A task whose criterion asks for CONTEXTO.md gets it committed (and only then)."""
+    import subprocess
+    from types import SimpleNamespace
+
+    from dedalo.loop import _commit_memoria, _marcar, pide_contexto
+
+    assert pide_contexto("Documentación", "README y CONTEXTO.md con los módulos")
+    assert not pide_contexto("Documentación", "README con los módulos")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    for clave, valor in (("user.email", "t@t"), ("user.name", "t")):
+        subprocess.run(["git", "-C", str(tmp_path), "config", clave, valor], check=True)
+    plan = tmp_path / "plan.md"
+    contexto = tmp_path / "CONTEXTO.md"
+    plan.write_text("- [ ] docs\n  criterio: CONTEXTO.md con los módulos nuevos\n- [ ] otra\n",
+                    encoding="utf-8")
+    contexto.write_text("# Contexto\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-q", "-m", "init"], check=True)
+    cfg = SimpleNamespace(proyecto=str(tmp_path), plan_md=str(plan),
+                          lecciones=str(tmp_path / "lecciones.md"), contexto=str(contexto),
+                          log=str(tmp_path / "progreso.log"))
+    contexto.write_text("# Contexto\n\n- movil.py\n", encoding="utf-8")
+    assert _marcar(cfg, "x", "docs") is True
+    _commit_memoria(cfg, "docs", 1)
+    listado = subprocess.check_output(
+        ["git", "-C", str(tmp_path), "show", "--name-only", "--format=%s"], text=True)
+    assert "CONTEXTO.md" in listado

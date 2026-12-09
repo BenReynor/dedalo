@@ -1405,7 +1405,10 @@ def _commit_memoria(cfg, tarea, iteracion):
     stays dirty after a successful run.
     """
     archivos = []
-    for ruta in (cfg.plan_md, cfg.lecciones):
+    rutas_memoria = [cfg.plan_md, cfg.lecciones]
+    if pide_contexto(tarea, _bloque_tarea(cfg.plan_md, tarea)):
+        rutas_memoria.append(cfg.contexto)
+    for ruta in rutas_memoria:
         if os.path.exists(ruta):
             archivos.append(os.path.relpath(ruta, cfg.proyecto))
     if not archivos:
@@ -2371,6 +2374,35 @@ _RESETEO = re.compile(
 ESPERAS_CUOTA = (300, 600, 1200, 2400, 3600)  # without a reset time
 MARGEN_CUOTA = 120
 CUOTA_INMEDIATA = 120  # seconds: a run this short after waking did no work
+
+
+def pide_contexto(tarea, criterio):
+    """Does the task or its criterion ask to update CONTEXTO.md?
+
+    The prompt forbade it and the task commit skipped it (a CONTROL file), so a
+    criterion like «CONTEXTO.md con los módulos nuevos» could never pass: the
+    agent obeyed and the judge rejected it every time (MultiVoice, 2026-12-09).
+    """
+    return "contexto.md" in f"{tarea or ''} {criterio or ''}".lower()
+
+
+def _bloque_tarea(plan_md, titulo):
+    """Indented lines under the task `titulo` in plan.md, in any state.
+
+    criterio_tarea() only sees pending tasks, and the memory commit runs after
+    the task is marked done.
+    """
+    bloque, dentro = [], False
+    for linea in _leer(plan_md).splitlines():
+        m = re.match(r"- \[.\] (.*)$", linea)
+        if m:
+            dentro = m.group(1).strip() == (titulo or "").strip()
+            continue
+        if dentro and linea[:1] in (" ", "\t"):
+            bloque.append(linea.strip())
+        elif dentro and linea.strip():
+            dentro = False
+    return " ".join(bloque)
 
 
 def archivos_protegidos(tarea, criterio):
