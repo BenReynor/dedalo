@@ -126,3 +126,26 @@ def test_preparar_informa_el_modelo_de_claude(monkeypatch):
     plan = loop_launch.preparar(conf, {"activo": False, "modelo": ""})
     assert plan["modelo_tarea"] == plan["env"]["MODELO_TAREA"] == "anthropic/haiku"
     assert plan["modelo_revisor"] == "anthropic/sonnet"
+
+
+def test_trabajos_de_compilacion_segun_la_ram():
+    from dedalo import loop_launch
+    assert loop_launch.trabajos_compilacion(6.5, 8) == 2
+    assert loop_launch.trabajos_compilacion(2.0, 4) == 1
+    assert loop_launch.trabajos_compilacion(32, 8) == 0      # enough RAM: cargo's default
+    assert loop_launch.trabajos_compilacion(None, 8) == 0
+    assert loop_launch.trabajos_compilacion(6.5, 1) == 0
+    texto = "MemTotal:        6854376 kB\nMemFree: 1 kB\n"
+    assert round(loop_launch.memoria_total_gb(lambda: texto), 1) == 6.5
+    assert loop_launch.memoria_total_gb(lambda: "nada") is None
+
+
+def test_el_entorno_limita_cargo_sin_pisar_lo_del_usuario(monkeypatch):
+    from dedalo import loop_launch
+    monkeypatch.setattr(loop_launch, "memoria_total_gb", lambda leer=None: 6.5)
+    monkeypatch.setattr(loop_launch.os, "cpu_count", lambda: 8)
+    env = loop_launch.construir_entorno({}, {}, [], {"PATH": "/usr/bin"}, False)
+    assert env["CARGO_BUILD_JOBS"] == "2"
+    env = loop_launch.construir_entorno({}, {}, [], {"PATH": "/usr/bin", "CARGO_BUILD_JOBS": "4"},
+                                        False)
+    assert env["CARGO_BUILD_JOBS"] == "4"

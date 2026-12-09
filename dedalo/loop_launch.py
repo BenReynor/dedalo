@@ -64,6 +64,8 @@ VARS_ENTORNO = frozenset({
     "MODELO_JUEZ", "TIMEOUT_JUEZ", "ESPERA_JUEZ", "CRITERIO", "SKIP_RUFF",
     "RETOMAR", "BASELINE", "PAUSAR_SI_CRECE", "COMANDOS_EXTRA",
     "REANUDAR_TRAS_CUOTA",
+    # Build parallelism (not secrets): the user's own limit must reach the gate.
+    "CARGO_BUILD_JOBS", "MAKEFLAGS", "CMAKE_BUILD_PARALLEL_LEVEL",
     # Opt-in agent API keys (the agents normally keep their own session).
     "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY",
     "GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY",
@@ -323,7 +325,43 @@ def construir_entorno(conf, nav, detectados, environ, frozen=None):
         env["CODEX_SIN_SANDBOX"] = "1"
     if "red_agente" in conf:
         env["CODEX_RED_TAREA"] = "1" if conf.get("red_agente") else "0"
+    trabajos = trabajos_compilacion(memoria_total_gb(), os.cpu_count() or 1)
+    if trabajos and "CARGO_BUILD_JOBS" not in env:
+        # On a PC with little RAM, cargo's default (one job per core) with the
+        # agent and the editor open got the loop killed for memory (ARGUS, 6.5 GB).
+        env["CARGO_BUILD_JOBS"] = str(trabajos)
     return env
+
+
+def memoria_total_gb(leer=None):
+    """Total RAM in GB (Linux /proc/meminfo, macOS sysctl), or None if unknown."""
+    try:
+        if leer is not None:
+            texto = leer()
+        elif sys.platform.startswith("linux"):
+            with open("/proc/meminfo", encoding="ascii", errors="replace") as f:
+                texto = f.read()
+        elif sys.platform == "darwin":
+            out = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True,
+                                 text=True, timeout=5).stdout.strip()
+            return int(out) / 1024 ** 3 if out.isdigit() else None
+        else:
+            return None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"^MemTotal:\s+(\d+)\s+kB", texto or "", re.M)
+    return int(m.group(1)) / 1024 ** 2 if m else None
+
+
+def trabajos_compilacion(ram_gb, cpus):
+    """Parallel compile jobs for the RAM (about 3 GB each), or 0 to leave the default.
+
+    Only lowers the default: with enough RAM for one job per core it returns 0.
+    """
+    if not ram_gb or cpus < 2:
+        return 0
+    trabajos = max(1, int(ram_gb // 3))
+    return trabajos if trabajos < cpus else 0
 
 
 def preparar(conf, nav=None, environ=None, frozen=None, nombre="", origen=""):

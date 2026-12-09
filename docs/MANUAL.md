@@ -338,7 +338,7 @@ is planned.
 | Gate passes by hand, fails in the loop | Different PATH or `.py` checks | Use `.dedalo/estado/gate`; Dédalo reuses the PATH of the last green baseline. |
 | Git conflict when integrating | Your branch moved meanwhile | The run stays on `dedalo/<run>`; `integrar_run` says when it cannot fast-forward; merge by hand. |
 | Agent not installed or no session | CLI missing or logged out | Log in (§2); the loop stops instead of blocking tasks. |
-| Killed for lack of memory | Heavy builds | The MCP relaunches once with lighter builds; close heavy programs. |
+| Killed for lack of memory | Heavy builds | With little RAM Dédalo limits Rust builds on its own (`CARGO_BUILD_JOBS` ≈ 1 per 3 GB; your own value wins). The MCP relaunches once with lighter builds; close heavy programs. |
 | Reviewer rejects edge cases | Criterion too loose | Add «Lo no especificado NO es motivo de rechazo», or leave a `pista_tarea`. |
 | A task never starts («ESPERANDO: «x» espera a «y» (bloqueada o manual)») | It depends on a blocked or `[M]` task | Fix or unblock `y` (`pista_tarea`, then set it back to `- [ ]`), or remove the dependency. |
 | «RESPALDO: … sin cuota; sigue con …» | The fallback chain took over | Normal: the next agent goes on with the partial work. Check `respaldo` if you did not expect it. |

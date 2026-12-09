@@ -346,7 +346,7 @@ mensaje nunca llega a un agente. Funciona con la app abierta, o solo con
 | El gate pasa a mano y falla en el loop | Otro PATH o checks `.py` | Usa `.dedalo/estado/gate`; Dédalo reutiliza el PATH del último baseline en verde. |
 | Conflicto de git al integrar | Tu rama avanzó mientras tanto | El run queda en `dedalo/<run>`; `integrar_run` avisa si no puede avanzar sin fusionar; fusiónalo a mano. |
 | Agente no instalado o sin sesión | Falta el CLI o cerró sesión | Inicia sesión (§2); el loop se detiene en vez de bloquear tareas. |
-| Muerto por falta de memoria | Compilaciones pesadas | El MCP lo relanza una vez con compilación ligera; cierra programas pesados. |
+| Muerto por falta de memoria | Compilaciones pesadas | Con poca RAM Dédalo limita solo las compilaciones de Rust (`CARGO_BUILD_JOBS` ≈ 1 por cada 3 GB; el valor que pongas tú manda). El MCP lo relanza una vez con compilación ligera; cierra programas pesados. |
 | El revisor rechaza casos extremos | Criterio demasiado abierto | Añade «Lo no especificado NO es motivo de rechazo» o deja una `pista_tarea`. |
 | Atajos en Wayland / Windows | Límites de la plataforma | Los atajos `Ctrl+N` necesitan la ventana enfocada; Windows es parcial. |
 | Una tarea nunca empieza («ESPERANDO: «x» espera a «y» (bloqueada o manual)») | Depende de una tarea bloqueada o `[M]` | Arregla o desbloquea `y` (`pista_tarea` y vuelve a ponerla en `- [ ]`), o quita la dependencia. |
