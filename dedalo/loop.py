@@ -35,6 +35,7 @@ import zoneinfo
 from . import (
     codex_cli,
     consentimiento,
+    despierto,
     escenarios,
     estado_loop,
     grafo,
@@ -1672,6 +1673,14 @@ def _run(cfg):
         _incidencia(cfg, "aborto_plan", "; ".join(errores_plan))
         return 1
     print("[dedalo] Baseline: gate.sh...")
+    poco = despierto.espacio_insuficiente(cfg.proyecto, cfg.environ)
+    if poco:
+        consejo = despierto.consejo_espacio(cfg.proyecto)
+        mensaje(cfg, f"[dedalo] ✗ poco espacio en disco: {poco}. {consejo}")
+        logx(cfg.log, f"ABORTADO: poco espacio en disco ({poco})")
+        _notificar(cfg, "error", detalle=f"poco espacio en disco: {poco}")
+        _incidencia(cfg, "aborto_sin_espacio", poco)
+        return 10
     rc_base, base_out = _run_gate(cfg, "")
     cfg.tolerados = set()
     if rc_base != 0:
@@ -1692,7 +1701,7 @@ def _run(cfg):
                           "BASELINE=estricto para abortar.")
             _incidencia(cfg, "baseline_tolerado", detalle)
         else:
-            print("El repo NO pasa la verificación baseline. Corrige y relanza.")
+            print(f"El repo NO pasa la verificación baseline: {detalle}\nCorrige y relanza.")
             logx(cfg.log, f"ABORTADO: baseline falló: {detalle}")
             _notificar(cfg, "error",
                        detalle=f"el repo no pasa el gate baseline: {detalle}")
@@ -1771,6 +1780,15 @@ def _run(cfg):
                               f"terminados: {len(sobrantes)} (pids "
                               f"{', '.join(map(str, sobrantes[:10]))})")
         if _pausas_antes_de_tarea(cfg, iteracion):
+            break
+        poco = despierto.espacio_insuficiente(cfg.proyecto, cfg.environ)
+        if poco:
+            # Before the agent works: a full disk later discards the task's work.
+            consejo = despierto.consejo_espacio(cfg.proyecto)
+            mensaje(cfg, f"[dedalo] ✗ poco espacio en disco: {poco}. {consejo}")
+            logx(cfg.log, f"DETENIDO: poco espacio en disco antes de la tarea ({poco})")
+            _notificar(cfg, "error", detalle=f"poco espacio en disco: {poco}")
+            _incidencia(cfg, "aborto_sin_espacio", poco)
             break
 
         tarea = siguiente_tarea(cfg)
@@ -2527,7 +2545,12 @@ def main(argv=None):
         _LOCK["handle"] = handle
         loops_estado.registrar(cfg.nombre, os.getpid(), origen=cfg.origen)
     try:
-        return _correr_reanudando(cfg, lambda: Config(args, proyecto=proyecto))
+        with despierto.Inhibidor(f"loop de {cfg.nombre or os.path.basename(cfg.proyecto)}",
+                                 cfg.environ) as inhibidor:
+            if inhibidor.metodo:
+                logx(cfg.log, f"El equipo no se suspenderá mientras corre el loop "
+                              f"({inhibidor.metodo}; DEDALO_DESPIERTO=0 lo desactiva)")
+            return _correr_reanudando(cfg, lambda: Config(args, proyecto=proyecto))
     finally:
         if cfg.nombre:
             loops_estado.olvidar(cfg.nombre)

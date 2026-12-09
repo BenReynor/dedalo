@@ -352,6 +352,8 @@ mensaje nunca llega a un agente. Funciona con la app abierta, o solo con
 | Una tarea nunca empieza («ESPERANDO: «x» espera a «y» (bloqueada o manual)») | Depende de una tarea bloqueada o `[M]` | Arregla o desbloquea `y` (`pista_tarea` y vuelve a ponerla en `- [ ]`), o quita la dependencia. |
 | «RESPALDO: … sin cuota; sigue con …» | Entró la cadena de respaldo | Es normal: el siguiente agente sigue con el trabajo a medias. Revisa `respaldo` si no lo esperabas. |
 | «ABORTADO: plan inválido: ciclo de dependencias: a → b → a» | Dos tareas se esperan entre sí | Quita un `depende`; `python -m dedalo.plan check plan.md` muestra el ciclo completo. |
+| El loop se congeló de noche | El equipo se suspendió | Mientras corre, Dédalo impide la suspensión (`systemd-inhibit`, `caffeinate` o Windows); la pantalla sí se apaga. `DEDALO_DESPIERTO=0` lo desactiva. Si cierras la tapa, el portátil se suspende igual. |
+| «poco espacio en disco» | Quedan menos de 2 GB libres | Se comprueba antes del baseline y de cada tarea, para no perder trabajo. El aviso nombra las cachés de compilación grandes (p. ej. `target/debug/incremental`) que puedes borrar. `DEDALO_MIN_DISCO_GB` cambia el mínimo (0 lo desactiva). |
 
 ## 11. Glosario
 

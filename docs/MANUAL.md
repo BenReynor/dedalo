@@ -344,6 +344,8 @@ is planned.
 | «RESPALDO: … sin cuota; sigue con …» | The fallback chain took over | Normal: the next agent goes on with the partial work. Check `respaldo` if you did not expect it. |
 | «ABORTADO: plan inválido: ciclo de dependencias: a → b → a» | Two tasks wait for each other | Remove one `depende`; `python -m dedalo.plan check plan.md` shows the whole cycle. |
 | Shortcuts on Wayland / Windows | Platform limits | `Ctrl+N` shortcuts need the window focused; Windows support is partial. |
+| The loop froze overnight | The computer went to sleep | While it runs, Dédalo blocks system sleep (`systemd-inhibit`, `caffeinate` or Windows); the screen still turns off. `DEDALO_DESPIERTO=0` disables it. Closing a laptop lid still suspends it. |
+| "poco espacio en disco" (low disk space) | Less than 2 GB free | Checked before the baseline and before each task, so no work is lost. The message names the big build caches (e.g. `target/debug/incremental`) you can delete. `DEDALO_MIN_DISCO_GB` changes the minimum (0 disables it). |
 
 ## 11. Glossary
 
