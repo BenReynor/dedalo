@@ -1,4 +1,5 @@
 """Sleep inhibitor and disk-space checks (despierto.py)."""
+import os
 import subprocess
 
 from dedalo import despierto, loop_git
@@ -75,9 +76,10 @@ def test_espacio_insuficiente_usa_el_minimo_configurable():
 def test_consejo_nombra_las_caches_grandes(tmp_path):
     (tmp_path / "src-tauri/target/debug/incremental").mkdir(parents=True)
     (tmp_path / "node_modules/.cache").mkdir(parents=True)
-    tamanos = {str(tmp_path / "src-tauri/target/debug/incremental"): 49 * 1024 ** 3,
-               str(tmp_path / "node_modules/.cache"): 100}
-    consejo = despierto.consejo_espacio(str(tmp_path), tamano=lambda r: tamanos.get(r, 0))
+    tamanos = {os.path.normpath(tmp_path / "src-tauri/target/debug/incremental"): 49 * 1024 ** 3,
+               os.path.normpath(tmp_path / "node_modules/.cache"): 100}
+    consejo = despierto.consejo_espacio(
+        str(tmp_path), tamano=lambda r: tamanos.get(os.path.normpath(r), 0))
     assert "src-tauri/target/debug/incremental (49 GB)" in consejo
     assert "node_modules" not in consejo
     assert despierto.consejo_espacio(str(tmp_path), tamano=lambda r: 0).startswith("Libera")
