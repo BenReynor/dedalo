@@ -346,6 +346,8 @@ is planned.
 | Shortcuts on Wayland / Windows | Platform limits | `Ctrl+N` shortcuts need the window focused; Windows support is partial. |
 | The loop froze overnight | The computer went to sleep | While it runs, Dédalo blocks system sleep (`systemd-inhibit`, `caffeinate` or Windows); the screen still turns off. `DEDALO_DESPIERTO=0` disables it. Closing a laptop lid still suspends it. |
 | "poco espacio en disco" (low disk space) | Less than 2 GB free | Checked before the baseline and before each task, so no work is lost. The message names the big build caches (e.g. `target/debug/incremental`) you can delete. `DEDALO_MIN_DISCO_GB` changes the minimum (0 disables it). |
+| A blocked task goes back to `- [ ]` by itself ("REINTENTO: …") | It was blocked in this run | When the pending tasks are done, each task blocked in the run is retried **once**, with the block reason and its work branch as a hint. Not retried if it touched protected files. `REINTENTAR_BLOQUEADAS=0` turns it off. |
+| "AVISO: … pide «workflow», que el agente no puede cambiar" | The criterion asks for a protected file (`.github/workflows/`, Dédalo's scripts or your `protegidos` list) | That task cannot pass: do it by hand, drop it from the criterion or mark it `[M]`. `validar_plan` shows these warnings before launching. |
 
 ## 11. Glossary
 

@@ -354,6 +354,8 @@ mensaje nunca llega a un agente. Funciona con la app abierta, o solo con
 | «ABORTADO: plan inválido: ciclo de dependencias: a → b → a» | Dos tareas se esperan entre sí | Quita un `depende`; `python -m dedalo.plan check plan.md` muestra el ciclo completo. |
 | El loop se congeló de noche | El equipo se suspendió | Mientras corre, Dédalo impide la suspensión (`systemd-inhibit`, `caffeinate` o Windows); la pantalla sí se apaga. `DEDALO_DESPIERTO=0` lo desactiva. Si cierras la tapa, el portátil se suspende igual. |
 | «poco espacio en disco» | Quedan menos de 2 GB libres | Se comprueba antes del baseline y de cada tarea, para no perder trabajo. El aviso nombra las cachés de compilación grandes (p. ej. `target/debug/incremental`) que puedes borrar. `DEDALO_MIN_DISCO_GB` cambia el mínimo (0 lo desactiva). |
+| Una tarea bloqueada vuelve a `- [ ]` sola («REINTENTO: …») | Se bloqueó en este run | Al acabar las pendientes, cada tarea bloqueada en el run se reintenta **una vez**, con el motivo del bloqueo y la rama de su trabajo como pista. No se reintenta si tocó archivos protegidos. `REINTENTAR_BLOQUEADAS=0` lo desactiva. |
+| «AVISO: … pide «workflow», que el agente no puede cambiar» | El criterio pide un archivo protegido (`.github/workflows/`, scripts de Dédalo o tu lista `protegidos`) | Esa tarea no puede pasar: hazla a mano, quítalo del criterio o márcala `[M]`. `validar_plan` muestra estos avisos antes de lanzar. |
 
 ## 11. Glosario
 

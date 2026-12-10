@@ -1013,7 +1013,12 @@ def validar_plan(nombre: str) -> str:
     from .plan import ensayo
     ruta = _ruta_de(nombre)
     texto = _leer_texto(rutas.proyecto_archivo(ruta, "plan.md"))
-    return json.dumps(ensayo(texto, _leer_metrics_jsonl(ruta)), ensure_ascii=False, indent=2)
+    conf, _nav = loop_launch.config_de_proyecto(nombre)
+    protegidos = conf.get("protegidos") or []
+    if isinstance(protegidos, str):
+        protegidos = protegidos.split(",")
+    return json.dumps(ensayo(texto, _leer_metrics_jsonl(ruta), protegidos),
+                      ensure_ascii=False, indent=2)
 
 
 def deshacer_run(nombre: str, confirmar: bool = False) -> str:
