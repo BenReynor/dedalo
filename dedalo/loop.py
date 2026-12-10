@@ -75,7 +75,7 @@ from .loop_git import (
 )
 from .loop_proceso import limpiar_sesiones, matar_grupo, run_con_timeout
 from .loop_util import ahora_ms, hora_limite, incidencia, logx, suma_coste
-from .plan import Plan
+from .plan import Plan, avisos_intocables
 
 GATE_TIMEOUT = 43200  # 12 h: the bash gate has no cap of its own (like the script)
 HIJO = {"proc": None}  # current agent/gate process (the signals kill it)
@@ -237,6 +237,8 @@ class Config:
         self.incidencias = rutas.incidencias(self.proyecto)
         self.metrics = rutas.metrics(self.proyecto)
         self.ultimo_motivo = None  # dict of the last failure of the current task
+        self.para_reintentar = {}  # tarea -> (motivo, rama) blocked in this run
+        self.reintentadas = set()  # tasks already given their one extra attempt
         self.vivo = estado_loop.NULO  # live state for observers (set by run)
 
         self.max_iter = iteraciones_para(env.get("MAX_ITER", "0"), args.plan)
@@ -934,6 +936,78 @@ def tomar_pista(proyecto, tarea):
         except OSError:
             pass
     return texto
+
+
+def poner_pista(proyecto, tarea, texto):
+    """Saves a hint for the next attempt of `tarea` (same store as pista_tarea)."""
+    ruta = rutas.estado(proyecto, PISTAS)
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            pistas = json.load(f)
+    except (OSError, ValueError):
+        pistas = {}
+    if not isinstance(pistas, dict):
+        pistas = {}
+    pistas[_clave_pista(tarea)] = texto[:2000]
+    try:
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "w", encoding="utf-8") as f:
+            json.dump(pistas, f, ensure_ascii=False, indent=2)
+    except OSError:
+        return False
+    return True
+
+
+# Blocked for reasons another attempt cannot fix.
+SIN_REINTENTO = ("protegidos_alterados",)
+
+
+def reintentar_bloqueadas(cfg):
+    """Gives each task blocked in THIS run one more attempt, with a hint.
+
+    The hint is the judge's/gate's last reason plus the branch where the
+    previous work was kept, so the agent fixes that instead of starting over.
+    Done by hand on 2026-12-09, it got 3 of 3 MultiVoice tasks through.
+    Returns how many tasks went back to pending. `REINTENTAR_BLOQUEADAS=0`
+    turns it off.
+    """
+    if cfg.environ.get("REINTENTAR_BLOQUEADAS", "1") == "0":
+        return 0
+    pendientes, cfg.para_reintentar = dict(getattr(cfg, "para_reintentar", {})), {}
+    n = 0
+    for tarea, (motivo, rama) in pendientes.items():
+        if not desbloquear(cfg.plan_md, tarea):
+            continue
+        pista = (f"El intento anterior de esta tarea se bloqueó por: {motivo}. "
+                 + (f"Su trabajo está en la rama {rama}: parte de él "
+                    f"(`git diff HEAD {rama}` / `git checkout {rama} -- <archivo>`) "
+                    if rama else "")
+                 + "y corrige exactamente ese fallo.")
+        poner_pista(cfg.proyecto, tarea, pista)
+        cfg.reintentadas.add(tarea)
+        n += 1
+        logx(cfg.log, f"REINTENTO: «{tarea}» vuelve a pendiente una vez, con el "
+                      "motivo del bloqueo como pista")
+    return n
+
+
+def desbloquear(plan_md, tarea):
+    """`- [B] <tarea>` → `- [ ] <tarea>` (atomic); False if that line is not there."""
+    texto = _leer(plan_md)
+    objetivo = "- [B] " + tarea
+    lineas = texto.splitlines(keepends=True)
+    for i, linea in enumerate(lineas):
+        if linea.rstrip("\r\n") == objetivo:
+            lineas[i] = linea.replace("- [B] ", "- [ ] ", 1)
+            tmp = f"{plan_md}.tmp.{os.getpid()}"
+            try:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write("".join(lineas))
+                os.replace(tmp, plan_md)
+            except OSError:
+                return False
+            return True
+    return False
 
 
 MAX_LECCIONES_PROMPT = 8000   # characters of lecciones.md that go into a prompt
@@ -1663,6 +1737,9 @@ def _run(cfg):
 
     cfg.lanzador_gate = _lanzador_gate(cfg)
     _avisar_comandos_no_permitidos(cfg)
+    extra = [x for x in cfg.environ.get("PROTEGIDOS", "").split(",") if x.strip()]
+    for aviso in avisos_intocables(_leer(cfg.plan_md), extra):
+        logx(cfg.log, f"AVISO: {aviso}")
     dir_gate = backup_gate(cfg)
     from .plan import validar_claves
     errores_plan = validar_claves(_leer(cfg.plan_md))
@@ -1795,6 +1872,14 @@ def _run(cfg):
             break
 
         tarea = siguiente_tarea(cfg)
+        if tarea is None:
+            reintentos = reintentar_bloqueadas(cfg)
+            if reintentos:
+                # Each task gets one extra attempt at most: the iteration
+                # budget grows by exactly that much.
+                cfg.max_iter += reintentos
+                _commit_memoria(cfg, "reintento de bloqueadas", iteracion)
+                tarea = siguiente_tarea(cfg)
         if tarea is None:
             logx(cfg.log, f"No quedan tareas pendientes en "
                           f"{os.path.basename(cfg.plan_md)}.")
@@ -2031,6 +2116,10 @@ def _run(cfg):
                 f"{motivo.get('motivo') or 'sin detalle'}"
                 if motivo else
                 f"gate.sh/revisor fallaron en la iteración {iteracion}.")
+            if (motivo.get("tipo") not in SIN_REINTENTO
+                    and tarea not in cfg.reintentadas):
+                cfg.para_reintentar[tarea] = (motivo.get("motivo") or detalle,
+                                              conservada or "")
             _incidencia(cfg, "bloqueada", detalle,
                         tarea=tarea, iteracion=iteracion, rama=rama_tarea)
             registrar_leccion(
@@ -2041,6 +2130,10 @@ def _run(cfg):
                 "Reformular la tarea en plan.md, dividirla en pasos más "
                 "pequeños o revisar los criterios.")
             logx(cfg.log, "lección registrada en lecciones.md (tarea bloqueada)")
+            if proxima_tarea(cfg.plan_md) is None:
+                # Last pending task: retry now, before the iteration budget
+                # (sized for the pending tasks) ends the run.
+                cfg.max_iter += reintentar_bloqueadas(cfg)
 
         cfg.rama_tarea = ""
         nuevas = [t for t in _tareas_pendientes(cfg.plan_md)

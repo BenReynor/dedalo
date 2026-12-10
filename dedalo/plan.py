@@ -168,7 +168,52 @@ class Plan:
         return True
 
 
-def ensayo(texto, metricas=()):
+# What a task cannot change: Dédalo restores CI workflows and its own scripts.
+# A criterion that asks for them can never pass (MultiVoice, 2026-12-09: «el
+# workflow de build genera…» was retried 21 times). Control files such as
+# progreso.log are left out: plans name them as a topic far more often than
+# as something to edit.
+_INTOCABLES = re.compile(
+    r"\.github/workflows|\bworkflows?\b|github actions|\.dedalo/(?:scripts|escenarios)", re.I)
+
+
+def avisos_intocables(texto, extra=()):
+    """Pending tasks whose title or criterion names a file the agent may not change.
+
+    `extra` = the project's own «protegidos» list. Returns warning strings.
+    """
+    patrones = [_INTOCABLES] + [re.compile(re.escape(p.strip().rstrip("/")), re.I)
+                                for p in extra if p and p.strip()]
+    avisos, tarea, bloque = [], None, []
+
+    def cerrar():
+        if tarea is None:
+            return
+        junto = " ".join([tarea[1], *bloque])
+        for rx in patrones:
+            m = rx.search(junto)
+            if m:
+                avisos.append(f"línea {tarea[0]}: «{tarea[1][:60]}» pide «{m.group(0)}», "
+                              "que el agente no puede cambiar (archivo protegido): la "
+                              "tarea no podrá pasar; hazlo a mano, quítalo del criterio "
+                              "o márcala [M]")
+                return
+
+    for i, linea in enumerate(texto.splitlines(), 1):
+        m = re.match(r"- \[(.)\] (.*)$", linea)
+        if m:
+            cerrar()
+            tarea, bloque = ((i, m.group(2).strip()) if m.group(1) == " " else None), []
+        elif tarea and linea[:1] in (" ", "\t"):
+            bloque.append(linea.strip())
+        elif linea.strip():
+            cerrar()
+            tarea, bloque = None, []
+    cerrar()
+    return avisos
+
+
+def ensayo(texto, metricas=(), protegidos=()):
     """Dry run of a graph plan: tasks by level with agent/model and an estimate
     from past metrics of that agent («sin datos» when there is none)."""
     from . import grafo
@@ -193,7 +238,7 @@ def ensayo(texto, metricas=()):
                       "estimacion": (f"~{dato[0] / dato[2]:.2f} USD, ~{dato[1] / dato[2] / 60000:.0f} min"
                                      if dato and dato[2] else "sin datos")})
     return {"errores": v["errores"] + validar_claves(texto), "pisos": max(v["pisos"].values(), default=-1) + 1,
-            "orden": filas}
+            "orden": filas, "avisos": avisos_intocables(texto, protegidos)}
 
 
 def main(argv=None):

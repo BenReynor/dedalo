@@ -62,7 +62,7 @@ VARS_ENTORNO = frozenset({
     "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
     # Engine overrides that are not secrets.
     "MODELO_JUEZ", "TIMEOUT_JUEZ", "ESPERA_JUEZ", "CRITERIO", "SKIP_RUFF",
-    "RETOMAR", "BASELINE", "PAUSAR_SI_CRECE", "COMANDOS_EXTRA",
+    "RETOMAR", "BASELINE", "PAUSAR_SI_CRECE", "COMANDOS_EXTRA", "REINTENTAR_BLOQUEADAS",
     "REANUDAR_TRAS_CUOTA",
     # Build parallelism (not secrets): the user's own limit must reach the gate.
     "CARGO_BUILD_JOBS", "MAKEFLAGS", "CMAKE_BUILD_PARALLEL_LEVEL",

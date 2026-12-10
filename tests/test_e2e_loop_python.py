@@ -85,6 +85,7 @@ def _entorno(binario):
     env.update({
         "PATH": f"{binario.parent}{os.pathsep}{os.environ.get('PATH', '')}",
         "MAX_ITER": "1",
+        "REINTENTAR_BLOQUEADAS": "0",
         "REVISION_DUAL": "0",
         "REVISION_MANUAL": "0",
         "TIMEOUT_POR_TAREA": "60",
@@ -1136,3 +1137,23 @@ def test_escalado_de_modelo_en_el_reintento(tmp_path, monkeypatch):
     modelos = [("fuerte" if "prov/fuerte" in li else "normal") for li in llamadas]
     assert modelos[:3] == ["normal", "fuerte", "normal"], modelos
     assert (p / "plan.md").read_text(encoding="utf-8").count("- [x]") == 2
+
+
+def test_tarea_bloqueada_se_reintenta_una_vez_con_su_motivo(tmp_path):
+    """With REINTENTAR_BLOQUEADAS on, a task blocked in the run goes back to
+    pending once, with the block reason as hint, and is blocked again if it
+    still fails; the run does not loop forever."""
+    gate = ("#!/usr/bin/env bash\n"
+            "if [ -e src/nuevo.py ]; then exit 1; fi\n"
+            "exit 0\n")
+    proyecto = _escenario(tmp_path, gate)
+    bin_falso = _agente_falso(tmp_path / "bin")
+    env = dict(_entorno(bin_falso), REINTENTAR_BLOQUEADAS="1")
+
+    rc, _cfg = _correr(proyecto, env)
+    log = (proyecto / "progreso.log").read_text(encoding="utf-8", errors="replace")
+
+    assert rc == 0, log[-3000:]
+    assert log.count("REINTENTO: «t1: crear modulo nuevo»") == 1, log[-3000:]
+    assert log.count("tarea BLOQUEADA: t1") == 2, log[-3000:]
+    assert "- [B] t1" in (proyecto / "plan.md").read_text(encoding="utf-8")
